@@ -45,7 +45,7 @@ function rand(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed
 function site(s,k,x,y,build){return {id:++s.serial,k,x,y,build,lv:1,open:true,staff:plans[k][2],shot:0,skin:k==='home'?1+s.serial%4:plans[k][1]}}
 const season=s=>Math.floor((s.day-1)/10)%4, year=s=>Math.floor((s.day-1)/40)+1;
 const number=(s,k)=>s.sites.filter(b=>b.k===k&&!b.build).length,active=(s,k)=>s.sites.filter(b=>b.k===k&&!b.build&&b.open&&b.staff===plans[k][2]).reduce((v,b)=>v+b.lv,0);
-const beds=s=>s.sites.reduce((a,b)=>a+(b.k==='home'&&!b.build?6*b.lv:0),0),cap=s=>110+120*active(s,'store');
+const beds=s=>s.sites.reduce((a,b)=>a+(b.k==='home'&&!b.build?6*b.lv:0),0),cap=s=>110+120*active(s,'store')+(s.realm?.ranks[0]||0)*10;
 const workers=s=>Math.max(0,Math.floor(s.pop*.68)-s.army.reduce((v,m)=>v+Math.ceil(m.n/5),0)),
  spare=s=>workers(s)-s.sites.reduce((v,b)=>v+(b.build?1:b.staff),0);
 const can=(s,c)=>Object.entries(c).every(([k,v])=>s.inv[k]>=v);
@@ -89,6 +89,9 @@ function reply(s,choice){
 function daily(s){
  const v=s.inv,before={...v},q=season(s);assign(s);
  const weather=rand(s);s.weather=q===3?(weather<.6?'Snow':'Frost'):weather<.25?'Rain':weather<.37?'Mist':'Clear';
+ const biome=s.realm?province(s.realm.i).biome:-1;
+ if(q!==3&&biome===1&&weather>.76)s.weather='Mist';
+ if(q!==3&&(biome===2||biome===0&&q===1)&&weather<.52)s.weather='Rain';
  const near=(b,a,r)=>a.some(o=>dist(o,b)<r);
  let gain={wood:2,stone:0,grain:0,iron:0,food:3,gold:0};
  for(let b of s.sites)if(!b.build&&b.staff&&b.open){
@@ -98,12 +101,19 @@ function daily(s){
  if(k==='farm')gain.grain+=l*([6,9,12,0][q]+(s.weather==='Rain'&&q!==2?1:0));
  if(k==='market')gain.gold+=5*l;
  }
+ if(s.realm){
+  let [hearth,craft,,coin]=s.realm.ranks;
+  gain.food+=hearth+(biome===2?2:0);gain.wood+=2*craft+(biome===1?4:0);
+  gain.stone+=craft;gain.gold+=2*coin+(biome===4?6:0);
+  if(biome===3)gain.iron+=2*active(s,'pit');
+  if(q!==3)gain.grain+=(biome===0?2:biome===3?-1:0)*active(s,'farm')
+ }
  change(s,gain);
  let grain=Math.min(active(s,'mill')*6,v.grain,Math.floor((cap(s)-v.food)/2));
  if(grain>0){v.grain-=grain;change(s,{food:grain*2})}
  let batches=Math.min(active(s,'forge'),Math.floor(v.iron/2),Math.floor(v.wood/2),Math.floor((cap(s)-v.gear)/3));
  if(batches>0){v.iron-=batches*2;v.wood-=batches*2;change(s,{gear:batches*3})}
- const need=Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length,fire=Math.ceil(s.pop/(q===3?7:30)),hungry=v.food<need,cold=v.wood<fire;
+ const need=Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length,fire=Math.ceil(s.pop/(q===3?7:30))+(q===3&&biome===4?3:0),hungry=v.food<need,cold=v.wood<fire;
  v.food=Math.max(0,v.food-need-(active(s,'store')?0:Math.floor(v.food/40)));v.wood=Math.max(0,v.wood-fire);
  if(active(s,'market')&&s.book.food&&v.food<45)trade(s,'food',true);
  if(active(s,'market')&&s.book.wood&&v.wood>75)trade(s,'wood',false);
@@ -123,13 +133,13 @@ function daily(s){
  if(bad||s.mood<30){s.pop=Math.max(0,s.pop-2);log(s,(hungry?'Hunger':cold?'Lack of fuel':crowd?'Overcrowding':'Unrest')+' drove two villagers away.')}
  else if(s.mood>=60&&s.pop<beds(s)&&s.day%2===0){s.pop+=Math.min(3,beds(s)-s.pop);log(s,'New tenants moved into the valley.')}
  if(!s.battle&&s.day%6===1&&s.pet<0)s.pet=s.decree%petitions.length;
- if(s.level>0&&s.day%([0,12,8][s.level])===0)raid(s);
+ if(s.realm)realmDay(s);else if(s.level>0&&s.day%([0,12,8][s.level])===0)raid(s);
  if(s.pop<6||!s.mood)s.over='The last households abandoned Thornmere.';
- assign(s);for(let k in v)s.delta[k]=v[k]-before[k];check(s)
+ assign(s);for(let k in v)s.delta[k]=v[k]-before[k];check(s);if(s.realm)assize(s)
 }
 function check(s){
  if(s.over||s.battle)return;
- while(s.stage<tasks.length&&tasks[s.stage][2](s)){const [title,, ,gift]=tasks[s.stage++];change(s,gift);s.awards.push(title);log(s,title+' — '+costs(gift));if(s.stage===tasks.length){s.victory=true;s.seen=false}}
+ while(s.stage<tasks.length&&tasks[s.stage][2](s)){const [title,, ,gift]=tasks[s.stage++];change(s,gift);s.awards.push(title);log(s,title+' — '+costs(gift));if(s.stage===tasks.length&&!s.realm){s.victory=true;s.seen=false}}
  for(const [id,yes] of [['A full purse',s.inv.gold>=300],['Keeper of the ford',s.won>=2],['Many voices',s.decree>=4],['Fifty hearths',s.pop>=50]])if(yes&&!s.awards.includes(id)){s.awards.push(id);change(s,{gold:20});log(s,id+' · earned 20 crowns')}
 }
 function company(s,type,x,y,n,red){
@@ -143,6 +153,18 @@ function muster(s,type){
 }
 function raid(s){
  s.raid++;
+ if(s.realm){
+  const r=s.realm,p=province(r.i),hard=s.level===2,kind=p.enemy;
+  let n=1+Math.min(4,Math.floor((s.raid-1)/4))+Number(hard)+Math.floor(p.march/12);
+  for(let j=0;j<n;j++){
+   let route=[1,0,j%2?2:0,2][kind],bow=kind===1?j%2===0:j%4===3;
+   let strength=11+Math.min(7,r.seals)+(hard?4:0)+(kind===3?2:0)+Math.floor(p.march/6);
+   let unit=company(s,bow?'Bows':'Axes',2620+j%2*90,ford[route]+((j%3)-1)*54,strength,true);
+   if(kind===0)unit.shape='Square';
+   s.foes.push(unit)
+  }
+  log(s,p.rival+' · '+n+' banners reported. '+rivals[kind][1]);return
+ }
  const count=Math.min(8,1+Math.floor(s.raid*.72)+(s.level===2?1:0));
  for(let j=0;j<count;j++)s.foes.push(company(s,j%3===2?'Bows':'Axes',2580+j%2*110,910+(j%5-2)*76,Math.min(32,12+s.raid*2+(s.level===2?3:0)),true));
  log(s,'Raid '+s.raid+' · '+count+' banners march from the east.')
@@ -167,7 +189,7 @@ function combat(s,dt,fx){
  };
  function target(a,list,r){let best;for(let o of list){let d=dist(a,o);if(d<r&&o.n>0){best=o;r=d}}return best}
  for(let b of s.sites)if(b.k==='tower'&&!b.build&&b.open&&b.staff){
- b.shot-=dt;let e=target(b,s.foes,285);if(e&&b.shot<=0){hit(b,e,19*b.lv);b.shot=1.6}}
+ b.shot-=dt;let e=target(b,s.foes,285);if(e&&b.shot<=0){hit(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=1.6}}
  for(let a of [...s.army,...s.foes]){
  if(!a.n)continue;
  a.cool-=dt;a.flash=Math.max(0,a.flash-dt);
@@ -179,7 +201,7 @@ function combat(s,dt,fx){
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
- const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:.82+s.mood/285);
+ const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:(.82+s.mood/285)*(1+.08*(s.realm?.ranks[2]||0)));
  hit(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
  }else if(a.red&&!foe&&dist(a,keep)<86&&a.cool<=0){
  s.hall=Math.max(0,s.hall-6);a.cool=1.3;fx(a,keep,0);if(!s.hall)s.over='The high hall has fallen.'
@@ -200,12 +222,15 @@ function combat(s,dt,fx){
  if(prior&&!s.foes.length){s.won++;change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
 }
 function step(s,dt,fx=()=>{}){
- if(s.over||s.battle&&s.victory)return;
+ if(s.over||s.realm?.ready||s.battle&&s.victory)return;
  s.clock+=dt;s.time+=dt;
  for(let b of s.sites)if(b.k==='mill'&&!b.build&&b.open&&b.staff)b.wind=((b.wind||0)+dt*(s.weather==='Rain'?.88:.49))%(2*Math.PI);
  for(let b of s.sites)if(b.build&&b.staff){b.build=Math.max(0,b.build-dt);if(!b.build){log(s,plans[b.k][0]+' completed.');assign(s);check(s)}}
+ const inBattle=s.foes.length>0;
  combat(s,dt,fx);
- if(s.time>=10){s.time-=10;s.day++;daily(s)}
+ if(s.realm&&inBattle&&!s.foes.length)assize(s);
+ if(s.realm?.ready||s.over)return;
+ if(s.time>=10-1e-9){s.time-=10;s.day++;daily(s)}
 }
 if(typeof module!=='undefined')module.exports={newGame,step,build,assign,number,keep,muster,reply,cap,upgrade,trade,raid,check,walk,wet,bridge,spare,season,plans,blocked,workers,active,beds};
 
@@ -223,3 +248,180 @@ function pitchedBattle(){
  s.raid=1;assign(s);log(s,'Eastern banners are coming. Hold the crossing with pikes and bows.');return s
 }
 if(typeof module!=='undefined')module.exports.pitchedBattle=pitchedBattle;
+
+'use strict';
+// A march has four shires. At each spring assize a new commission is drawn.
+// Rules are deterministic. All state that affects a decision lives in the save.
+const SHIRES=100, YEARS=9, YEAR_DAYS=40;
+const marches=['Alder','Black','Wick','Cinder','Glass','Red','Briar','Grey','Ash','Hart','Cold','White','Bramble','Iron','Cross','Dun','Silver','Oak','Wolf','Snow','Fox','Broad','Bright','Gold','Crown'];
+const ends=['wick','haven','ford','mere'];
+const lands=[
+ ['Green Downs','Wet summers. Farms grow two extra grain daily outside winter.', '+2 grain'],
+ ['Pine Reach','Valuable fir trees add four timber a day. Mist gathers between them.', '+4 timber'],
+ ['Salt Marsh','Frequent rain. Fishers bring two food a day, but wells need maintenance.', '+2 food'],
+ ['Copper Hills','Thin soil costs a grain per farm. Quarries bring two extra iron.', '+2 iron'],
+ ['Frost Heath','Winters cost three more timber a day. Fur traders pay six extra crowns.', '+6 crowns']
+];
+const rivals=[
+ ['House Harrow','Axes mass at the central bridge.','Their levy advances in deep squares.'],
+ ['The Red Kites','Bowmen use the north road.','Bring the fight close to blunt their arrows.'],
+ ['Salt Brothers','Companies split between north and south.','Cover the hall or hold two crossings.'],
+ ['The Thorn Guard','Veteran troops strike from the south.','Each banner brings two extra soldiers.']
+];
+function province(i){
+ let march=Math.floor(i/4), biome=(i*7+march*4)%lands.length,enemy=(i+Math.floor(i/5))%4;
+ let seed=(Math.imul(i+1,1103515245)+134723)>>>0;
+ return {i,march,biome,enemy,seed,name:marches[march]+ends[i%4],land:lands[biome][0],rival:rivals[enemy][0]}
+}
+const traditions=[
+ ['Hearth','Each rank adds 1 daily food and 10 storage per good.'],
+ ['Craft','Each rank adds 2 daily timber and 1 stone.'],
+ ['Banners','Each rank adds 8% troop damage and 2 tower damage.'],
+ ['Coin','Each rank adds 2 crowns daily and discounts expeditions by 3.'],
+ ['Mercy','Each rank raises weak estates by 1 daily and repairs 1 hall point at peace.']
+];
+const expeditions=[
+ ['Bread convoy',{food:35,wood:15},7,{gold:100,gear:10},'Guilds'],
+ ['Supply the watch',{gear:18,iron:12},5,{food:45,stone:30},'Retainers'],
+ ['Rebuild the hamlets',{stone:35,gold:30},6,{grain:65,wood:45},'Tenants']
+];
+// Financial, building and military goals. Amounts are computed when the year opens.
+const writs=[
+ ['Welcome the settlers','people',48,3,'people housed'],
+ ['Raise the tithe barn','stock',105,9,'food held in staffed storage'],
+ ['The blade treaty','forge',33,5,'arms held with a working smithy'],
+ ['Two bells at dusk','peace',8,2,'days with all estates at 70% or higher'],
+ ['Protect the road','caravan',2,0,'expeditions returned this year'],
+ ['The bell tower','works',3,1,'upgraded sites'],
+ ['Grant an audience','decree',3,0,'petitions resolved this year'],
+ ['Mint a new penny','coin',240,30,'crowns in the treasury'],
+ ['Fields of rye','wheat',96,9,'grain with two farm tiers'],
+ ['The stone oath','stone',100,8,'stone under a sound hall (80%+)'],
+ ['A wall of shields','soldiers',26,2,'soldiers in your companies'],
+ ['Distant allies','favor',67,2,'average treaty standing'],
+ ['Rebuild the road','donate',90,12,'timber delivered to the road'],
+ ['The winter tithe','relief',60,8,'food delivered to the poor'],
+ ['An iron curtain','defence',2,1,'staffed watchtower tiers'],
+ ['A thriving port','guild',2,0,'staffed market tiers at 80% guild loyalty'],
+ ['The high charter','charter',1,0,'borough charter (finish the six local goals)']
+];
+function commission(s){
+ let r=s.realm, y=r.seals;
+ let index=y===0&&r.i===0?0:y===8?16:(r.i*7+y*5+r.redraw*3)%16;
+ if(r.redraw&&index===16)index=5;
+ let [title,key,base,per,label]=writs[index],tier=Math.min(5,Math.floor((r.i%4+y)/2)),target=base+per*tier;
+ let current=({people:Math.min(beds(s),s.pop),stock:active(s,'store')?s.inv.food:0,forge:active(s,'forge')?s.inv.gear:0,peace:r.peace,caravan:r.returns,works:s.sites.filter(b=>b.lv>=2).length,decree:s.decree-r.start,coin:s.inv.gold,wheat:active(s,'farm')>=2?s.inv.grain:0,stone:s.hall>=80?s.inv.stone:0,soldiers:s.army.reduce((v,a)=>v+a.n,0),favor:Math.floor(r.ties.reduce((a,b)=>a+b)/3),donate:r.wood,relief:r.food,defence:active(s,'tower'),guild:s.estates[1]>=80?active(s,'market'):0,charter:s.stage===tasks.length?1:0})[key];
+ return {key,title,label,current,target,done:current>=target}
+}
+const dilemmas=[
+ ['A fever in the lower lanes','Alys asks to turn the inn into a sick ward. The merchants want it kept open.',['Fund a ward',{gold:45},{food:20},0],['Keep trading',{}, {gold:25},1]],
+ ['A disputed orchard','The reeve claims the orchard for the hall. Villagers want common grazing.',['Open the gates',{wood:25},{grain:35},0],['Hold it for the watch',{}, {gear:9},2]],
+ ['A ship without colours','A salt trader offers iron for winter bread. The guard suspects smuggling.',['Take the cargo',{food:30},{iron:42},1],['Turn the ship away',{}, {stone:12},2]],
+ ['Hunters in the royal wood','The forester caught two families hunting hares. The guild wants a fine.',['Grant a pardon',{gold:20},{food:28},0],['Collect the fine',{}, {gold:32},1]],
+ ['The broken aqueduct','The guild proposes stone channels. Farmers can make do with timber trenches.',['Set the stones',{stone:40},{gold:80},1],['Use the old ditch',{}, {grain:16},0]],
+ ['The last lighthouse','The beacon keeper needs oil. A border patrol asks for the same supplies.',['Light the beacon',{gold:32},{wood:45},1],['Outfit the patrol',{}, {gear:10},2]],
+ ['A wedding under truce','A border family seeks safe passage. Our captains insist on an escort.',['Hire the escort',{gear:12},{gold:50},2],['Trust the guests',{}, {food:16},0]],
+ ['The armourers’ strike','The smiths demand a share of the levy. Militia volunteers can take their places.',['Pay the guild',{gold:60},{gear:36},1],['Call volunteers',{}, {iron:20},2]],
+ ['An early frost','Families ask for firewood. The watch needs timber for new hoardings.',['Supply the cottages',{wood:35},{food:35},0],['Protect the gate',{}, {stone:20},2]],
+ ['The abandoned shrine','Refugees offer to till the glebe. Merchants would turn it into a fairground.',['Settle the glebe',{grain:22},{food:46},0],['Host a fair',{}, {gold:40},1]],
+ ['The river claim','A rival lord chains the ford. Our bowmen can escort a boat through.',['Break the chain',{gear:20},{gold:78},2],['Pay in kind',{}, {wood:15},1]],
+ ['A school for orphans','The abbess offers to teach weaving. The guard offers apprenticeships.',['Stock the looms',{gold:35},{grain:43},0],['Train squires',{}, {gear:12},2]]
+];
+function openYear(s){
+ let r=s.realm;Object.assign(r,{start:s.decree,peace:0,returns:0,redraw:0,wood:0,food:0,signed:false,ready:false,opened:s.day});
+ log(s,'Spring assize · '+commission(s).title)
+}
+function startShire(i=0,level=1,carry){
+ let game=newGame(level),p=province(i);
+ game.realm={i,seals:0,days:carry?.days||0,score:carry?.score||0,points:carry?.points||0,
+  ranks:carry?.ranks.slice()||[0,0,0,0,0],ties:[50,50,50],trip:null,event:-1,history:carry?.history.slice()||[],events:0,finished:false};
+ game.seed=p.seed;game.pet=i%petitions.length;
+ if(i){
+  const R=()=>rand(game);
+  for(let b of game.sites)if(b.k==='home')b.skin=1+Math.floor(4*R());
+  let swap=game.sites.filter(b=>['home','mill','market','wood'].includes(b.k));
+  for(let j=swap.length-1;j>0;j--){let a=swap[j],b=swap[Math.floor(R()*(j+1))];[a.x,b.x]=[b.x,a.x];[a.y,b.y]=[b.y,a.y]}
+  change(game,{gold:Math.min(150,i*4),wood:20,gear:10});
+ }
+ game.log=[];openYear(game);log(game,p.name+' · '+lands[p.biome][1]);assign(game);return game
+}
+function treaty(s,n,amt){
+ let r=s.realm;r.ties[n]=clamp(r.ties[n]+amt,0,100);
+ s.estates[n]=clamp(s.estates[n]+Math.floor(amt*.5),0,100)
+}
+function tripCost(s,i){let c={...expeditions[i][1]};if(c.gold)c.gold-=3*s.realm.ranks[3];return c}
+function realmOrder(s,cmd,i){
+ let r=s.realm,a=commission(s);
+ if(cmd==='send'){
+  if(r.trip)return 'The convoy is already on the road.';
+  let cost=tripCost(s,i);if(!can(s,cost))return 'Need '+costs(cost);
+  change(s,cost,-1);r.trip={index:i,due:s.day+expeditions[i][2]};log(s,expeditions[i][0]+' departed.')
+ }else if(cmd==='aid'){
+  if(!r.points||r.ranks.some(n=>n<5))return 'Maximize all traditions and earn another seal.';
+  r.points--;change(s,{gold:100,food:50,gear:30});s.hall=Math.min(100,s.hall+35);log(s,'Royal stores dispatched.')
+ }else if(cmd==='legacy'){
+  if(!r.points||r.ranks[i]>=5)return 'Requires an unspent seal and a free rank.';
+  r.points--;r.ranks[i]++;log(s,traditions[i][0]+' tradition · Rank '+r.ranks[i])
+ }else if(cmd==='event'){
+  if(r.event<0)return 'Council adjourned.';
+  let [title,pay,reward,group]=dilemmas[r.event][i+2];
+  if(!can(s,pay))return 'Need '+costs(pay);
+  change(s,pay,-1);change(s,reward);treaty(s,group,12);treaty(s,dilemmas[r.event][3-i][3],-5);
+  r.event=-1;r.events++;r.score+=10;log(s,title+' · '+costs(reward))
+ }else if(cmd==='redraw'){
+  if(r.signed||r.seals===8||r.redraw>=2)return 'No further writs this year.';
+  if(s.inv.gold<40)return 'Requires 40 crowns.';
+  r.redraw++;s.inv.gold-=40;log(s,'Revised writ · '+commission(s).title)
+ }else if(cmd==='deliver'){
+  if(r.signed||!['donate','relief'].includes(a.key))return 'No delivery outstanding.';
+  let k=a.key==='donate'?'wood':'food',n=Math.min(30,s.inv[k],a.target-a.current);
+  if(n<=0)return 'Nothing to deliver.';s.inv[k]-=n;r[k]+=n
+ }else if(cmd==='sign'){
+  if(r.signed||!a.done)return 'Complete the writ first.';
+  r.signed=true;r.score+=100;change(s,{gold:50,food:20});log(s,a.title+' · Writ fulfilled, 50 crowns and 20 food.')
+ }else if(cmd==='truce'){
+  if(!s.level||r.truce||s.foes.length)return 'Negotiate between raids.';
+  if(s.inv.gold<120||r.ties[2]<60)return 'Need 120 crowns and 60 retainers standing.';
+  s.inv.gold-=120;treaty(s,2,-20);r.truce=true;log(s,'Safe passage until the next raid.')
+ }else return 'Unknown order.';
+ check(s);assize(s);return ''
+}
+function assize(s){
+ let r=s.realm;if(s.over||r.finished||r.ready||s.day-r.opened<YEAR_DAYS||!r.signed||s.foes.length)return;
+ r.ready=true;r.seals++;if(r.seals===1||r.seals===5||r.seals===9)r.points++;
+ log(s,'Year sealed · '+r.seals+' of '+YEARS+' in '+province(r.i).name);
+ if(r.seals===YEARS){
+  r.history.push({i:r.i,wins:s.won,folk:s.pop,days:s.day-1,events:r.events});
+  if(r.i===SHIRES-1){r.finished=true;s.victory=true;s.seen=false}
+ }
+}
+function nextYear(s){
+ let r=s.realm;if(!r?.ready||r.finished)return s;
+ if(r.seals===YEARS)return startShire(r.i+1,s.level,r);
+ openYear(s);return s
+}
+function realmDay(s){
+ let r=s.realm,p=province(r.i);r.days++;
+ if(r.ties.every(n=>n>=70))change(s,{gold:8});
+ if(r.ties[0]>=75)change(s,{food:2});if(r.ties[1]>=75)change(s,{gold:5});if(r.ties[2]>=75)change(s,{gear:1});
+ for(let i=0;i<3;i++)if(s.estates[i]<70)s.estates[i]=Math.min(70,s.estates[i]+r.ranks[4]);
+ if(!s.foes.length)s.hall=Math.min(100,s.hall+r.ranks[4]);
+ if(s.estates.every(n=>n>=70))r.peace++;
+ if(r.trip&&s.day>=r.trip.due){
+  let [n,,,reward]=expeditions[r.trip.index];change(s,reward);treaty(s,(r.trip.index+1)%3,10);
+  r.trip=null;r.returns++;r.score+=8;log(s,n+' returned · '+costs(reward))
+ }
+ if(s.day%10===5){
+  if(r.event!==-1){treaty(s,dilemmas[r.event][2][3],-5);s.mood=Math.max(1,s.mood-4)}
+  r.event=(r.i*5+Math.floor(s.day/10)*7)%dilemmas.length;
+  log(s,'Border council · '+dilemmas[r.event][0])
+ }
+ if(p.biome===2&&s.day%10===0)change(s,{stone:6},-1);
+ if(s.level&&s.day%raidPeriod(s)===0&&!s.foes.length){
+  if(r.truce){r.truce=false;log(s,'The treaty held. The enemy passed by.')}else raid(s)
+ }
+ if(s.day-r.opened===40&&!r.signed)log(s,'The assize awaits your writ. Open Realm to fulfil it.')
+}
+function raidPeriod(s){return s.realm?(s.level===1?20:12):(s.level===1?12:8)}
+
+if(typeof module!=='undefined')Object.assign(module.exports,{startShire,realmOrder,commission,province,assize,nextYear,SHIRES,YEARS,YEAR_DAYS,raidPeriod});

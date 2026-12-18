@@ -35,17 +35,18 @@ function crest(){
  for(let d of [-1,1]){g.save();g.translate(36,0);g.scale(d,1);g.stroke(new Path2D('M2 40Q4 35 12 32Q20 29 20 17 M11 32Q14 26 11 21 M5 36L5 28 M19 26L24 22'));g.fill(new Path2D('M6 41L18 37L13 44L6 46Z'));g.restore()}
  g.fill(new Path2D('M27 40L36 36L45 40L40 54L39 61L33 61L32 54Z'));g.fillStyle='#6a3625';g.fill(new Path2D('M30 44L34 45L34 48Z M42 44L38 45L38 48Z M34 57H38L36 60Z'));g.fillStyle='#e1b264';g.fill(new Path2D('M36 12L39 17L36 22L33 17Z'))
 }
-const navs={build:'Build',ledger:'Stores',council:'Council',army:'Muster',chronicle:'Chronicle',help:'Guide'};
-const controls={build:'B',ledger:'I',army:'M',council:'C',help:'?',chronicle:'J'};
+icons.realm='M3 8L11 4L21 8L29 4V24L21 28L11 24L3 28Z M11 4V24 M21 8V28 M15 12L18 19L14 18Z';
+const navs={realm:'Realm',build:'Build',ledger:'Stores',council:'Council',army:'Muster',chronicle:'Chronicle',help:'Guide'};
+const controls={realm:'R',build:'B',ledger:'I',army:'M',council:'C',help:'?',chronicle:'J'};
 function btn(label,key,active=false,cls=''){return '<button data-cmd="'+key+'" class="act '+(active?'active ':'')+cls+'">'+label+'</button>'}
-function thumb(i){return '<div class="thumb" style="background-position:'+(-i%5*96-19)+'px '+(-Math.floor(i/5)*96-17)+'px"></div>'}
+function thumb(i){if(pieces.length)return '<div class="thumb" style="background:none"><canvas width="116" height="106" data-model="'+i+'"></canvas></div>';return '<div class="thumb" style="background-position:'+(-i%5*96-19)+'px '+(-Math.floor(i/5)*96-17)+'px"></div>'}
 const txt=(a,b='')=>'<div class="txt">'+a+(b?'<div class="desc">'+b+'</div>':'')+'</div>',section=t=>'<small class="divider">'+t+'</small>';
 const changeText=n=>n>0?'+'+n:''+n;
 function initUI(){
  crest();
  el('res').innerHTML=['folk','mood',...Object.keys(resources)].map(k=>'<button data-cmd="'+(k==='folk'||k==='mood'?'council':'ledger')+'" data-stock="'+k+'">'+icon(k)+'<span id="v'+k+'"></span></button>').join('');
  el('res').querySelectorAll('[data-stock]').forEach(b=>b.setAttribute('aria-label',resources[b.dataset.stock]||(b.dataset.stock==='folk'?'Population':'Loyalty')));
- el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+title+(k==='council'?'<b id="request"></b>':'')+'</button>').join('');
+ el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+title+(k==='council'?'<b id="request"></b>':k==='realm'?'<b id="notice"></b>':'')+'</button>').join('');
  el('time').innerHTML='<button class="pause" title="Pause / resume (Space)" data-cmd="pause"></button>'+[1,2,4].map(v=>'<button data-cmd="speed:'+v+'">'+v+'×</button>').join('')+'<button title="Save, load and settings (Esc)" class="gear" data-cmd="menu">'+icon('menu')+'</button>';ink()
 }
 let latest='',timer,ledgerMode='trade',sortBy='name';
@@ -58,13 +59,15 @@ function refresh(force=false){
  el('rank').textContent=s.pop>=60?'Chartered town':s.pop>=45?'Market borough':'Village of the ford';
  el('when').innerHTML=seasons[season(s)]+' · Day '+((s.day-1)%10+1)+'<small>Year '+year(s)+' &nbsp; '+s.weather+'</small>';
  let ic=s.weather==='Clear'?'sun':season(s)===3?'snow':'rain',i=el('calendar').querySelector('i');if(i.dataset.icon!==ic){i.dataset.icon=ic;i.innerHTML='';ink(el('calendar'))}
+ el('notice').hidden=!s.realm||s.realm.event<0&&(s.realm.signed||!commission(s).done);
+ if(s.realm)el('rank').textContent='Shire '+(s.realm.i+1)+' · '+province(s.realm.i).name;
  el('request').hidden=s.pet<0;
  el('time').querySelector('.pause').textContent=paused?'▶':'Ⅱ';
  el('time').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.cmd===(paused?'pause':'speed:'+speed)));
  el('dock').querySelectorAll('button').forEach(b=>b.classList.toggle('on',panel===b.dataset.cmd));
  el('danger').hidden=!s.foes.length;el('danger').textContent='⚔   '+s.foes.reduce((n,b)=>n+b.n,0)+' raiders  ·  Show battle';
  el('mission').hidden=!!panel;
- let a=tasks[s.stage];if(s.battle)el('mission').innerHTML='<small>Battle at the ford</small><h3>Hold the river</h3><p>Defeat every eastern banner. Keep pikes in front of the archers. Space pauses for orders.</p><button data-cmd="army">Command troops →</button>';else el('mission').innerHTML='<small>'+(a?'Charter · '+(s.stage+1)+' / 6':'Charter sealed')+'</small><h3>'+(a?a[0]:'Lord of Thornmere')+'</h3><p>'+(a?a[1]:'Your people are free. Continue your reign.')+'</p><button data-cmd="'+(['build','build','build','army','council','chronicle'][s.stage]||'chronicle')+'">'+(['Open building plans','Open building plans','Open building plans','Raise troops','Hear petitions','Open chronicle'][s.stage]||'View honours')+'  →</button>';
+ let a=tasks[s.stage];if(s.realm)el('mission').innerHTML=realmSummary();else if(s.battle)el('mission').innerHTML='<small>Battle at the ford</small><h3>Hold the river</h3><p>Defeat every eastern banner. Keep pikes in front of the archers. Space pauses for orders.</p><button data-cmd="army">Command troops →</button><br><br><button data-cmd="long">The Hundred Shires →</button>';else el('mission').innerHTML='<small>'+(a?'Charter · '+(s.stage+1)+' / 6':'Charter sealed')+'</small><h3>'+(a?a[0]:'Lord of Thornmere')+'</h3><p>'+(a?a[1]:'Your people are free. Continue your reign.')+'</p><button data-cmd="'+(['build','build','build','army','council','chronicle'][s.stage]||'chronicle')+'">'+(['Open building plans','Open building plans','Open building plans','Raise troops','Hear petitions','Open chronicle'][s.stage]||'View honours')+'  →</button>';
  if(force||latest!==s.log[0].t){if(latest!==s.log[0].t&&!force)note(s.log[0].t);latest=s.log[0].t}
  drawPanel()
 }
@@ -72,6 +75,7 @@ function drawPanel(){
  const p=el('panel');p.hidden=!panel;if(!panel)return;
  let title=navs[panel],html='',subtitle='Thornmere',y=p.scrollTop;
  const row=(a,b,c='')=>'<div class="row">'+a+txt(b,c)+'</div>';
+ if(panel==='realm'){subtitle=s.realm?'Shire '+(s.realm.i+1)+' / 100 · Year '+Math.min(9,s.realm.seals+1)+' / 9':'Dynasty campaign';title=s.realm?province(s.realm.i).name:'Realm';html=realmPanel()}
  if(panel==='build'){
  subtitle=spare(s)+' free workers';title='Building plans';html='<p>Choose a plan, then click open land. Right-click to cancel.</p>';
  for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+(w===1?' worker':' workers'):''))+'</button>'
@@ -112,7 +116,7 @@ function drawPanel(){
  const banners=s.army.map(b=>'<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers',b.stance+' · Courage '+Math.ceil(b.grit)+'%')+' →</button>').join('');
  if(unitID)html+=section('Formation')+'<div class="actions">'+['Ranks','Line','Square'].map(n=>btn(n,'shape:'+n,(s.army.find(a=>a.id===unitID)?.shape||'Ranks')===n)).join('')+'</div><p>Line hits harder but risks arrows. Square resists flanking at the cost of speed and damage.</p><div class="actions">'+['Hold','Guard','Advance'].map(n=>btn(n,'stance:'+n,s.army.find(o=>o.id===unitID)?.stance===n)).join('')+'</div><p>Hold position for defence. Guard pursues nearby foes. Advance pursues up to 540 paces.</p>'+btn('Reinforce 5 · 5 arms, 8 crowns','refill');
  html+=banners;
- html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/(s.level===1?12:8))+1)*(s.level===1?12:8))+'.':'No scheduled raids.')+'</p>';
+ html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';
  if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call')
  }
  if(panel==='chronicle'){
@@ -122,8 +126,69 @@ function drawPanel(){
  }
  if(panel==='help'){
  title='Lord’s handbook';html='<p>Click Build, choose a cottage and place it on open ground. Build a granary, a smithy and a garrison. Defend the crossing east of the hall.</p>';
- for(let [a,b] of [['Pan / zoom','Drag or WASD · wheel to zoom · Home to return'],['Time','Space toggles pause · 1 / 2 / 4 change speed. Pause allows orders.'],['Panels','B build · I stores · C council · M muster · J chronicle · Esc back or menu'],['Save','F5 quick save · use Menu to restore or change difficulty'],['Survive','Every 10 days the season changes. Store grain before winter. Staff mills and keep timber for heating.'],['Battle','Click a friendly banner then right-click a destination. Hold the bridge, flank with pikes, support with bows.'],['Campaign','Complete six charter goals. Your reign ends if the hall falls, loyalty collapses or population drops below six.']])html+=row('',a,b);
+ for(let [a,b] of [['Pan / zoom','Drag or WASD · wheel to zoom · Home to return'],['Time','Space toggles pause · 1 / 2 / 4 change speed. Pause allows orders.'],['Dynasty','R opens Realm. Sign one writ each year. Use Pacts to send convoys, then Legacy to train lasting skills. The ninth year requires your local charter.'],['Panels','R realm · B build · I stores · C council · M muster · J chronicle · Esc back or menu'],['Save','F5 quick save · use Menu to restore or change difficulty'],['Survive','Every 10 days the season changes. Store grain before winter. Staff mills and keep timber for heating.'],['Battle','Click a friendly banner then right-click a destination. Hold the bridge, flank with pikes, support with bows.'],['Campaign','Complete six charter goals. Your reign ends if the hall falls, loyalty collapses or population drops below six.']])html+=row('',a,b);
  html+=btn('Watch the prologue','story',false,'primary')
  }
- p.innerHTML='<button class="close" data-cmd="back" title="Close">×</button><small>'+subtitle+'</small><h2>'+title+'</h2>'+html;ink(p);p.scrollTop=y
+ p.innerHTML='<button class="close" data-cmd="back" title="Close">×</button><small>'+subtitle+'</small><h2>'+title+'</h2>'+html;ink(p);p.scrollTop=y;
+ for(let t of p.querySelectorAll('[data-model]')){let j=+t.dataset.model;model(t.getContext('2d'),j,58,88,91/scales[j])}
+}
+
+// The campaign panel shares one live view of the writ, diplomacy and route.
+let realmView='writ';
+function realmSummary(){
+ const r=s.realm,p=province(r.i),a=commission(s);
+ let help=(!r.signed?a.current+' / '+a.target+' '+a.label+'.':s.foes.length?'Defeat the raiders to seal the year.':'Writ fulfilled. Hold the hall for '+Math.max(0,40+r.opened-s.day)+' more days.');
+ let goal=!r.signed&&a.done?'Sign your writ →':r.event>=0?'Decide a dispute →':'Open the realm →';
+ if(r.i===0&&r.seals===0&&!r.signed&&!a.done)help+=' Build a cottage to reach 48 beds.';
+ return '<small>Shire '+(r.i+1)+' / 100 · Year '+(r.seals+1)+' / 9</small><h3>'+p.name+'</h3><p class="goal">'+a.title+'</p><p>'+help+'</p><div class="meter"><div style="width:'+clamp((s.day-r.opened)*2.5,0,100)+'%"></div></div><button data-cmd="writ">'+goal+'</button>'+(a.key==='people'&&!a.done?' <button data-cmd="build">Build →</button>':'')
+}
+function realmPanel(){
+ let r=s.realm;
+ if(!r)return '<h3>The Hundred Shires</h3><p>Rule a chain of one hundred valleys. Raise a dynasty across nine years in each. Defend new roads, send expeditions and carry your traditions forward.</p><p>Campaign progress has its own save slots.</p>'+btn('Enter the Hundred Shires','long',false,'primary');
+ let p=province(r.i),a=commission(s),left=Math.max(0,40-s.day+r.opened);
+ let html='<div class="tabs">'+['writ','pacts','legacy','map'].map(k=>btn(({writ:'Writ',pacts:'Pacts',legacy:'Legacy',map:'Map'})[k],'tab:'+k,realmView===k)).join('')+'</div>';
+ if(realmView==='writ'){
+  html+='<h3>'+a.title+'</h3><p>'+(r.signed?'Signed · Defend your hall.':a.current+' / '+a.target+' '+a.label)+'. '+(left?left+' days left to the assize.':'The year can close when the writ is signed and enemies are gone.')+'</p>';
+  if(!r.signed){
+   if(a.done)html+=btn('Sign · Earn 50 crowns and 20 food','sign',false,'primary');
+   else if(['donate','relief'].includes(a.key))html+=btn('Deliver up to 30 '+(a.key==='donate'?'timber':'food'),'deliver',false,'primary');
+   else{
+    let action=({decree:'council',favor:'tab:pacts',caravan:'tab:pacts',soldiers:'army',peace:'council',coin:'ledger',charter:'chronicle'})[a.key]||'build';
+    html+=btn(({council:'Open council',army:'Raise troops',ledger:'Trade at market',chronicle:'View charter','tab:pacts':'Send a convoy',build:'Open building plans'})[action],action,false,'primary')
+   }
+   if(r.seals<8&&r.redraw<2)html+='<div class="actions">'+btn('Change writ for 40 crowns · '+(2-r.redraw)+' left','redraw')+'</div>';
+   if(a.key==='charter'&&s.stage<6)html+='<p>'+tasks[s.stage][1]+'</p>';
+  }
+  if(r.event>=0){
+   let [title,q,...choices]=dilemmas[r.event];html+=section('Border council · '+(10-(s.day-5)%10)+' days')+'<h3>'+title+'</h3><p>'+q+'</p>';
+   for(let [i,[label,pay,get,g]] of choices.entries())html+=btn(label+' · '+costs(pay)+'<br><span class="desc">+'+costs(get)+' · +12 '+['tenants','guilds','retainers'][g]+'</span>','event:'+i,false,'primary');
+   html+='<p>The other side loses 5 standing. Ignore both and lose 4 loyalty.</p>'
+  }else html+=section('Border council')+'<p>Hear a dispute on the fifth day of each season. Resolve it here to gain standing.</p>';
+  if(r.points&&r.ranks.some(n=>n<5))html+=btn('Spend legacy seals · '+r.points,'tab:legacy',false,'primary');
+  html+=section('Local charter · '+s.stage+' / 6')+'<p>'+(s.stage<6?tasks[s.stage][1]:'Borough charter secured.')+'</p>'+section(p.land)+'<p>'+lands[p.biome][1]+'</p>';
+  if(s.level)html+=section(p.rival)+'<p>'+rivals[p.enemy][1]+' '+rivals[p.enemy][2]+'</p>'
+ }
+ if(realmView==='pacts'){
+  html+=section('Treaty standing')+'<p>Each returning convoy adds 10 standing with its patrons. At 75 they send daily aid. At 70 with all three, gain 8 extra crowns per day.</p>';
+  ['Tenants','Guilds','Retainers'].forEach((k,i)=>html+='<div class="row">'+txt(k+' · '+r.ties[i],['+2 food','+5 crowns','+1 arms'][i])+'</div>');
+  html+=section(r.trip?'Convoy returns in '+(r.trip.due-s.day)+' days':'Choose a convoy');
+  if(r.trip)html+='<p>'+expeditions[r.trip.index][0]+' · '+costs(expeditions[r.trip.index][3])+'</p>';
+  else for(let [i,[name,,days,get,ally]] of expeditions.entries())html+=btn(name+' · '+days+' days<br><span class="desc">'+costs(tripCost(s,i))+' → '+costs(get)+'<br>+10 '+ally+'</span>','send:'+i,false,'primary');
+  if(s.level)html+=section('Truce')+'<p>Spend 120 crowns and 20 standing to skip the next raid. Requires 60 with the retainers.</p>'+ (r.truce?'Treaty in force':btn('Buy safe passage','truce'));
+ }
+ if(realmView==='legacy'){
+  html+=section(r.points+' unspent seals')+'<p>Earn seals after years 1, 5 and 9. Your ranks carry into every shire. Spend spare seals on immediate aid once all ranks are full.</p>';
+  traditions.forEach(([name,d],i)=>html+='<div class="row">'+txt(name+' · '+r.ranks[i]+' / 5',d)+(r.ranks[i]<5?btn('Train','legacy:'+i):'✓')+'</div>');
+  if(r.ranks.every(n=>n===5))html+=btn('Spend a seal · Supply the hall','aid',false,'primary')+'<p>+100 crowns, +50 food, +30 arms and +35 hall integrity.</p>'
+ }
+ if(realmView==='map'){
+  html+=section('The Hundred Shires')+'<h3>'+r.history.length+' charters · '+r.score+' renown</h3><p>'+r.days.toLocaleString()+' days ruled. Nine signed years earn a charter. The next shire starts with your traditions and a fresh town.</p><div class="route">';
+  for(let j=0;j<100;j++)html+='<span class="'+(j<r.history.length?'cleared':j===r.i?'current':'')+'" title="'+province(j).name+'">'+(j+1)+'</span>';
+  html+='</div>'+section('Your road');
+  for(let j=Math.max(0,r.i-2);j<Math.min(100,r.i+5);j++){
+   let o=province(j),h=r.history[j];
+   html+='<div class="row">'+txt((h?'✓ ':j===r.i?'◆ ':'')+o.name,o.land+' · '+o.rival+(h?'<br>'+h.days+' days · '+h.wins+' victories · '+h.folk+' people':''))+'</div>'
+  }
+ }
+ return html
 }
