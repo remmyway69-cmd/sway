@@ -130,9 +130,9 @@ def build(i):
         house(-1,1,4,3,2.6,1.6,'ab502b');fence(-3,-3.3,7)
         for k in range(5):
             for j in range(7):cyl(-2.6+k*1.13,-2.78+j*.32,0,.24,.18,.67+r()*.24,'e7b746',6)
-    if i==7:
+    if i in (7,19):
         tower(0,0,5,1.87,'9a4224');box(0,-1.93,1.1,1.12,.15,2.2,timber)
-        for j in range(4):
+        for j in range(4 if i==7 else 0):
             a=pi*.2+j*pi/2
             beam((0,-2.28,4.7),(3.9*cos(a),-2.28,4.7+3.9*sin(a)),.17,timber)
             box(2.5*cos(a),-2.28,4.7+2.5*sin(a),2.7,.13,.72,white,(0,-a,0))
@@ -162,7 +162,7 @@ def build(i):
         for j in range(4):cyl(j-1.5,0,0,.89,.5,1.34+r(),grey,6)
         beam((-2,-1,.1),(-2,-1,3.89),.2,timber);beam((-2,-1,3.89),(2,-1,4),.24,timber)
         box(1.67,-1,1.84,.18,.21,3.8,timber);box(.4,-1,2.78,.052,.05,2,dark);barrel(.4,-1,1.3)
-    if i==19:stall(0,0,blue);barrel(2,0)
+
 camloc=Vector((9,-15,13)).normalized()
 rot=(-camloc).to_track_quat('-Z','Y')
 right=rot@Vector((1,0,0));up=rot@Vector((0,1,0))

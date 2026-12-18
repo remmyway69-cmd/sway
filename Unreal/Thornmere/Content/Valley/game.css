@@ -31,7 +31,7 @@ h1,h2,h3,p{margin:0;font-weight:normal}h2{font-size:24px;color:var(--cream)}h3{f
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:10px 0;line-height:1.45}
 .row .txt{flex:1}.row .desc{font:12px/1.4 Arial,sans-serif;color:var(--dim);padding:3px 0 0}button.row{width:100%;text-align:left}
 button.row:hover,.row.chosen,.act:hover{background:#b9985527;color:#ffe196}
-.thumb{width:58px;height:53px;flex-shrink:0;background-image:url(valley.webp);background-size:480px 384px;background-repeat:no-repeat;filter:drop-shadow(2px 3px 2px #0005)}
+.thumb{width:58px;height:53px;flex-shrink:0;background-image:url(valley.webp?v=2);background-size:480px 384px;background-repeat:no-repeat;filter:drop-shadow(2px 3px 2px #0005)}
 .act{min-height:32px;background:linear-gradient(#3b4939,#2b382d);padding:7px 10px;border:1px solid #9f8b5f94;color:#f3d99e;font-size:14px;border-radius:3px}
 .act.active,.primary{background:linear-gradient(#92503b,#662e22);border:1px solid #dbb267;color:#fff0bd}.primary{width:100%;margin-top:6px;padding:12px}.actions{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 13px}.actions button{flex:1}
 #note,#tip,#danger{position:absolute;left:50%;transform:translateX(-50%);padding:11px 22px;color:var(--cream);background:#15251ff2;border:1px solid #c8a865;box-shadow:0 3px 14px #0004;max-width:550px;bottom:122px;text-align:center;font-size:16px;border-radius:3px}

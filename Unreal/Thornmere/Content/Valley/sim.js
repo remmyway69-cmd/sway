@@ -105,6 +105,8 @@ function daily(s){
  if(batches>0){v.iron-=batches*2;v.wood-=batches*2;change(s,{gear:batches*3})}
  const need=Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length,fire=Math.ceil(s.pop/(q===3?7:30)),hungry=v.food<need,cold=v.wood<fire;
  v.food=Math.max(0,v.food-need-(active(s,'store')?0:Math.floor(v.food/40)));v.wood=Math.max(0,v.wood-fire);
+ if(active(s,'market')&&s.book.food&&v.food<45)trade(s,'food',true);
+ if(active(s,'market')&&s.book.wood&&v.wood>75)trade(s,'wood',false);
  v.gold=Math.max(0,v.gold+Math.floor(s.pop*s.tax/8)-s.army.length*2);
  const crowd=s.pop>beds(s),bad=hungry||cold||crowd;
  // Peasant families, guilds and retainers respond to separate conditions.
@@ -131,7 +133,7 @@ function check(s){
  for(const [id,yes] of [['A full purse',s.inv.gold>=300],['Keeper of the ford',s.won>=2],['Many voices',s.decree>=4],['Fifty hearths',s.pop>=50]])if(yes&&!s.awards.includes(id)){s.awards.push(id);change(s,{gold:20});log(s,id+' · earned 20 crowns')}
 }
 function company(s,type,x,y,n,red){
- return {id:++s.serial,type,n,max:n,red,x,y,to:null,hp:0,grit:100,cool:0,stance:red?'Advance':'Guard',flash:0,angle:red?Math.PI:0}
+ return {id:++s.serial,type,n,max:n,red,x,y,to:null,hp:0,grit:100,cool:0,stance:red?'Advance':'Guard',flash:0,angle:red?Math.PI:0,shape:'Ranks'}
 }
 function muster(s,type){
  if(s.army.length>=Math.min(8,2+active(s,'barracks')*2))return 'Staff a garrison for more companies';
@@ -173,11 +175,11 @@ function combat(s,dt,fx){
  let foe=target(a,op,a.red?365:a.stance==='Advance'?540:a.stance==='Hold'?range:250);
  if(a.grit<21&&!a.red){a.to=keep;a.grit=Math.min(100,a.grit+dt*8)}
  let move=a.to||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?keep:null);
- if(move&&dist(a,move)>6)walk(a,move,dt*(ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1));
+ if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1));
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
- const f=(flank?1.42:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:.82+s.mood/285);
+ const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:.82+s.mood/285);
  hit(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
  }else if(a.red&&!foe&&dist(a,keep)<86&&a.cool<=0){
  s.hall=Math.max(0,s.hall-6);a.cool=1.3;fx(a,keep,0);if(!s.hall)s.over='The high hall has fallen.'
@@ -200,6 +202,7 @@ function combat(s,dt,fx){
 function step(s,dt,fx=()=>{}){
  if(s.over||s.battle&&s.victory)return;
  s.clock+=dt;s.time+=dt;
+ for(let b of s.sites)if(b.k==='mill'&&!b.build&&b.open&&b.staff)b.wind=((b.wind||0)+dt*(s.weather==='Rain'?.88:.49))%(2*Math.PI);
  for(let b of s.sites)if(b.build&&b.staff){b.build=Math.max(0,b.build-dt);if(!b.build){log(s,plans[b.k][0]+' completed.');assign(s);check(s)}}
  combat(s,dt,fx);
  if(s.time>=10){s.time-=10;s.day++;daily(s)}

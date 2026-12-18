@@ -44,6 +44,7 @@ const changeText=n=>n>0?'+'+n:''+n;
 function initUI(){
  crest();
  el('res').innerHTML=['folk','mood',...Object.keys(resources)].map(k=>'<button data-cmd="'+(k==='folk'||k==='mood'?'council':'ledger')+'" data-stock="'+k+'">'+icon(k)+'<span id="v'+k+'"></span></button>').join('');
+ el('res').querySelectorAll('[data-stock]').forEach(b=>b.setAttribute('aria-label',resources[b.dataset.stock]||(b.dataset.stock==='folk'?'Population':'Loyalty')));
  el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+title+(k==='council'?'<b id="request"></b>':'')+'</button>').join('');
  el('time').innerHTML='<button class="pause" title="Pause / resume (Space)" data-cmd="pause"></button>'+[1,2,4].map(v=>'<button data-cmd="speed:'+v+'">'+v+'×</button>').join('')+'<button title="Save, load and settings (Esc)" class="gear" data-cmd="menu">'+icon('menu')+'</button>';ink()
 }
@@ -73,7 +74,7 @@ function drawPanel(){
  const row=(a,b,c='')=>'<div class="row">'+a+txt(b,c)+'</div>';
  if(panel==='build'){
  subtitle=spare(s)+' free workers';title='Building plans';html='<p>Choose a plan, then click open land. Right-click to cancel.</p>';
- for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+' workers':''))+'</button>'
+ for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+(w===1?' worker':' workers'):''))+'</button>'
  }
  if(panel==='plot'){
  let b=s.sites.find(a=>a.id===plotID);if(!b){panel='';p.hidden=true;return}
@@ -93,6 +94,7 @@ function drawPanel(){
  }else{
  html+='<p>Trade five units at a time for crowns. Daily change appears beside each stock.</p>'+btn('Sort by '+(sortBy==='name'?'stock':'name'),'sort');
  for(let k of Object.keys(resources).filter(k=>k!=='gold').sort((a,b)=>sortBy==='name'?resources[a].localeCompare(resources[b]):s.inv[b]-s.inv[a]))html+='<div class="row">'+icon(k)+txt(resources[k]+' '+s.inv[k],changeText(s.delta[k]||0)+' last day')+btn('Buy '+price(s,k),'buy:'+k)+btn('Sell '+Math.floor(price(s,k)*.65),'sell:'+k)+'</div>';
+ html+=section('Standing orders')+'<p>At dawn, trade one lot of five if the market has staff and the order can be filled.</p>'+btn('Buy food below 45 '+(s.book.food?'✓':''),'order:food',s.book.food)+' '+btn('Sell wood over 75 '+(s.book.wood?'✓':''),'order:wood',s.book.wood);
  html+='<p>Next meal · '+(Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length)+' food. Fuel · '+Math.ceil(s.pop/(season(s)===3?7:30))+' timber.</p>'
  }}
  if(panel==='council'){
@@ -101,15 +103,16 @@ function drawPanel(){
  for(let [k,labels] of [['tax',['None','Tithe','Levy']],['ration',['Lean','Fair','Feast']]])html+=section(k==='tax'?'Taxes':'Rations')+'<div class="actions">'+labels.map((n,j)=>btn(n,k+':'+j,s[k]===j)).join('')+'</div>';
  html+='<p>A levy hurts loyalty. A feast costs food. At 60 loyalty, newcomers seek vacant homes every other day.</p>'+section('Petition');
  if(s.pet>=0){let [n,m,...opts]=petitions[s.pet];html+='<h3>'+n+'</h3><p>“'+m+'”</p>'+opts.map(([name,c,g],i)=>btn(name+'<br><span class="desc">'+Object.entries(g).map(([k,v])=>changeText(v)+' '+(resources[k]||k)).join(' · ')+'</span>','reply:'+i,false,'primary')).join('')}
- else html+='<p>The next delegation arrives on day '+(7+Math.floor((s.day-1)/6)*6)+'.</p>';
+ else if(!s.battle)html+='<p>The next delegation arrives on day '+(7+Math.floor((s.day-1)/6)*6)+'.</p>';
  if(s.reply)html+=section('Previous decision')+'<p>'+s.reply+'</p>'
  }
  if(panel==='army'){
  subtitle=s.hall+'% hall · '+s.loss+' fallen';title='Muster the levy';
- html='<p>Select a company, then right-click the map to march. Each new company needs 15 arms, 25 crowns, 8 food and 3 free workers.</p>';
- for(let b of s.army)html+='<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers',b.stance+' · Courage '+Math.ceil(b.grit)+'%')+' →</button>';
- if(unitID)html+='<div class="actions">'+['Hold','Guard','Advance'].map(n=>btn(n,'stance:'+n,s.army.find(o=>o.id===unitID)?.stance===n)).join('')+'</div><p>Hold position for defence. Guard pursues nearby foes. Advance pursues up to 540 paces.</p>'+btn('Reinforce 5 · 5 arms, 8 crowns','refill');
- html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/(s.level===1?12:8))+1)*(s.level===1?12:8))+'.':'No raids on Peaceful.')+'</p>';
+ html='<p>Select a company, then right-click or Shift-click to march. Each new company needs 15 arms, 25 crowns, 8 food and 3 free workers.</p>';
+ const banners=s.army.map(b=>'<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers',b.stance+' · Courage '+Math.ceil(b.grit)+'%')+' →</button>').join('');
+ if(unitID)html+=section('Formation')+'<div class="actions">'+['Ranks','Line','Square'].map(n=>btn(n,'shape:'+n,(s.army.find(a=>a.id===unitID)?.shape||'Ranks')===n)).join('')+'</div><p>Line hits harder but risks arrows. Square resists flanking at the cost of speed and damage.</p><div class="actions">'+['Hold','Guard','Advance'].map(n=>btn(n,'stance:'+n,s.army.find(o=>o.id===unitID)?.stance===n)).join('')+'</div><p>Hold position for defence. Guard pursues nearby foes. Advance pursues up to 540 paces.</p>'+btn('Reinforce 5 · 5 arms, 8 crowns','refill');
+ html+=banners;
+ html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/(s.level===1?12:8))+1)*(s.level===1?12:8))+'.':'No scheduled raids.')+'</p>';
  if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call')
  }
  if(panel==='chronicle'){

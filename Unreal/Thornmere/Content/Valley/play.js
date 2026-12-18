@@ -1,5 +1,6 @@
+const battleLink=new URLSearchParams(location.search).get('mode')==='battle';
 let s=newGame(),paused=false,speed=1,unitID=0,plotID=0,hover=0,panel='',modal='',buildKey='',cursor=null,follow=null;
-let audio=null,music=false,muted=false,seq=0,beat=0,shotClock=0,oldCam=null,minute=0,keys={},stored='thornmere.3.',lastStamp=0,simTime=0;
+let audio=null,music=false,muted=false,seq=0,beat=0,shotClock=0,oldCam=null,minute=0,keys={},stored=battleLink?'thornmere.3.skirmish.':'thornmere.3.',lastStamp=0,simTime=0;
 function tone(hz,d=.28,gain=.055,type='sine',delay=0){
  if(!audio||muted)return;
  let a=audio,o=a.createOscillator(),g=a.createGain(),t=a.currentTime+delay;
@@ -23,12 +24,12 @@ function restore(key){
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
 function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
-function enter(game){s=game;paused=false;speed=1;keys={};walkers=[];flashes=[];trails=[];dirty=true;terrain=-1;latest='';assign(s);center({x:1450,y:934},1);openPanel('');openModal('')}
+function enter(game){simTime=0;s=game;paused=false;speed=1;keys={};walkers=[];flashes=[];trails=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center({x:2100,y:965},1.05);paused=true}else center({x:1450,y:934},1);openPanel('');openModal('')}
 function openModal(k){
  modal=k;keys={};drag=null;el('veil').hidden=!k;let html='';
  if(!k)return;
  if(k==='menu'){
-  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+difficulties[s.level]+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
+  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'Battle at the ford':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
   for(let [a,b] of [['Return to valley','resume'],['Save campaign','save'],...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
   html+='<div class="actions">'+btn(music?'Music on':'Music off','music',music)+btn(muted?'Muted':'Sound on','sound',!muted)+'</div><p>Manual saves stay in this browser or game profile. Dawn saves update each day.</p>'
  }else if(k==='new'){
@@ -49,7 +50,7 @@ function updateZoom(amount,x=sx/2,y=sy/2){
 }
 function selectUnit(u,focus){
  if(!u)return;
- plotID=0;unitID=u.id;panel='army';buildKey='';if(focus)center(u);refresh(true)
+ plotID=0;unitID=u.id;panel='army';el('panel').scrollTop=0;buildKey='';if(focus)center(u);refresh(true)
 }
 function issue(key){
  let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
@@ -65,7 +66,7 @@ function issue(key){
  case 'story':openModal('');openPanel('');oldCam={...cam};minute=0;el('intro').hidden=false;chime();break;
  case 'skip':if(oldCam)cam=oldCam;oldCam=null;el('intro').hidden=true;confine();break;
  case 'save':save();openModal('');break;
- case 'load':restore(arg);break;
+ case 'load':restore(arg);return;
  case 'start':enter(n===3?pitchedBattle():newGame(n));if(s.battle){center({x:2100,y:965},1.05);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
  case 'home':center({x:1450,y:934},1);break;
  case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
@@ -84,6 +85,8 @@ function issue(key){
  case 'raise':fail=muster(s,arg);if(!fail)selectUnit(s.army[s.army.length-1],false);break;
  case 'select':selectUnit(s.army.find(a=>a.id===n),true);break;
  case 'stance':if(u){u.stance=arg;u.to=null}break;
+ case 'order':s.book[arg]=!s.book[arg];break;
+ case 'shape':if(u)u.shape=arg;break;
  case 'refill':if(u){if(!can(s,{gear:5,gold:8})||u.n>=u.max||spare(s)<1)fail='Requires casualties, 5 arms, 8 crowns and 1 worker';else{u.n=Math.min(u.n+5,u.max);u.grit=100;change(s,{gear:5,gold:8},-1);assign(s)}}break;
  case 'summon':if(!s.foes.length&&!s.battle)raid(s);openModal('');break
  }
@@ -114,7 +117,7 @@ function interact(o,right,repeat){
  else openPanel('')
 }
 window.addEventListener('resize',layout);
-window.addEventListener('blur',()=>{keys={};drag=null;if(!modal&&!oldCam){paused=true;refresh(true)}});
+window.addEventListener('blur',()=>{keys={};drag=null;if(!modal&&!oldCam&&atlas.complete&&el('vfolk')){paused=true;refresh(true)}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerdown',e=>{audioStart();if(e.target.closest('button'))tone(328,.13,.025,'triangle')});
 document.addEventListener('click',e=>{let t=e.target.closest('[data-cmd]');if(t)issue(t.dataset.cmd)});
@@ -129,7 +132,7 @@ canvas.onpointermove=e=>{
  cursor=point(e.clientX,e.clientY);hover=hitPlot(cursor)?.id||0;canvas.style.cursor=buildKey?'crosshair':hover||hitUnit(cursor)?'pointer':drag?'grabbing':'grab'
 };
 canvas.onpointerleave=()=>{cursor=null;hover=0};canvas.onpointercancel=()=>drag=null;
-canvas.onpointerup=e=>{if(drag&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2,e.shiftKey);drag=null};
+canvas.onpointerup=e=>{if(drag&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2||(unitID&&e.shiftKey),e.shiftKey);drag=null};
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return;
  const k=e.key.toLowerCase();if(k===' '||k==='f5')e.preventDefault();if(e.repeat)return;audioStart();
@@ -156,7 +159,8 @@ function frame(ms){
  if(unitID&&!s.army.some(b=>b.id===unitID)){unitID=0;note('Your selected company fell.')}
  if(!s.over&&!(s.battle&&s.victory)&&s.day!==day)save('auto');
  if(s.log[0]!==prior||s.day!==day)refresh();
- if(panel&&Math.floor(ms/650)!==Math.floor((ms-dt*1000)/650)&&!el('panel').matches(':hover'))drawPanel();
+ if(s.foes.length)el('danger').textContent='⚔   '+s.foes.reduce((n,b)=>n+b.n,0)+' raiders  ·  Hall '+s.hall+'%  ·  Show battle';
+ if((panel==='plot'||panel==='army')&&Math.floor(ms/650)!==Math.floor((ms-dt*1000)/650)&&!el('panel').matches(':hover'))drawPanel();
  }
  }
  const running=!modal&&(!paused||oldCam);if(running){
@@ -166,6 +170,6 @@ function frame(ms){
  flashes=flashes.filter(o=>s.clock-o.t<1);trails=trails.filter(o=>s.clock-o.t<.3);
  paint();requestAnimationFrame(frame)
 }
-atlas.onload=()=>{scenery();layout();initUI();enter(newGame());if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')};requestAnimationFrame(frame)};
+atlas.onload=()=>{scenery();layout();initUI();enter(battleLink?pitchedBattle():newGame());if(battleLink){note('Battle paused · Space starts the advance')}else if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')};requestAnimationFrame(frame)};
 atlas.onerror=()=>note('Missing valley.webp. Open the fully extracted game folder.');
-atlas.src='valley.webp';
+atlas.src='valley.webp?v=2';
