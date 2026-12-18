@@ -1,7 +1,7 @@
 "use strict";
 // All coordinates are valley units. No frame-rate-dependent production or combat.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const W=3040,H=1940,keep={x:1450,y:914},ford=[430,963,1490],river=y=>1980+95*Math.sin(y/139)-.19*(y-940),
+const W=3040,H=1940,keep={x:1450,y:914},ford=[430,963,1490,-545,-1350,-1690,2140,2730,3480],river=y=>1980+95*Math.sin(y/139)-.19*(y-940),
  wet=(x,y)=>Math.abs(x-river(y))<59, bridge=y=>ford.some(v=>Math.abs(v-y)<29);
 const seasons=['Spring','Summer','Autumn','Winter'], difficulties=['Peaceful','Steward','Iron oath'];
 const resources={wood:'Timber',stone:'Stone',grain:'Grain',food:'Food',iron:'Iron',gear:'Arms',gold:'Crowns'};
@@ -21,6 +21,40 @@ const plans={
  hall:['High hall',0,0,{},'The seat of rule. Protect it from raiders.']
 };
 const rocks=[{x:1590,y:461},{x:725,y:1250},{x:2600,y:790}],woods=[{x:880,y:675},{x:1370,y:1440},{x:695,y:1100},{x:1740,y:630},{x:2470,y:1330},{x:1460,y:385}];
+// Keep old save coordinates. The original 3040 x 1940 valley is the middle ninth.
+const borderland={left:-W,top:-H,right:2*W,bottom:2*H,width:3*W,height:3*H};
+const farPosts=[
+ ['Tollgate Camp',358,1040,9,'The wool merchants offer a purse for reopening the west road.',{gold:55}],
+ ['Elkwood Lodge',-1210,420,11,'The foresters lay in seasoned oak for the town.',{wood:64}],
+ ['Kingsbarrow',-2520,-1360,10,'A fallen gatehouse yields iron hinges and dressed stone.',{iron:25,stone:35}],
+ ['Starlit Well',705,-1210,8,'The spring keepers fill your grain sacks.',{grain:60}],
+ ['The Watchfire',3020,-1370,9,'Highland sentries pledge weapons to the levy.',{gear:24}],
+ ['Redcap Tor',5270,-750,10,'A buried strongbox still bears the royal seal.',{gold:115}],
+ ['Eastmere',3980,960,11,'The drovers open their winter stores.',{food:55}],
+ ['Bellcross',5440,2300,15,'Pilgrims leave a contribution for the poor.',{gold:45,food:24}],
+ ['Stonebreak',3580,3230,10,'Stonemasons send carts down the old causeway.',{stone:75}],
+ ['Willow Rest',520,2850,9,'The last river convoy has a cargo of lumber and arms.',{wood:35,gear:12}],
+ ['The Low Chapel',-1610,3470,15,'The sisters offer bread for the journey home.',{food:65}],
+ ['Briar Hollow',-2210,1850,8,'Charcoal burners teach the guild to smelt bog iron.',{iron:44}]
+].map(([name,x,y,pic,story,reward],id)=>({id,name,x,y,pic,story,reward}));
+const greatRoads=[
+ [[0,1115],[-486,1010],[-820,656],[-1210,490],[-1690,-78],[-2070,-735],[-2520,-1290]],
+ [[-2520,-1290],[-1450,-1070],[-650,-1160],[130,-1050],[705,-1140],[1570,-1350],[2070,-1350],[2800,-1350],[3020,-1300],[4060,-870],[5270,-680]],
+ [[-1210,490],[-1720,1260],[-2210,1920],[-1830,2680],[-1610,3540],[-631,3020],[520,2920],[980,2730],[2095,2730],[2870,2990],[3580,3300],[4420,3030],[5440,2370],[5470,1100],[5270,-680]],
+ [[910,0],[710,-530],[705,-1140]],[[3040,846],[3530,920],[3980,1030],[4590,769],[5470,1100]],
+ [[654,1940],[380,2430],[520,2920],[865,3480],[2160,3480],[3580,3300]],
+ [[3020,-1300],[3470,-390],[3980,1030],[3600,2170],[3580,3300]],
+ [[710,-530],[1750,-545],[2740,-545],[3470,-390]],
+ [[3040,1810],[3600,2170],[4360,2480],[5440,2370]],
+ [[380,2430],[-690,2390],[-1460,2050],[-2210,1920]],
+ [[1570,-1350],[1840,-1690],[2990,-1690],[3020,-1300]],
+ [[654,1940],[1070,2140],[2280,2140],[3040,1810]]
+];
+const ridges=[[-2680,-480],[-1700,-1480],[-690,-1425],[1300,-865],[3140,-700],[4450,-1380],[5580,275],[3760,1660],[5010,2970],[2430,3260],[214,3410],[-2020,2870],[-1350,1380]];
+for(let [x,y] of ridges)rocks.push({x,y});
+const originalWoods=woods.length;
+for(let [x,y] of [[-2370,660],[-2070,-1240],[-960,230],[-360,1410],[210,-700],[1300,-1330],[2770,-965],[3510,151],[4610,1040],[5310,1830],[4650,3060],[3010,2530],[935,3190],[-1210,3190],[-2490,2210]])woods.push({x,y});
+
 const village=[['hall',1450,914],['home',1317,823],['home',1554,795],['home',1664,860],['home',1316,1019],['home',1592,1026],['home',1433,1124],['home',1507,718],['wood',1070,731],['farm',978,961],['mill',1128,865],['market',1463,1017],['pit',1720,558]];
 const jobs=['Alys','Bryn','Robin','Gareth','Edith','Ada','Gil','Anwen','Oswin','Wren','Hugh','Eda','Finn','Isla','Matilda','Otto','Kit','Gwen','Martin','Meg','Rowan','Jess','Noel','Otis','Una','Piers','Mab'];
 const tasks=[
@@ -56,11 +90,13 @@ function assign(s){
  for(let b of s.sites)if(!b.build){const need=plans[b.k][2];b.staff=(b.open&&need<=a)?need:0;a-=b.staff}
 }
 function blocked(s,k,x,y){
- if(x<90||x>W-90||y<95||y>H-80)return 'Outside the fief';
+ if(x<-W+90||x>2*W-90||y<-H+95||y>2*H-80)return 'Outside the fief';
  if(Math.abs(x-river(y))<116)return 'Keep the riverbank clear';
  if(rocks.some(p=>dist(p,{x,y})<62))return 'Place beside the outcrop';
  if(s.sites.some(p=>Math.hypot(p.x-x,(p.y-y)*1.3)<(p.k==='hall'?140:108)))return 'Another plot is too close';
- if(!s.sites.some(p=>!p.build&&dist(p,{x,y})<445))return 'Build within 445 paces of the settlement';
+ if(farPosts.some(p=>dist(p,{x,y})<124))return 'Keep the waystation open';
+ if(s.hero&&dist(s.hero,{x,y})<77)return 'Move your lord off this plot';
+ if(!s.sites.some(p=>!p.build&&dist(p,{x,y})<445)&&!farPosts.some(p=>s.hero?.visited.includes(p.id)&&dist(p,{x,y})<445))return 'Build near town or a claimed waystation';
  if(!can(s,plans[k][3]))return 'Need '+costs(plans[k][3]);
  if(spare(s)<1)return 'Free a worker in the ledger';return ''
 }
@@ -213,7 +249,7 @@ function combat(s,dt,fx){
   if(d>=68)continue;
   let v=Math.min(9*dt,(68-d)*.5),dx=d?(a.x-b.x)/d:1,dy=d?(a.y-b.y)/d:0;
   for(let [u,f] of [[a,1],[b,-1]]){
-   let x=clamp(u.x+f*v*dx,15,W-15),y=clamp(u.y+f*v*dy,25,H-15);
+   let x=clamp(u.x+f*v*dx,-W+15,2*W-15),y=clamp(u.y+f*v*dy,-H+25,2*H-15);
    if(!wet(x,y)||bridge(y)){u.x=x;u.y=y}
   }
  }

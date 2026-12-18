@@ -59,3 +59,22 @@ button.row:hover,.row.chosen,.act:hover{background:#b9985527;color:#ffe196}
 #panel{overscroll-behavior:contain}
 #panel .thumb canvas{width:58px;height:53px}
 @media(max-width:1300px){#dock button{min-width:70px}}
+#journeys{position:absolute;top:99px;right:22px;display:flex;align-items:center;padding:7px 5px}
+#journeys button{color:var(--cream);padding:5px 12px;font-size:15px}
+#journeys button+button{border-left:1px solid var(--line)}
+#journeys button:hover,#journeys .active{color:#ffdf93;background:#8e703d47}
+#journeys #song{font-size:19px;color:var(--gold);line-height:18px}
+#journeys #song.off{color:#b2ac95;text-decoration:line-through}
+#travel{position:absolute;top:118px;left:22px;padding:17px 18px;width:278px}
+#travel p{font-size:14px}
+#travel .actions{margin-bottom:0}
+#nearby{font-size:16px;margin:5px 0 2px;text-align:left;color:var(--cream)}
+#needle{display:inline-block;font:18px Arial;color:var(--gold);margin-right:6px}
+#travel .meter{margin:10px 0 11px}
+#modal.survey{width:850px;padding:18px 26px}
+#modal .close{position:absolute;right:25px;top:15px;font-size:27px;color:var(--gold)}
+#chart{width:100%;max-height:calc(95vh - 205px);aspect-ratio:900/574;object-fit:fill;cursor:crosshair;display:block;border:1px solid var(--gold);margin-bottom:9px}
+.routeFoot{display:flex;gap:10px;justify-content:center}
+#modal.survey h2{font-size:25px;margin-bottom:9px}
+#modal.survey p{text-align:center;font-size:14px}
+#modal #loudness{width:100%;accent-color:var(--gold)}

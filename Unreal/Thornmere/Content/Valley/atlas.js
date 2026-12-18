@@ -2,7 +2,7 @@
 // Cache separate cutouts to keep adjacent sprites from bleeding into mipmaps.
 const art={},fields=[],pieces=[],people=[],shadows=[],winterTrees=[];
 function loadArt(){
- for(let key of ['hearth','folk','meadow','fields']){
+ for(let key of ['hearth','folk','meadow','fields','rider']){
   let img=new Image();
   img.onload=()=>{
    art[key]=img;
@@ -17,6 +17,12 @@ function loadArt(){
     [37,335,246,282],[327,332,256,285],[677,337,205,278],[927,311,301,306],
     [56,630,211,308],[367,636,206,302],[669,631,247,312],[974,632,224,303],
     [10,977,302,267],[334,999,290,218],[665,946,209,308],[925,944,329,306]
+   ]);
+   if(key==='rider')sliceSheet(img,riders,[
+    [42,5,239,286],[394,5,140,288],[686,5,220,285],[981,4,248,272],
+    [13,305,294,300],[348,306,268,299],[620,312,321,259],[953,312,291,274],
+    [41,626,246,314],[328,620,291,323],[638,609,292,329],[939,623,312,315],
+    [0,943,314,311],[320,951,322,296],[647,949,257,304],[963,942,287,312]
    ]);
    if(key==='fields')sliceSheet(img,fields,[[0,244,621,225],[628,107,625,473],[4,703,619,498],[626,713,627,476]]);
    if(img===art.meadow||key==='fields'){terrain=-1;miniQ=-1}

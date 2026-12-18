@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Grow a medieval town, hear petitions and defend the ford across four seasons in an original strategy game.">
 <title>Thornmere · The Hundred Shires</title>
-<link rel="stylesheet" href="game.css?v=6"></head>
+<link rel="stylesheet" href="game.css?v=7"></head>
 <body>
 <canvas id="world"></canvas><div id="shade"></div>
 <div id="ui">
@@ -11,6 +11,13 @@
     <nav class="plate" id="res"></nav>
     <button class="plate" id="calendar" data-cmd="chronicle"><i data-icon="sun"></i><span id="when"></span></button>
   </header>
+  <div id="journeys" class="plate"><button id="trail" data-cmd="wander">Explore · F</button><button data-cmd="survey" title="View the whole valley">Map · Tab</button><button id="song" data-cmd="musicQuick" title="Toggle ambient music">♫</button></div>
+  <section id="travel" class="plate" hidden>
+    <small id="place"></small><button data-cmd="claim" id="nearby"><span id="needle">➤</span> <span id="bearing"></span></button>
+    <div class="meter"><div id="fatigue"></div></div>
+    <p>WASD move · Shift sprint · P pause</p>
+    <div class="actions"><button class="act" id="mount" data-cmd="mount">Q Mount</button><button class="act" data-cmd="jump">Space Jump</button></div>
+  </section>
   <section id="mission" class="plate"></section>
   <button id="danger" data-cmd="alert" hidden></button>
   <section id="panel" class="plate" hidden></section>
@@ -19,11 +26,11 @@
   <div id="bottom">
     <div id="time" class="plate"></div>
     <nav id="dock" class="plate"></nav>
-    <div id="compass" class="plate"><canvas id="mini" width="240" height="154" title="Click to travel across the valley"></canvas><div id="zoom"><button data-cmd="out">−</button><button data-cmd="home" title="High hall">⌂</button><button data-cmd="in">+</button></div></div>
+    <div id="compass" class="plate"><canvas id="mini" width="360" height="231" title="Click to travel across the valley"></canvas><div id="zoom"><button data-cmd="out">−</button><button data-cmd="home" title="High hall">⌂</button><button data-cmd="in">+</button></div></div>
   </div>
   <div id="veil" hidden><section class="plate" id="modal"></section></div>
   <div id="intro" hidden><span>The Hundred Shires</span><h1>Thornmere</h1><div id="story"></div><button data-cmd="skip">Return to the valley</button></div>
 </div>
 <input type="file" id="backup" accept=".json,application/json" hidden>
-<script src="archive.js?v=6"></script><script src="sim.js?v=6"></script><script src="landscape.js?v=6"></script><script src="atlas.js?v=6"></script><script src="interface.js?v=6"></script><script src="play.js?v=6"></script>
+<script src="archive.js?v=7"></script><script src="sim.js?v=7"></script><script src="traveller.js?v=7"></script><script src="landscape.js?v=7"></script><script src="atlas.js?v=7"></script><script src="wilds.js?v=7"></script><script src="journey.js?v=7"></script><script src="sound.js?v=7"></script><script src="interface.js?v=7"></script><script src="play.js?v=7"></script>
 </body></html>

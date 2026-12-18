@@ -10,8 +10,8 @@ function resize(){
  canvas.width=Math.floor(sx*ratio);canvas.height=Math.floor(sy*ratio);confine()
 }
 function confine(){
- zoom=Math.max(sx/W,sy/H,Math.min(1.6,Math.max(sx/1510,sy/890))*cam.z);
- cam.x=clamp(cam.x,sx/(2*zoom),W-sx/(2*zoom));cam.y=clamp(cam.y,sy/(2*zoom),H-sy/(2*zoom))
+ zoom=Math.max(sx/(1.5*W),sy/(1.5*H),Math.min(1.6,Math.max(sx/1510,sy/890))*cam.z);
+ cam.x=clamp(cam.x,-W+sx/(2*zoom),2*W-sx/(2*zoom));cam.y=clamp(cam.y,-H+sy/(2*zoom),2*H-sy/(2*zoom))
 }
 function rng(seed){return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)}
 function line(c,x,y,X,Y,color,d=1){c.strokeStyle=color;c.lineWidth=d;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()}
@@ -42,42 +42,7 @@ function groundLayer(q){
   if(j%3===0)line(c,x,y,x+1,y-R()*4,j%2?'#f3df8870':'#5a6a3565')
  }
  meadow(c,q);c.lineCap='round';c.lineJoin='round';
- for(let i=0;i<38;i++){
- let x=R()*W,y=R()*H;
- if(wet(x,y)||Math.abs(x-river(y))<205||dist({x,y},keep)<570)continue;
- crop(c,x,y,q,.48+R()*.6,i)
- }
- for(let [x,y,z] of [[880,918,.88],[1019,1114,.94],[1115,1179,.73],[836,807,.67],[1842,778,.7],[2219,1186,1.25],[2380,1098,.8],[1574,1231,.6],[1318,674,.66]])crop(c,x,y,q,z,Math.round(x));
- for(let tr of tracks){
-   path(c,tr,'#63623537',43);path(c,tr,field?'#aaa99b':'#9273478c',31);path(c,tr,field?'#d2cebc':'#ceb48cb9',25);
-   for(let j=1;j<tr.length;j++){
-    let [x,y]=tr[j-1],[X,Y]=tr[j];
-    let d=Math.hypot(X-x,Y-y),nx=(Y-y)/d,ny=(x-X)/d;
-    for(let v of [-8,8])line(c,x+nx*v,y+ny*v,X+nx*v,Y+ny*v,'#67472525',2);
-    for(let a=0;a<d;a+=.54){let t=R(),p=R()*36-18;
-     oval(c,x+(X-x)*t+p*nx,y+(Y-y)*t+p*ny,1+2*R(),.6+R(),R()>.4?'#efd5a14a':'#55442d43')
-    }
-   }
- }
- let border=[];for(let y=-15;y<H+15;y+=5)border.push([river(y)+R()*3,y]);
- for(let [t,color] of [[150,'#34553144'],[137,'#726c49'],[128,'#c4b58b'],[119,'#70a4a2'],[105,'#49797a'],[86,'#34656a'],[53,'#284c58']])path(c,border,color,t);
- for(let j=0;j<3500;j++){
- let y=R()*H,x=river(y)+(R()<.5?-1:1)*(56+R()*19);
- oval(c,x,y,1+R()*4,1+R()*2,R()<.5?'#382e2585':'#cbc092a0')
- }
- for(let j=0;j<8600;j++){
- let y=R()*H,dx=(R()-.5)*116,x=river(y)+dx;
- line(c,x,y,x+2+R()*10,y-.1,Math.abs(dx)>49?'#e1eec481':R()<.6?'#a2e4d52b':'#13485836',.6+R()*2)
- }
- for(let y of ford){
- let x=river(y);
- if(fields.length){c.drawImage(fields[0],x-94,y-22,188,78);continue}
- for(let j=-82;j<=82;j+=5){c.fillStyle=R()<.5?'#97714c':'#b08a5b';c.fillRect(x+j,y-26,4.8,52)}
- for(let d of [-26,26]){
-  line(c,x-84,y+d,x+84,y+d,'#482d1c',5);
-  line(c,x-84,y+d-9,x+84,y+d-9,'#ba8b53',3);
-  for(let i=-83;i<89;i+=23){line(c,x+i,y+d,x+i,y+d-14,'#483822',5);oval(c,x+i,y+d-14,3,2,'#dfa665')}
- }}
+ tileCache.clear();miniQ=-1;
  terrain=q;
 }
 function crop(c,x,y,q,z,i){
@@ -104,8 +69,8 @@ function scenery(){
  let p=s.realm?province(s.realm.i):null,R=rng(p?p.seed:986);
  const density=p?[132,209,123,115,156][p.biome]:155;
  for(let j=0;j<density;j++){
- let [x,y]=j<woods.length?[woods[j].x,woods[j].y]:[W*R(),H*R()];
- if(j>=woods.length&&Math.hypot(x-1450,(y-933)*1.25)<585)continue;
+ let [x,y]=j<originalWoods?[woods[j].x,woods[j].y]:[W*R(),H*R()];
+ if(j>=originalWoods&&Math.hypot(x-1450,(y-933)*1.25)<585)continue;
  for(let i=0;i<32;i++){
  let t=R()*6.28,d=R()*148,X=x+Math.cos(t)*d,Y=y+Math.sin(t)*d*.68;
  if(Math.abs(X-river(Y))<83||village.some(b=>Math.hypot(b[1]-X,b[2]-Y)<104))continue;
@@ -117,7 +82,8 @@ function scenery(){
  }
  for(let [x,y] of [[1196,921],[1245,914],[1703,773],[1766,803],[1562,1123],[1333,1179],[1125,1062],[1491,788],[1350,741],[1657,1045],[1821,925],[1437,623],[1150,678],[1566,932],[1193,770],[1334,924],[1786,1101]])grove.push({x,y,tree:R()<.5?15:16,s:88+R()*60});
  for(let p of rocks)for(let i=0;i<20;i++)stones.push({x:p.x+R()*90-45,y:p.y+R()*70-35,w:R()*14+6});
- for(let i=0;i<490;i++)reed.push({y:R()*H,dx:R()*95-48,phase:R()*60});
+ seedWilds();
+ for(let i=0;i<1470;i++)reed.push({y:R()*3*H,dx:R()*95-48,phase:R()*60});
 }
 function model(c,i,x,y,s){
  if(naturalModel(c,i,x,y,s))return;
@@ -134,10 +100,10 @@ function shade(x,y,w,h,a=.8){ctx.globalAlpha=a;ctx.drawImage(sprout,x-w/2,y-h/2,
 function bxSize(b){return (b.k==='hall'?313:b.k==='shrine'?240:b.k==='tower'?208:b.k==='mill'?225:b.k==='market'?196:b.k==='home'?174:191)*(b.lv>1?1.14:1)}
 function makeLayer(){
  let q=season(s);if(q!==terrain)groundLayer(q);
- sceneryList=grove.filter(o=>!(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)&&!s.sites.some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'?122:64)));
+ if(dirty)indexWilds();
  dirty=false;
 }
-let sceneryList=[],flashes=[],trails=[],walkers=[];
+let flashes=[],trails=[],walkers=[];
 function updateWalkers(dt){
  while(walkers.length<Math.min(s.pop,90)){let n=walkers.length;walkers.push({x:keep.x,y:keep.y,i:n,t:n*.37})}
  walkers.length=Math.min(s.pop,90);
@@ -202,19 +168,21 @@ function paint(){
  if(dirty||season(s)!==terrain)makeLayer();
  let q=season(s),c=ctx,t=s.clock;
  c.setTransform(ratio,0,0,ratio,0,0);c.save();c.translate(sx/2,sy/2);c.scale(zoom,zoom);c.translate(-cam.x,-cam.y);
- c.drawImage(ground,0,0);
+ paintGround(c);
  const inside=o=>Math.abs(o.x-cam.x)<sx/(2*zoom)+150&&Math.abs(o.y-cam.y)<sy/(2*zoom)+210;
  for(let a of reed){
- let y=(a.y+t*9)%H;if(ford.some(z=>Math.abs(y-z)<52))continue;
+ let y=(a.y+t*9)%(3*H)-H;if(Math.abs(y-cam.y)>sy/(2*zoom)+15)continue;if(ford.some(z=>Math.abs(y-z)<52))continue;
  let x=river(y)+a.dx;
  line(c,x,y,x+7,y-1,'rgba(220,250,212,'+(.2+.16*Math.sin(a.phase+t*2))+')',1.3)
  }
- for(let o of stones){let {x,y,w}=o;if(people.length){cut(c,people[12],x,y,w*1.6);continue}shade(x,y,w*2,w);oval(c,x,y,w,w*.6,'#68655c');oval(c,x-2,y-3,w*.87,w*.55,'#acaa94');oval(c,x-4,y-5,w*.56,w*.27,'#d0c9ac')}
- const trees=sceneryList.filter(inside),plots=s.sites.filter(inside);
+ for(let o of stones){if(!inside(o))continue;let {x,y,w}=o;if(people.length){cut(c,people[12],x,y,w*1.6);continue}shade(x,y,w*2,w);oval(c,x,y,w,w*.6,'#68655c');oval(c,x-2,y-3,w*.87,w*.55,'#acaa94');oval(c,x-4,y-5,w*.56,w*.27,'#d0c9ac')}
+ const range=[cam.x,cam.y,sx/(2*zoom)+160,sy/(2*zoom)+220];
+ const trees=treeQuery(...range).filter(inside),plots=s.sites.filter(inside),extras=propQuery(...range).filter(inside);
+ for(let o of extras)if(!o.rail)shade(o.x+3,o.y,o.s*1.22,o.s*.38,.64);
  for(let b of plots){
  if(!village.some(z=>z[1]===b.x&&z[2]===b.y)){
  let near=s.sites.filter(e=>e.id<b.id).sort((a,d)=>dist(a,b)-dist(d,b))[0];
- if(near&&Math.sign(b.x-river(b.y))===Math.sign(near.x-river(near.y)))line(c,b.x,b.y,near.x,near.y,'#c5ac79ca',13)
+ if(near&&dist(b,near)<480&&Math.sign(b.x-river(b.y))===Math.sign(near.x-river(near.y)))line(c,b.x,b.y,near.x,near.y,'#c5ac79ca',13)
  }
  if(b.k==='farm'&&b.id>village.length)crop(c,b.x,b.y,q,.65,b.id);
  let w=bxSize(b);shade(b.x+8,b.y-3,w*.82,w*.44,.79);
@@ -225,8 +193,11 @@ function paint(){
  for(let o of trees){shade(o.x+o.s*.08,o.y-1,o.s*.72,o.s*.29,.75);sunShadow(c,o.tree,o.x,o.y,o.s,s.weather==='Clear'?.36:.18)}
  freight(c,t);
  for(let a of s.army)if(a.to){c.setLineDash([7,6]);line(c,a.x,a.y,a.to.x,a.to.y,'#ffe59d',2);c.setLineDash([]);banner(c,a.to.x,a.to.y,false)}
- for(let o of [...trees,...plots,...walkers].sort((a,b)=>a.y-b.y)){
-  if(o.tree){
+ for(let o of [...trees,...plots,...extras,...walkers.filter(inside),...(s.hero&&inside(s.hero)?[s.hero]:[])].sort((a,b)=>a.y-b.y)){
+  if(o===s.hero){drawLord(c,o);continue}
+  if(s.hero&&dist(o,s.hero)<146&&o.y>s.hero.y&&o.y<s.hero.y+99)c.globalAlpha=.47;
+  if(o.pic||o.rail)drawFeature(c,o);
+  else if(o.tree){
    model(c,q===2&&o.tree>14?17:o.tree,o.x,o.y,o.s);
    if(q===3&&!pieces.length)oval(c,o.x,o.y-o.s*.36,o.s*.14,o.s*.065,'#e8f0e7ad')
   }else if(o.k){
@@ -245,10 +216,11 @@ function paint(){
    }
   }
   else figure(o.x,o.y,['#cf7636','#4b6975','#923b2d','#c7aa67','#75733e','#eee0b9'][o.i%6],false,o.dest&&dist(o,o.dest)>6,o.i)
+  c.globalAlpha=1
  }
  if(s.realm?.field)fieldMarker(c,s.realm.field,t);
  for(let u of [...s.army,...s.foes].sort((a,b)=>a.y-b.y))showUnit(u);
- if(cursor&&!buildKey&&!drag){
+ if(cursor&&!exploring&&!buildKey&&!drag){
   const guest=walkers.find(w=>w.name&&dist(cursor,w)<12);
   if(guest){
    c.font='14px Georgia';c.textAlign='center';c.fillStyle='#14241eef';c.fillRect(guest.x-90,guest.y-74,180,47);
@@ -276,13 +248,4 @@ function paint(){
  let x=(t*35+j*28+sx*.3)%(sx+300)-140,y=sy*.32+45*Math.sin(j+t*.27)+j*6;
  let flap=4*Math.sin(t*6+j);path(c,[[x-6,y-flap],[x,y],[x+6,y-flap]],'#332e21bd',1.45)}
  drawMini()
-}
-let miniBase=off(240,154),miniQ=-1;
-function drawMini(){
- let c=document.getElementById('mini').getContext('2d');if(miniQ!==terrain){let g=miniBase.getContext('2d');g.drawImage(ground,0,0,240,154);g.save();g.scale(240/W,154/H);g.fillStyle='#35532e88';for(let o of grove)g.fillRect(o.x,o.y,14,16);g.restore();miniQ=terrain}
- c.drawImage(miniBase,0,0);c.save();c.scale(240/W,154/H);
- for(let b of s.sites){c.fillStyle=b.k==='hall'?'#ffdb78':'#fff0c4';c.fillRect(b.x-24,b.y-24,50,50)}
- for(let u of [...s.foes,...s.army])oval(c,u.x,u.y,39,39,u.red?'#dc3827':'#095875');
- if(s.realm?.field){let f=s.realm.field;oval(c,f.x,f.y,64,64,'#542a13');oval(c,f.x,f.y,44,44,'#ffe052')}
- c.lineWidth=16;c.strokeStyle='#fff1b7';c.strokeRect(cam.x-sx/zoom/2,cam.y-sy/zoom/2,sx/zoom,sy/zoom);c.restore()
 }
