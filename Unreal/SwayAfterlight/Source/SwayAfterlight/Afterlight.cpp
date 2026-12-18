@@ -23,7 +23,7 @@
 #include "InputCoreTypes.h"
 
 namespace {
-const TCHAR* Slot=TEXT("AfterlightMexicoV2");
+const TCHAR* GAfterlightMexicoSaveSlotName=TEXT("AfterlightMexicoV2");
 UStaticMesh* LoadAfterlightStaticMesh(const FString& Name) {
     return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Afterlight/Meshes/%s.%s"),*Name,*Name));
 }
@@ -150,7 +150,7 @@ AAfterlightMode::AAfterlightMode(){
 AAfterlightPlayer* AAfterlightMode::Player()const{return Cast<AAfterlightPlayer>(UGameplayStatics::GetPlayerPawn(this,0));}
 void AAfterlightMode::BeginPlay() {
     Super::BeginPlay();
-    State=Cast<UAfterlightSave>(UGameplayStatics::LoadGameFromSlot(Slot,0));
+    State=Cast<UAfterlightSave>(UGameplayStatics::LoadGameFromSlot(GAfterlightMexicoSaveSlotName,0));
     if(!State) State=Cast<UAfterlightSave>(UGameplayStatics::CreateSaveGameObject(UAfterlightSave::StaticClass()));
     if(Player())Player()->SetActorLocation(State->Position,false,nullptr,ETeleportType::TeleportPhysics);
     MakeWorld();
@@ -245,7 +245,7 @@ void AAfterlightMode::Recruit(){
     auto& C=State->Citizens[I];if(C.Recruited||C.Trust<20||State->Cash<100||State->Survivors>=Homes*3){Message(TEXT("Need trust 20, an available cabin bed and 100 scrap."));return;}
     C.Recruited=true;C.Job=TEXT("Settler");C.Cash+=100;State->Cash-=100;State->Survivors++;State->XP+=30;Message(C.Name+TEXT(" joined your settlement."));Save();
 }
-void AAfterlightMode::Save(){if(!State||!Player())return;State->Position=Player()->GetActorLocation();UGameplayStatics::SaveGameToSlot(State,Slot,0);}
+void AAfterlightMode::Save(){if(!State||!Player())return;State->Position=Player()->GetActorLocation();UGameplayStatics::SaveGameToSlot(State,GAfterlightMexicoSaveSlotName,0);}
 void AAfterlightMode::UseFood(){if(State&&State->Food>0&&State->Health>0&&!bClub&&!bMap){State->Food--;State->Hunger=FMath::Min(100.f,State->Hunger+33);Message(TEXT("Ate food."));}}
 void AAfterlightMode::UseWater(){if(State&&State->Water>0&&State->Health>0&&!bClub&&!bMap){State->Water--;State->Thirst=FMath::Min(100.f,State->Thirst+42);Message(TEXT("Drank water."));}}
 void AAfterlightMode::UseBandage(){if(State&&State->Bandages>0&&State->Health>0&&State->Health<100&&!bClub&&!bMap){State->Bandages--;State->Health=FMath::Min(100.f,State->Health+30);Message(TEXT("Treated wounds."));}}
