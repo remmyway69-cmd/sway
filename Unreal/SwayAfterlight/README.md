@@ -1,6 +1,6 @@
-# SWAY: Afterlight — Unreal Engine anime survival
+# SWAY: Afterlight — Mexico Expansion (Unreal Engine 5.4)
 
-An original stylized survival and settlement game. The existing GitHub Pages browser game is not changed by this project.
+An original stylized survival and settlement game. The existing GitHub Pages browser game is not changed by this project. The former small Unreal village has been replaced by a geographically inspired, compressed national sandbox. The 37 × 25 kilometre grid has 925 one-kilometre cells (bounding area, not an accurate border), 32 regional hubs and 384 simulated citizens. Only the nine nearby cells are loaded, using custom runtime chunk streaming rather than World Partition. The map is fictional, with stylized urban, desert, highland, industrial, tropical and coastal districts; it is not a GPS/road/terrain replica.
 
 ![Original Blender asset preview, not Unreal gameplay](Art/asset-preview.jpg)
 
@@ -29,6 +29,20 @@ An original stylized survival and settlement game. The existing GitHub Pages bro
 | F4 / F5 | Recruit a survivor / save |
 | F6 | Open/close the fictional-credit social club |
 | G / H / J | Deal / hit / stand |
+| M / [ / ] / Enter | Open country map / select region / fast travel (50 scrap) |
+| T | Talk to nearby citizen, learn their job, activity, personality, health, cash and trust |
+| B / N | Buy food/water from merchant / sell five timber |
+| K | Complete paid work shift near working citizen |
+| R / Y | Rest near your cabin / wash using water |
+| Escape | Close the map or social club |
+ 
+## Mexico expansion systems
+
+- 32 named hubs (one for each of Mexico's federal entities), linked by a continuous procedural road grid and fast travel. Biomes, roadside hamlets, farmland, ponds, tree density, and urban/industrial rows change by region.
+- Persistent citizen records: name, occupation, personality, family, food supply, hunger, thirst, hygiene, energy, mood, health, money, trust and interaction counts. Schedule-driven sleep, work, shopping, washing, recovery, and socializing; family pairs share supplies. Their needs and wages update even outside loaded regions.
+- Visible citizen characters walk to their assigned locations; avoid obstacles using local traces, and flee nearby infected. Hire them when trust and housing allow. Traders have limited inventories and cash.
+- Expanded life/economy loop: trade, paid work, relationship memory, fatigue, hygiene, resting, weather-dependent lighting and daily income. Time advances during travel and work shifts.
+- Persistent expansion save slot: `AfterlightMexicoV2.sav`, separate from the old version.
  
 ## First session
 
@@ -42,4 +56,4 @@ Start with supplies and timber. Move towards the roadside buildings and supply c
 - `Content/Python/setup_afterlight.py`: repeatable editor import/bootstrap.
 - `Config/`: default game mode, map, rendering and input.
 
-**Prototype limitations:** No Unreal installation was available in the development workspace, so the project is source-only and has not been compiled in Unreal or packaged. FBX generation has been tested in Blender. Character models are stylized static meshes with procedural bobbing rather than rigged skeletal animation; AI is a simple direct pursuit/wander prototype, not a full navigation system. Houses are exterior models, vans are props, and recruits are currently represented by settlement counts. This is not yet a AAA production build. Imported material appearance can differ between Blender and Unreal. To reset progress, delete the AfterlightSaveV1.sav file under the project's Saved/SaveGames folder.
+**Prototype limitations:** No Unreal installation was available in the development workspace, so the project is source-only and has not been compiled in Unreal or packaged. FBX generation has been tested in Blender. Character models are stylized static meshes with procedural bobbing rather than rigged skeletal animation; Citizen behavior uses rule-based simulation and simple local steering; it is not a full navmesh, Mass AI or human-level intelligence. Named family groups share supplies, but there are no full dialogue trees, romance, or detailed genealogy. Recruits have persistent job state and settlement income but do not relocate to a custom base yet. Houses are exterior models, vans are props (fast travel is implemented, driving is not), and weather modifies lighting and hygiene rather than rendering rainfall. Map cells have flat colored terrain and simplified landmarks, not real elevation or satellite data. Real interiors, government and emergency services, clothing customization and World Partition are future work. This is not yet a AAA production build. Imported material appearance can differ between Blender and Unreal. To reset progress, delete the AfterlightMexicoV2.sav file under the project's Saved/SaveGames folder.

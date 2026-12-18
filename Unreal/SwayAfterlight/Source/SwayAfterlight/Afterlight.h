@@ -11,6 +11,35 @@ class UCameraComponent;
 class UStaticMeshComponent;
 class AStaticMeshActor;
 class AAfterlightMode;
+class AAfterlightCitizenActor;
+struct FAfterlightRegion {
+    FString Name, Capital, Biome;
+    FIntPoint Tile;
+};
+USTRUCT()
+struct FAfterlightCitizen {
+    GENERATED_BODY()
+    UPROPERTY() FString Name;
+    UPROPERTY() FString Job;
+    UPROPERTY() FString Personality;
+    UPROPERTY() FString Activity;
+    UPROPERTY() int32 Region=0;
+    UPROPERTY() int32 Family=0;
+    UPROPERTY() float Hunger=80;
+    UPROPERTY() float Thirst=80;
+    UPROPERTY() float Energy=80;
+    UPROPERTY() float Hygiene=80;
+    UPROPERTY() float Health=100;
+    UPROPERTY() float Mood=75;
+    UPROPERTY() float Trust=0;
+    UPROPERTY() int32 Cash=100;
+    UPROPERTY() int32 Meals=3;
+    UPROPERTY() int32 Talks=0;
+    UPROPERTY() bool Recruited=false;
+    UPROPERTY() FVector Home=FVector::ZeroVector;
+    UPROPERTY() FVector Work=FVector::ZeroVector;
+    UPROPERTY() FVector Market=FVector::ZeroVector;
+};
 
 USTRUCT()
 struct FAfterlightBuilding {
@@ -39,6 +68,12 @@ public:
     UPROPERTY() int32 Survivors=0;
     UPROPERTY() TArray<FAfterlightBuilding> Buildings;
     UPROPERTY() TArray<FString> Looted;
+    UPROPERTY() TArray<FAfterlightCitizen> Citizens;
+    UPROPERTY() float Fatigue=0;
+    UPROPERTY() float Hygiene=100;
+    UPROPERTY() float Reputation=0;
+    UPROPERTY() int32 LastWorkDay=0;
+    UPROPERTY() int32 JobsCompleted=0;
 };
 UCLASS()
 class SWAYAFTERLIGHT_API AAfterlightPlayer : public ACharacter {
@@ -59,6 +94,8 @@ public:
     void Interact(); void Attack(); void Eat(); void Drink(); void Heal();
     void Cabin(); void Farm(); void TradePost(); void Recruit(); void Save();
     void Club(); void Hit(); void Stand(); void Deal(); void Camera(); void Pause();
+    void WorldMap(); void PrevRegion(); void NextRegion(); void Travel();
+    void Talk(); void BuyMeal(); void SellTimber(); void Work(); void Rest(); void Wash();
 };
 UCLASS()
 class SWAYAFTERLIGHT_API AAfterlightInfected : public ACharacter {
@@ -72,6 +109,16 @@ public:
     float AttackCooldown=0, Stagger=0;
     FVector WanderGoal=FVector::ZeroVector;
     float WanderClock=0;
+};
+UCLASS()
+class SWAYAFTERLIGHT_API AAfterlightCitizenActor : public ACharacter {
+    GENERATED_BODY()
+public:
+    AAfterlightCitizenActor();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DT) override;
+    UPROPERTY() UStaticMeshComponent* Visual;
+    int32 CitizenIndex=INDEX_NONE;
 };
 struct FAfterlightLoot {
     TWeakObjectPtr<AStaticMeshActor> Actor;
@@ -98,7 +145,27 @@ public:
     TArray<FAfterlightLoot> Loot;
     FString Notice=TEXT("Explore the town, collect supplies and establish your haven.");
     float NoticeTimer=8, CombatCooldown=0, AutosaveTimer=0;
-    bool bClub=false, bHand=false;
+    bool bClub=false, bHand=false, bMap=false;
+    TArray<FAfterlightRegion> Regions;
+    TMap<FIntPoint,TArray<TWeakObjectPtr<AActor>>> Chunks;
+    TArray<TWeakObjectPtr<AAfterlightCitizenActor>> VisibleCitizens;
+    FIntPoint CurrentChunk=FIntPoint(999,999);
+    FIntPoint GenerationKey=FIntPoint(999,999);
+    int32 TravelSelection=0;
+    float CitizenClock=0, StreamClock=0;
+    FString Weather=TEXT("Clear");
+    void InitRegions(); void InitCitizens();
+    void UpdateChunks(bool bForce=false); void GenerateChunk(FIntPoint Key); void UnloadChunk(FIntPoint Key);
+    void Track(AActor* Actor,FIntPoint Key);
+    void SimulateCitizens(float GameHours); void AdvanceTime(float GameHours); void NewDay();
+    void ToggleMap(); void SelectRegion(int32 Offset); void TravelToRegion();
+    int32 NearbyCitizen(float Range=550) const;
+    int32 NearestRegion(FIntPoint Key) const;
+    FString RegionLabel() const;
+    void TalkToCitizen(); void BuyMeal(); void SellTimber(); void WorkShift(); void Rest(); void Wash();
+    static FIntPoint TileFor(FVector P);
+    static FVector TileCenter(FIntPoint P);
+    bool IsRoad(FVector P) const;
     TArray<int32> Hand, Dealer, Deck;
     FString ClubResult;
     AAfterlightPlayer* Player() const;
