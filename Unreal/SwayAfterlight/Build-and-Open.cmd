@@ -5,7 +5,7 @@ cd /d "%~dp0"
 set "PROJECT=%~dp0SwayAfterlight.uproject"
 set "BUILDLOG=%~dp0Afterlight-build.log"
 echo ==================================================
-echo SWAY Afterlight - Unreal Engine 5.4
+echo SWAY Afterlight - Unreal Engine
 echo ==================================================
 echo Project: "%PROJECT%"
 echo.
@@ -22,21 +22,24 @@ for %%F in ("SwayAfterlight.uproject" "Source\SwayAfterlight.Target.cs" "Source\
 )
 echo Source module and starter assets found.
 set "UE_ROOT=%~1"
+if not defined UE_ROOT if exist "%USERPROFILE%\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" set "UE_ROOT=%USERPROFILE%\Epic Games\UE_5.9"
+if not defined UE_ROOT if exist "%ProgramFiles%\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" set "UE_ROOT=%ProgramFiles%\Epic Games\UE_5.9"
 if not defined UE_ROOT set "UE_ROOT=%ProgramFiles%\Epic Games\UE_5.4"
 if not exist "%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" (
-    echo Unreal Engine 5.4 not found in the default folder.
-    echo Enter your Unreal Engine 5.4 installation folder, not the project folder.
+    echo Unreal Engine not found in the usual folders.
+    echo Enter your Unreal Engine installation folder, not the project folder.
     set "UE_ROOT="
-    set /p "UE_ROOT=UE 5.4 folder: "
+    set /p "UE_ROOT=Unreal Engine folder: "
 )
 set "UE_ROOT=%UE_ROOT:"=%"
 if not exist "%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" (
     echo Could not locate UnrealBuildTool's Build.bat in "%UE_ROOT%".
-    echo Install Unreal Engine 5.4 through Epic Games Launcher or supply its installation path.
+    echo Install Unreal Engine through Epic Games Launcher or supply its installation path.
     pause
     exit /b 3
 )
 echo.
+echo Engine: "%UE_ROOT%"
 echo Compiling SwayAfterlightEditor. Visual Studio 2022 C++ and a compatible Windows SDK are required.
 echo This may take several minutes. Keep this window open.
 echo Build output: "%BUILDLOG%"
