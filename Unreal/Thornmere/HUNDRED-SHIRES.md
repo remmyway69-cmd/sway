@@ -1,6 +1,6 @@
 # The Hundred Shires
 
-[Play the campaign](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=6) · [Open the short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=6) · [Fight the field battle](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=6)
+[Play the campaign](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=8) · [Open the short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=8) · [Fight the field battle](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=8)
 
 A generation ago, the eastern barons chained the river and collected a toll at every bridge. Each charter you earn frees a stretch of the road. Start in Alderwick. Finish in Crownmere.
 
@@ -14,7 +14,7 @@ A generation ago, the eastern barons chained the river and collected a toll at e
 
 ## The road
 
-There are 25 marches with four shires apiece. Each shire uses a seeded variant of the three-crossing valley. The central road network is shared. Woods, outlying fields, building assignments, weather, local productivity, opponents and commissions vary. Each shire is a fresh settlement. Renown, seals, learned traditions and the record of previous towns carry forward.
+There are 25 marches with four shires apiece. Each shire uses a seeded variant of the nine-district valley. The central road network is shared. Woods, outlying fields, building assignments, weather, local productivity, opponents and commissions vary. Each shire is a fresh settlement. Renown, seals, learned traditions and the record of previous towns carry forward.
 
 | Province | Effect |
 |---|---|
@@ -33,6 +33,10 @@ Press **R** to open Realm. The first eight years use combinations of sixteen eco
 **Pacts** sends one convoy at a time. The bread convoy favours guilds, supplying the watch favours retainers, and rebuilding hamlets favours tenants. Returning convoys add ten standing and eight renown. Resolving a border dispute earns ten renown and raises one group's standing by twelve while lowering the other by five. When a new dispute replaces an unanswered one, you lose four loyalty and five standing with the first group. At 75 standing, tenants give two food daily, guilds give five crowns and retainers give one arms. At 70 with all three, collect eight extra crowns each day. A truce costs 120 crowns and 20 standing with retainers, needs at least 60 standing and cancels the next scheduled attack.
 
 **Legacy** awards a seal after the first, fifth and ninth years of every shire. Hearth improves food and storage. Craft improves timber and stone. Banners strengthens both soldiers and towers. Coin improves revenue and discounts the reconstruction convoy. Mercy helps weaker estates and repairs the hall in peacetime. Each tradition has five ranks. After all five are complete, extra seals can buy emergency supplies.
+
+## Waystations
+
+Explore on foot or by horse with **F**. Press **Tab** to pick a destination, then follow the compass and approach within 115 paces. On the ground, use **E** to claim the supplies and open the area for construction within 445 paces. The gift is paid once per location in each shire, subject to storage limits. All twelve earn the Keeper of the roads honour and 200 crowns. Your waystations and position are saved in the current shire. A new shire has a fresh road network to claim.
 
 ## Field orders
 
@@ -53,6 +57,7 @@ Run from the Thornmere folder with Node. Each test uses the normal 50 ms simulat
 ```
 node Tests/campaign.cjs
 node Tests/orders.cjs
+node Tests/travel.cjs
 node Tests/realm.cjs 0
 node Tests/realm.cjs 1
 node Tests/realm.cjs 2

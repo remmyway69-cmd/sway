@@ -1,8 +1,16 @@
 # Thornmere · The Hundred Shires
 
-[**Play the dynasty**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=6) · [Short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=6) · [272-soldier battle](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=6)
+[**Play the dynasty**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=8) · [Short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=8) · [272-soldier battle](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=8)
 
-Rule a town, defend three river crossings and use each charter to free another stretch of the river. Your traditions and record travel with you between settlements. The long campaign spans 100 shires and 900 yearly commissions, with a minimum of 100 simulated hours at 1×. Missions and maps use recurring rules and assets. See the [campaign guide](HUNDRED-SHIRES.md) for progression, saves and test results, or the [design checklist](DESIGN.md) for items 13–34.
+Rule a town, defend the river crossings and use each charter to free another stretch of the river. Your traditions and record travel with you between settlements. The long campaign spans 100 shires and 900 yearly commissions, with a minimum of 100 simulated hours at 1×. Missions and maps use recurring rules and assets. See the [campaign guide](HUNDRED-SHIRES.md) for progression, saves and test results, or the [design checklist](DESIGN.md) for items 13–34.
+
+## Explore the outer roads
+
+Press **F** or choose **Explore** to follow your lord. Ride west from the hall toward Tollgate Camp. Use **WASD** or the arrow keys to move, **Q** to mount or dismount, **Shift** to sprint, **Space** to jump and **P** to pause. Press **E** near the camp to collect its gift and unlock building rights nearby. Tap **F** to return to town management, then press **B** to place a building at the camp. **Home** moves the camera to the hall. Your lord stays where you left them.
+
+Open **Map** or press **Tab** to see nine districts, nine bridges and twelve waystations. Select a diamond to update your compass. Click open ground to inspect a location. The cyan dot shows your lord. The map extends a full valley in every direction around older saves. Earlier save files gain a lord at the high hall.
+
+Click or press a key to start the sound. The music button toggles the score. The Esc menu has separate music, nature, mute and volume controls. **Hearthsong** plays near the village. **Old Road** fades in as you travel away. Both are original stereo loops with bowed strings, plucked harp and a wooden flute sound. Wind, birds, water, rain, footsteps and hoofbeats respond to the world.
 
 ## Play on Windows
 
@@ -23,11 +31,13 @@ Use the menu or F5 for a manual save. Each new day also updates a separate autos
 
 ## Verification and asset source
 
-Run `node Tests/campaign.cjs` from this folder for deterministic campaign, replay, inventory, difficulty, crossing and battle tests. The renderer uses the checked-in sprite atlas. The detailed hearth, field and folk sprites and meadow texture were AI-generated for this game. To reproduce the fallback atlas with Blender 4.3 and ImageMagick, run the following from the project directory.
+Run `node Tests/travel.cjs` to test movement, contact resolution, crossings, claims and portable saves. Run `node Tests/campaign.cjs` from this folder for deterministic campaign, replay, inventory, difficulty, crossing and battle tests. The renderer uses the checked-in sprite atlas. The detailed rider, hearth, field and folk sprites and meadow texture were AI-generated for this game. To reproduce the fallback atlas with Blender 4.3 and ImageMagick, run the following from the project directory.
 
 ```
 blender -b -t 8 -P Art/render.py -- valley.png
 magick valley.png -quality 90 Content/Valley/valley.webp
 ```
+
+To synthesize the two Ogg Vorbis tracks again, run `python3 Audio/score.py` with NumPy, SciPy and FFmpeg installed.
 
 The art, map, scenarios, simulated society and user interface are original to this project. See the design checklist for the simulation limits, production choices and testing scope.

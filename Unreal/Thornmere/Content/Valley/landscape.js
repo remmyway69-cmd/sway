@@ -193,9 +193,12 @@ function paint(){
  for(let o of trees){shade(o.x+o.s*.08,o.y-1,o.s*.72,o.s*.29,.75);sunShadow(c,o.tree,o.x,o.y,o.s,s.weather==='Clear'?.36:.18)}
  freight(c,t);
  for(let a of s.army)if(a.to){c.setLineDash([7,6]);line(c,a.x,a.y,a.to.x,a.to.y,'#ffe59d',2);c.setLineDash([]);banner(c,a.to.x,a.to.y,false)}
- for(let o of [...trees,...plots,...extras,...walkers.filter(inside),...(s.hero&&inside(s.hero)?[s.hero]:[])].sort((a,b)=>a.y-b.y)){
+ for(let o of [...trees,...plots,...extras,...walkers.filter(v=>inside(v)&&!plots.some(b=>Math.abs(v.x-b.x)<bxSize(b)*.19&&Math.abs(v.y-b.y)<bxSize(b)*.11)),...(!exploring&&s.hero&&inside(s.hero)?[s.hero]:[])].sort((a,b)=>a.y-b.y)){
   if(o===s.hero){drawLord(c,o);continue}
-  if(s.hero&&dist(o,s.hero)<146&&o.y>s.hero.y&&o.y<s.hero.y+99)c.globalAlpha=.47;
+  if(exploring&&s.hero&&o.y>s.hero.y){
+   let w=o.k?bxSize(o)*.32:o.tree?o.s*.38:o.pic?o.s*.54:0;
+   if(w&&Math.abs(o.x-s.hero.x)<w+14&&o.y-s.hero.y<w*1.86)c.globalAlpha=o.tree?.22:.43
+  }
   if(o.pic||o.rail)drawFeature(c,o);
   else if(o.tree){
    model(c,q===2&&o.tree>14?17:o.tree,o.x,o.y,o.s);
@@ -220,6 +223,7 @@ function paint(){
  }
  if(s.realm?.field)fieldMarker(c,s.realm.field,t);
  for(let u of [...s.army,...s.foes].sort((a,b)=>a.y-b.y))showUnit(u);
+ if(exploring)drawLord(c,s.hero);
  if(cursor&&!exploring&&!buildKey&&!drag){
   const guest=walkers.find(w=>w.name&&dist(cursor,w)<12);
   if(guest){

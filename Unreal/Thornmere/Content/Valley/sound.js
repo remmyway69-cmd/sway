@@ -62,6 +62,11 @@ function mixSound(dt,force=false){
   track.volume=clamp(master&&music?track.volume+fade*(desire-track.volume):0,0,1)
  });
  if(!force&&t<soundState.next)return;
+ if(modal==='menu'&&el('playing')){
+  let i=travel>.5?1:0,track=soundState.tracks[i];
+  let status=!music||!master?'Music off':track.error?'Music unavailable':track.paused||track.readyState<2?'Loading music…':'Playing · '+(i?'Old Road':'Hearthsong');
+  if(el('playing').textContent!==status)el('playing').textContent=status
+ }
  soundState.next=t+.12;
  const rain=s.weather==='Rain',winter=season(s)===3;
  let layers=[.063+.029*Math.sin(t*.49)+(winter?.04:0),flow*.084,rain?.037:0];

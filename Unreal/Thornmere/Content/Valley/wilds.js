@@ -56,15 +56,31 @@ function seedWilds(){
   let y=(j+R())*H,x=river(y)+(R()<.5?1:-1)*(68+R()*50);
   if(!bridge(y))grove.push({x,y,tree:R()<.5?15:16,s:27+R()*64})
  }
- for(let z of [[1107,1121],[1560,882],[1811,991],[1293,968],[782,1033],[2260,998],[868,1407],[1598,1256]])features.push({x:z[0],y:z[1],pic:14,s:32});
+ for(let z of [[1107,1121],[1560,882],[1811,1005],[1293,904],[782,987],[2260,998],[868,1407],[1598,1256]])features.push({x:z[0],y:z[1],pic:14,s:32});
  for(let point of [[1706,1100],[1696,1100],[1686,1100],[1676,1100],[1666,1100],[1656,1100]])features.push({rail:true,x:point[0],y:point[1],w:5,d:1});
  for(let [x,y,z] of [[880,918,.88],[1019,1114,.94],[1115,1179,.73],[836,807,.67],[1842,778,.7],[2219,1186,1.25],[2380,1098,.8],[1574,1231,.6],[1318,674,.66]])plantations.push({x,y,z,i:x})
 }
 function indexWilds(){
  const hidden=o=>s.sites.some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'?122:o.pic===12?111:64));
- const trees=grove.filter(o=>!(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)&&!hidden(o)&&!onPath(o.x,o.y,segments,18)&&!farPosts.some(p=>dist(o,p)<100));
+ // No tree canopy over the carriageway. Reserve one trunk per 30-unit cell
+ // and reject neighbours closer than the diameter of a mounted character.
+ const trees=[],trunks=new Set(),plots=spatial(plantations);
+ for(let o of grove){
+  if(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)continue;
+  if(hidden(o)||onPath(o.x,o.y,segments,42)||onPath(o.x,o.y-o.s*.28,segments,43)||farPosts.some(p=>dist(o,p)<111))continue;
+  if(plots(o.x,o.y,138,114).some(p=>Math.abs(o.x-p.x)/123+Math.abs(o.y-p.y)/94<p.z))continue;
+  let id=Math.floor(o.x/36)+512*Math.floor(o.y/36);
+  if(trunks.has(id))continue;
+  trees.push(o);trunks.add(id)
+ }
+ // Thin dense stands locally to prevent impossible pockets between trunks.
+ const stand=spatial(trees),kept=new Set();
+ for(let tree of trees){
+  if(!stand(tree.x,tree.y,36,36).some(other=>kept.has(other)&&dist(tree,other)<35))kept.add(tree)
+ }
+ const visible=[...kept];
  const props=features.filter(o=>o.post||!hidden(o));
- treeQuery=spatial(trees);propQuery=spatial(props);allTerrain=spatial([...trees,...props])
+ treeQuery=spatial(visible);propQuery=spatial(props);allTerrain=spatial([...visible,...props])
 }
 // Render just the visible tiles. A common grain layer hides joins between districts.
 const tileCache=new Map(),TW=760,TH=485;

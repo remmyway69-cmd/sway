@@ -30,6 +30,10 @@ Each tier adds its base service again where applicable. Worker counts stay const
 
 | Action | Desktop mouse | Desktop keyboard |
 |---|---|---|
+| Explore or return | Explore button, right-click to return | F |
+| Move and sprint | — | WASD or arrows, Shift to sprint |
+| Mount, jump and claim | Buttons on the exploration card | Q, Space, E |
+| Survey and track | Map, then select a diamond | Tab toggles the chart |
 | Move view | Drag the ground or click the minimap | WASD or arrows |
 | Zoom and recenter | Wheel at cursor, +/- near minimap, crest or house | +, −, Home |
 | Build | Build → plan → dry land | B opens plans, hold Shift to repeat placement |
@@ -37,15 +41,19 @@ Each tier adds its base service again where applicable. Worker counts stay const
 | Manage | Stores, Council, Muster, Chronicle, Guide | I, C, M, J, ? |
 | March | Select blue banner or company, then right-click destination | Shift-click also marches |
 | Cancel | Right-click outside a troop command, or × | Escape closes a panel then opens menu |
-| Time | Lower-left pause and speed buttons | Space, 1, 2, 4 |
+| Time | Lower-left pause and speed buttons | P or Space in strategy, 1, 2, 4 |
 | Save, restore and settings | Lower-left menu | F5 quick save, Esc for menu |
 | Skip film | Return to the valley | Any unmodified key |
 
-The UI intercepts its own clicks. A drag over five pixels cancels a placement click. Modifier shortcuts for the browser are respected. Space pauses construction and simulation but permits management orders. Some hosts reserve F5 and Esc, so menu controls are available. A keyboard and mouse at 1280 × 720 or larger are the design target. Gamepad, phone and console profiles have not been implemented.
+The UI intercepts its own clicks. A drag over five pixels cancels a placement click. Modifier shortcuts for the browser are respected. In strategy mode, Space pauses construction and simulation but permits management orders. Some hosts reserve F5 and Esc, so menu controls are available. A keyboard and mouse at 1280 × 720 or larger are the design target. Gamepad, phone and console profiles have not been implemented.
 
 ## 15 · Movement and collision
 
-The camera is a bounded overhead view, with zoom factors 0.57–2.15 adjusted for the viewport. The player directs companies instead of controlling a physical avatar. The fixed simulation step is 50 ms. March speed is 41 paces per second on foot and 36 for bows. Rain and snow reduce speed to 77%. The river constrains crossing to three bridges. Company centres push apart under 68 paces. Units occupy a continuous ground plane. Gravity, ragdolls, interiors and individual collisions with building facades are outside this ruleset. Scene decorations have no collision.
+The overhead camera can zoom between 0.53× and 3.6× with a viewport-dependent minimum. The map spans 9,120 × 5,820 units, with the earlier 3,040 × 1,940 valley at the centre. A bounded cache draws the visible terrain in tiles. Spatial queries narrow the list of trees and rocks used for collisions.
+
+The lord moves on foot or on horseback. A 120 Hz movement step integrates velocity, acceleration and vertical gravity at 9.81 m/s² with 18 map units per metre. A controlled jump requires 12 stamina. A running start helps clear the practice rail southeast of the hall. Water, buildings, cliffs, trunks, stone deposits and waystations have contact shapes. On contact, only inward velocity is cancelled. Roads increase speed by 18%. Snow, rain, heather and frost affect either speed or traction. The lord is a scout and cannot fight, block troop movement or take damage. This custom overhead simulation has no skeletal physics, interiors or ragdolls.
+
+The settlement and armies use a separate 50 ms step. On entry, exploration resumes the game at 1×. The lord remains at real-time speed if the strategy clock is accelerated later. March speed is 41 paces per second for melee companies and 36 for bows. Rain and snow reduce company speed to 77%. Troops route across nine crossings and separate under 68 paces. The lord's contact rules apply to the individual character. Villager routes and company formations remain abstract.
 
 ## 16 · Tactical combat
 
@@ -86,7 +94,7 @@ The menu, scenario briefing, prologue and result screens stop the simulation. Lo
 
 ## 22–24 · Place, mission flow and teaching
 
-Thornmere is a fictional river settlement on the old wool road. The high hall stands above the central market. Woodcutters favour the western stands. Quarrymen work the rock above the northern road. The eastern bank is the mustering ground for the rival barons. The three bridges offer a direct route, a northern crossing and a southern flanking march.
+Thornmere is a fictional river settlement on the old wool road. The high hall stands above the central market. Woodcutters favour the western stands. Quarrymen work the rock above the northern road. The eastern bank is the mustering ground for the rival barons. The three central bridges offer a direct route, a northern crossing and a southern flanking march.
 
 The charter is one continuous map. The visible objective links to the relevant panel and advances when its conditions are satisfied. The first visit teaches housing and placement, then introduces food storage, the forge, recruitment, social stability and winter defence. The handbook can be reopened at any time. The standalone battle places four pike and four bow companies of 16 on the west against eight eastern companies of 18. Defeat all opponents before the hall falls. There is no campaign requirement to play the battle.
 
@@ -110,9 +118,9 @@ Beyond charter rewards, the first 300 crowns, two defended raids, four petitions
 |---|---|---|
 | 29 · Art direction | Warm plaster, dark oak, slate and terracotta roofs against meadow green. Oxblood and gilt mark authority. Blue-green marks friendlies and red marks raiders. | Original detailed cutouts, a fallback Blender atlas, custom crest, icons and a seasonal palette. |
 | 30 · Characters | Field figures read as heads, tunics, moving legs, pikes, bows or shields. A blue or red pennant and count identify companies. Villagers move between destinations, wait and flee. | Character sprites with marching motion and company state. No skeletal rig, facial acting or motion capture. |
-| 31 · Environment | Three stone bridges, clustered tree lines, planted fields, resource outcrops and plot paths frame the settlement. Seasonal colour, moving water, sails, birds and chimney smoke give it motion. | A shared valley layout, 36 detailed cutouts, a meadow texture, 20 fallback atlas cells, seeded scenery and runtime effects. |
+| 31 · Environment | Nine stone bridges, clustered tree lines, planted fields, resource outcrops and plot paths frame the settlement. Seasonal colour, moving water, sails, birds and chimney smoke give it motion. | A shared valley layout, 52 detailed cutouts, a meadow texture, 20 fallback atlas cells, seeded scenery and runtime effects. |
 | 32 · UI | The left charter guides the next move. The top ledger shows critical stocks. The bottom strip controls time, construction, trade, council, armies and camera. | Desktop pointer and keyboard layout. The browser campaign was checked live. Platform certification and a full accessibility audit remain open. |
-| 33 · Effects and sound | Rain streaks, snowfall, fog tint, smoke and combat trails separate weather from game feedback. Bell tones mark progress, low horns warn of raids. | Canvas compositing, procedural Web Audio cues, optional music and mute. The game uses no custom Unreal shaders or Niagara systems. |
+| 33 · Effects and sound | Rain streaks, snowfall, fog tint, smoke and combat trails separate weather from game feedback. Bell tones mark progress, low horns warn of raids. | Canvas compositing, procedural Web Audio cues, an original two-part score, nature layers and volume controls. The game uses no custom Unreal shaders or Niagara systems. |
 | 34 · Cinematics and artwork | A 13-second camera move follows the eastern road to the hall while three lines establish the conflict. Any key skips. | Open Guide → Watch the prologue. The separate cover render is Art/Thornmere.webp. Art/poster.py reproduces the 3D scene. |
 
 ### Remaining production scope
