@@ -13,6 +13,8 @@ function opening(s){
  construct(s,'tower',1800,897);
 }
 function play(s){
+ // Later Iron oath armies need a second defence line near the hall before day 12.
+ if(s.level===2&&s.realm.i>10&&s.day===6)for(let p of [[1448,745],[1640,1150],[1660,975],[1240,755],[1775,764]])m.build(s,'tower',...p);
  let r=s.realm;
  if(s.pet>=0)m.reply(s,1);
  if(r.event>=0){m.realmOrder(s,'event',1);events++}

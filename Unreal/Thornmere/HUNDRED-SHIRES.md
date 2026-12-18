@@ -55,6 +55,7 @@ node Tests/campaign.cjs
 node Tests/orders.cjs
 node Tests/realm.cjs 0
 node Tests/realm.cjs 1
+node Tests/realm.cjs 2
 ```
 
-The first two complete dynasty simulations reached their final charters with 7,200,000 ticks on Peaceful and 7,245,250 on Steward. These runs establish reachability under one strategy. They do not measure how long an individual player stays engaged. Iron oath has no full-length balance pass.
+The first two complete dynasty simulations reached their final charters with 7,200,000 ticks on Peaceful and 7,245,250 on Steward. These runs establish reachability under one strategy. They do not measure how long an individual player stays engaged. The same defensive strategy lost on shire 54 on Iron oath. Placing a second line of towers before the first attack in later shires reached the final charter in 7,252,255 ticks. The test script uses that variation for Iron oath.
