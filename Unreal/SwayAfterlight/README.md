@@ -1,4 +1,11 @@
-# SWAY: Afterlight — Mexico Expansion (Unreal Engine 5.4)
+# SWAY: Afterlight — Founders Update (Unreal Engine 5.9)
+
+## Founders update
+
+This gameplay update adds six staged contracts, upgradeable equipment, resource-dependent settlement production, farmer/medic/guard jobs, morale and overnight raid consequences, deterministic variable loot, persistent defeated enemies, AI attack telegraphs, sneaking, dodging and a closer third-person camera. Markets, sidewalks, street fixtures, urban towers and in-world markers make the starting district denser. Press Tab for the journal and F7 to claim completed contracts. Ctrl toggles stealth; Alt dodges; C crafts at a trading post; P cycles nearby recruited settler work; U upgrades the settlement. The new save slot is AfterlightDirectorV3.sav; the old save is not overwritten.
+
+**Actual Epic sample assets are not included.** [Sample integration guide](SAMPLE-INTEGRATION.md) documents all 24 requested samples and how to connect locally migrated art, animation, Niagara and sound assets. Run Content/Python/sample_asset_inventory.py inside Unreal to list asset object paths. UE 5.9 compilation and gameplay have not been verified here.
+
 
 An original stylized survival and settlement game. The existing GitHub Pages browser game is not changed by this project. The former small Unreal village has been replaced by a geographically inspired, compressed national sandbox. The 37 × 25 kilometre grid has 925 one-kilometre cells (bounding area, not an accurate border), 32 regional hubs and 384 simulated citizens. Only the nine nearby cells are loaded, using custom runtime chunk streaming rather than World Partition. The map is fictional, with stylized urban, desert, highland, industrial, tropical and coastal districts; it is not a GPS/road/terrain replica.
 
@@ -10,7 +17,7 @@ An original stylized survival and settlement game. The existing GitHub Pages bro
 
 1. [Download the **whole repository ZIP**](https://github.com/remmyway69-cmd/sway/archive/refs/heads/main.zip), right-click it and choose **Extract All**.
 2. Open the extracted `sway-main/Unreal/SwayAfterlight` folder. It must contain the `.uproject` file **and** `Source`, `Config`, `Art`, and `Content` folders. Do not download just the project file.
-3. Double-click `Build-and-Open.cmd`. It checks required C++ files and calls Unreal's build script directly, so generating a Visual Studio solution by right-clicking the project is not required. It uses UE 5.4 and asks for the engine installation path if necessary. Install Visual Studio 2022 with the Game development with C++ workload and Windows SDK first.
+3. Double-click `Build-and-Open.cmd`. It checks required C++ files and calls Unreal's build script directly, so generating a Visual Studio solution by right-clicking the project is not required. It detects UE 5.9 in common folders and asks for the engine installation path if necessary. Install Visual Studio 2022 with the Game development with C++ workload and Windows SDK first.
 4. If the build fails, send the generated `Afterlight-build.log` for diagnosis. If it succeeds, Unreal Editor launches. On the first launch, use **Tools > Execute Python Script** and select `Content/Python/setup_afterlight.py` as described below.
 5. If you want a Visual Studio solution anyway, right-click the extracted `.uproject` and generate project files once the full source folder is present.
 
@@ -18,7 +25,7 @@ This helper is a Windows batch script; it has been statically checked in the dev
 
 ## Requirements and setup (Windows)
 
-- Unreal Engine **5.4** (Epic Games Launcher).
+- Unreal Engine **5.9** (Epic Games Launcher).
 - Visual Studio 2022, with the **Game development with C++** workload and Windows SDK.
 - Extract or clone the full repository. Open `Unreal/SwayAfterlight/SwayAfterlight.uproject`. If prompted, permit UE to rebuild the project module. Alternatively, right-click the project, generate Visual Studio project files, then build the **Development Editor / Win64** target.
 - On the first launch, if the startup map does not exist, open a blank level. Enable Python Editor Script Plugin and Editor Scripting Utilities if the editor requests a restart.
@@ -52,7 +59,7 @@ This helper is a Windows batch script; it has been statically checked in the dev
 - Persistent citizen records: name, occupation, personality, family, food supply, hunger, thirst, hygiene, energy, mood, health, money, trust and interaction counts. Schedule-driven sleep, work, shopping, washing, recovery, and socializing; family pairs share supplies. Their needs and wages update even outside loaded regions.
 - Visible citizen characters walk to their assigned locations; avoid obstacles using local traces, and flee nearby infected. Hire them when trust and housing allow. Traders have limited inventories and cash.
 - Expanded life/economy loop: trade, paid work, relationship memory, fatigue, hygiene, resting, weather-dependent lighting and daily income. Time advances during travel and work shifts.
-- Persistent expansion save slot: `AfterlightMexicoV2.sav`, separate from the old version.
+- Persistent Founders save slot: `AfterlightDirectorV3.sav`, separate from the old version.
  
 ## First session
 
@@ -66,4 +73,4 @@ Start with supplies and timber. Move towards the roadside buildings and supply c
 - `Content/Python/setup_afterlight.py`: repeatable editor import/bootstrap.
 - `Config/`: default game mode, map, rendering and input.
 
-**Prototype limitations:** No Unreal installation was available in the development workspace, so the project is source-only and has not been compiled in Unreal or packaged. FBX generation has been tested in Blender. Character models are stylized static meshes with procedural bobbing rather than rigged skeletal animation; Citizen behavior uses rule-based simulation and simple local steering; it is not a full navmesh, Mass AI or human-level intelligence. Named family groups share supplies, but there are no full dialogue trees, romance, or detailed genealogy. Recruits have persistent job state and settlement income but do not relocate to a custom base yet. Houses are exterior models, vans are props (fast travel is implemented, driving is not), and weather modifies lighting and hygiene rather than rendering rainfall. Map cells have flat colored terrain and simplified landmarks, not real elevation or satellite data. Real interiors, government and emergency services, clothing customization and World Partition are future work. This is not yet a AAA production build. Imported material appearance can differ between Blender and Unreal. To reset progress, delete the AfterlightMexicoV2.sav file under the project's Saved/SaveGames folder.
+**Prototype limitations:** No Unreal installation was available in the development workspace, so the project is source-only and has not been compiled in Unreal or packaged. FBX generation has been tested in Blender. Character models are stylized static meshes with procedural bobbing rather than rigged skeletal animation; Citizen behavior uses rule-based simulation and simple local steering; it is not a full navmesh, Mass AI or human-level intelligence. Named family groups share supplies, but there are no full dialogue trees, romance, or detailed genealogy. Recruits have persistent job state and settlement income but do not relocate to a custom base yet. Houses are exterior models, vans are props (fast travel is implemented, driving is not), and weather modifies lighting and hygiene rather than rendering rainfall. Map cells have flat colored terrain and simplified landmarks, not real elevation or satellite data. Real interiors, government and emergency services, clothing customization and World Partition are future work. This is not yet a AAA production build. Imported material appearance can differ between Blender and Unreal. To reset progress, delete the AfterlightDirectorV3.sav file under the project's Saved/SaveGames folder.

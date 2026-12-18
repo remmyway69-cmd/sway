@@ -9,6 +9,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UStaticMesh;
 class AStaticMeshActor;
 class AAfterlightMode;
 class AAfterlightCitizenActor;
@@ -35,6 +36,9 @@ struct FAfterlightCitizen {
     UPROPERTY() int32 Cash=100;
     UPROPERTY() int32 Meals=3;
     UPROPERTY() int32 Talks=0;
+    UPROPERTY() int32 LastTalkDay=0;
+    UPROPERTY() float LastTalkHour=-10.f;
+    UPROPERTY() int32 AssignedRole=0; // 0 farmer, 1 medic, 2 guard
     UPROPERTY() bool Recruited=false;
     UPROPERTY() FVector Home=FVector::ZeroVector;
     UPROPERTY() FVector Work=FVector::ZeroVector;
@@ -74,6 +78,16 @@ public:
     UPROPERTY() float Reputation=0;
     UPROPERTY() int32 LastWorkDay=0;
     UPROPERTY() int32 JobsCompleted=0;
+    UPROPERTY() int32 Parts=0;
+    UPROPERTY() int32 Medicine=0;
+    UPROPERTY() int32 WeaponTier=0;
+    UPROPERTY() int32 LootRuns=0;
+    UPROPERTY() int32 Kills=0;
+    UPROPERTY() int32 ContractIndex=0;
+    UPROPERTY() int32 SettlementLevel=1;
+    UPROPERTY() float Morale=75.f;
+    UPROPERTY() int32 LastRaidDay=0;
+    UPROPERTY() TArray<FString> DefeatedInfected;
 };
 UCLASS()
 class SWAYAFTERLIGHT_API AAfterlightPlayer : public ACharacter {
@@ -88,6 +102,9 @@ public:
     UPROPERTY() UStaticMeshComponent* Visual;
     float Stamina=100;
     bool bRunning=false, bIsometric=false;
+    bool bSneaking=false;
+    float DodgeCooldown=0.f, DodgeTime=0.f;
+    void Sneak(); void Dodge(); void Craft(); void AssignRole(); void Upgrade(); void Journal(); void ClaimContract();
     void MoveForward(float Value); void MoveRight(float Value);
     void Turn(float Value); void Look(float Value);
     void StartSprint(); void EndSprint();
@@ -109,6 +126,11 @@ public:
     float AttackCooldown=0, Stagger=0;
     FVector WanderGoal=FVector::ZeroVector;
     float WanderClock=0;
+    float AlertTime=0.f;
+    float Windup=0.f;
+    bool bStriking=false;
+    FVector LastSeen=FVector::ZeroVector;
+    FString PersistentId;
 };
 UCLASS()
 class SWAYAFTERLIGHT_API AAfterlightCitizenActor : public ACharacter {
@@ -145,7 +167,21 @@ public:
     TArray<FAfterlightLoot> Loot;
     FString Notice=TEXT("Explore the town, collect supplies and establish your haven.");
     float NoticeTimer=8, CombatCooldown=0, AutosaveTimer=0;
-    bool bClub=false, bHand=false, bMap=false;
+    bool bClub=false, bHand=false, bMap=false, bJournal=false;
+    float Threat=0.f;
+    float RaidClock=0.f;
+    int32 NearbyInfectedCount() const;
+    int32 CountBuildings(const FString& Kind) const;
+    int32 CountSettlers(int32 Role) const;
+    FString ContractTitle() const;
+    FString ContractProgress() const;
+    bool CanClaimContract() const;
+    void CraftGear(); void CycleRole(); void UpgradeSettlement(); void ToggleJournal(); void Claim();
+    void ApplySettlementDay(); void UpdateThreat(float DT);
+    void PopulateDistrict(FVector Center,int32 RegionIndex,bool bUrban);
+    void PlayFeedback(const FString& Role,FVector Position);
+    static UStaticMesh* ResolveMesh(const FString& Name);
+    static bool ApplyCharacterArt(ACharacter* Character,UStaticMeshComponent* Fallback,const FString& Role);
     TArray<FAfterlightRegion> Regions;
     TMap<FIntPoint,TArray<TWeakObjectPtr<AActor>>> Chunks;
     TArray<TWeakObjectPtr<AAfterlightCitizenActor>> VisibleCitizens;

@@ -1,8 +1,27 @@
 {
   "FileVersion": 3,
-  "EngineAssociation": "5.4",
+  "EngineAssociation": "5.9",
   "Category": "Games",
   "Description": "Original anime-styled survival and settlement sandbox",
-  "Modules": [{"Name":"SwayAfterlight","Type":"Runtime","LoadingPhase":"Default"}],
-  "Plugins": [{"Name":"PythonScriptPlugin","Enabled":true},{"Name":"EditorScriptingUtilities","Enabled":true}]
+  "Modules": [
+    {
+      "Name": "SwayAfterlight",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "Enabled": true
+    },
+    {
+      "Name": "Niagara",
+      "Enabled": true
+    }
+  ]
 }

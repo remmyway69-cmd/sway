@@ -105,6 +105,7 @@ void AAfterlightMode::GenerateChunk(FIntPoint Key){
     FString TileId=FString::Printf(TEXT("%d_%d"),Key.X,Key.Y);
     bool Hub=Info.Tile==Key;
     if(Hub){
+        PopulateDistrict(O,R,Urban);
         for(int32 Side:{-1,1})for(int32 Row=0;Row<(Urban?10:7);Row++){
             FVector P=O+FVector(Side*(1280+(Row%2)*180),3100-Row*1180,0);if(FMath::Abs(P.Y-O.Y)<800)continue;
             FString Kind=Row%3==1?TEXT("SM_TradePost"):TEXT("SM_Cabin");
@@ -121,10 +122,10 @@ void AAfterlightMode::GenerateChunk(FIntPoint Key){
             FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
             if(auto* A=GetWorld()->SpawnActor<AAfterlightCitizenActor>(State->Citizens[I].Home,FRotator::ZeroRotator,Params)){A->CitizenIndex=I;VisibleCitizens.Add(A);Track(A,Key);}
         }
-        for(int32 J=0;J<6;J++){
-            FVector P=O+FVector((J%2?1:-1)*(2500+Rand.FRandRange(0,1500)),Rand.FRandRange(-5200,-2000),110);
+        for(int32 J=0;J<(Urban?10:6);J++){
+            FVector P=O+FVector((J%2?1:-1)*(1800+Rand.FRandRange(0,1500)),Rand.FRandRange(J<3?-1400:-5200,J<3?1000:-2000),110);
             FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
-            if(auto* Z=GetWorld()->SpawnActor<AAfterlightInfected>(P,FRotator::ZeroRotator,Params)){Infected.Add(Z);Track(Z,Key);}
+            const FString Id=TileId+FString::Printf(TEXT("_infected_%d"),J);if(!State->DefeatedInfected.Contains(Id))if(auto* Z=GetWorld()->SpawnActor<AAfterlightInfected>(P,FRotator::ZeroRotator,Params)){Z->PersistentId=Id;Infected.Add(Z);Track(Z,Key);}
         }
     }
     // Roadside rural stops provide places to scavenge between the main hubs.
@@ -154,10 +155,9 @@ void AAfterlightMode::GenerateChunk(FIntPoint Key){
 void AAfterlightMode::NewDay(){
     State->Day++;State->Credits+=25;
     Weather=State->Day%5==0?TEXT("Storm"):State->Day%3==0?TEXT("Rain"):TEXT("Clear");
-    int32 Farms=0,Shops=0;for(const auto& B:State->Buildings){Farms+=B.Kind==TEXT("Farm");Shops+=B.Kind==TEXT("TradePost");}
-    State->Food=FMath::Max(0,State->Food+Farms*5-State->Survivors);State->Cash+=Shops*80+State->Survivors*15;
+    ApplySettlementDay();
     for(auto& C:State->Citizens)if(C.Job==TEXT("Merchant"))C.Meals=FMath::Max(3,C.Meals);
-    Message(TEXT("New day: settlement production and merchant restock."));Save();
+    Save();
 }
 void AAfterlightMode::AdvanceTime(float Hours){
     // Batch at 12-minute increments to preserve schedules during travel and rest.
@@ -202,9 +202,9 @@ AAfterlightCitizenActor::AAfterlightCitizenActor(){
     Visual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CitizenVisual"));Visual->SetupAttachment(RootComponent);
     Visual->SetRelativeLocation(FVector(0,0,-92));Visual->SetRelativeRotation(FRotator(0,-90,0));Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
-void AAfterlightCitizenActor::BeginPlay(){Super::BeginPlay();Visual->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/Afterlight/Meshes/SM_Survivor.SM_Survivor")));}
+void AAfterlightCitizenActor::BeginPlay(){Super::BeginPlay();Visual->SetStaticMesh(AAfterlightMode::ResolveMesh(TEXT("SM_Survivor")));AAfterlightMode::ApplyCharacterArt(this,Visual,TEXT("Citizen"));}
 void AAfterlightCitizenActor::Tick(float DT){
-    Super::Tick(DT);auto* G=RegionMode(this);if(!G||!G->State||G->bClub||G->bMap||!G->State->Citizens.IsValidIndex(CitizenIndex))return;
+    Super::Tick(DT);auto* G=RegionMode(this);if(!G||!G->State||G->bClub||G->bMap||G->bJournal||!G->State->Citizens.IsValidIndex(CitizenIndex))return;
     auto& C=G->State->Citizens[CitizenIndex];FVector Target=C.Home;bool Danger=false;
     for(auto* Z:G->Infected)if(IsValid(Z)&&Distance2D(GetActorLocation(),Z->GetActorLocation())<650){
         Danger=true;Target=GetActorLocation()+(GetActorLocation()-Z->GetActorLocation()).GetSafeNormal2D()*900;break;
@@ -226,7 +226,7 @@ int32 AAfterlightMode::NearbyCitizen(float Range)const{
     for(const auto& W:VisibleCitizens)if(W.IsValid()){float D=Distance2D(W->GetActorLocation(),Player()->GetActorLocation());if(D<Range&&State->Citizens.IsValidIndex(W->CitizenIndex)){Range=D;Result=W->CitizenIndex;}}
     return Result;
 }
-void AAfterlightMode::ToggleMap(){if(bClub||!State)return;bMap=!bMap;if(bMap)TravelSelection=NearestRegion(TileFor(Player()->GetActorLocation()));}
+void AAfterlightMode::ToggleMap(){if(bClub||bJournal||!State)return;bMap=!bMap;if(bMap)TravelSelection=NearestRegion(TileFor(Player()->GetActorLocation()));}
 void AAfterlightMode::SelectRegion(int32 Offset){if(bMap&&Regions.Num())TravelSelection=(TravelSelection+Offset+Regions.Num())%Regions.Num();}
 void AAfterlightMode::TravelToRegion(){
     if(!bMap||!State||!Player()||State->Health<=0||!Regions.IsValidIndex(TravelSelection))return;
@@ -236,35 +236,35 @@ void AAfterlightMode::TravelToRegion(){
     bMap=false;UpdateChunks(true);Message(TEXT("Arrived: ")+Regions[TravelSelection].Capital);Save();
 }
 void AAfterlightMode::TalkToCitizen(){
-    if(!State||bClub||bMap||State->Health<=0)return;
+    if(!State||bClub||bMap||bJournal||State->Health<=0)return;
     int32 I=NearbyCitizen();if(!State->Citizens.IsValidIndex(I)){Message(TEXT("Approach a person to talk."));return;}
-    auto& C=State->Citizens[I];C.Talks++;C.Trust=FMath::Min(100.f,C.Trust+(C.Personality==TEXT("Friendly")?9.f:5.f));C.Mood=FMath::Min(100.f,C.Mood+1);
+    auto& C=State->Citizens[I];if(C.LastTalkDay!=State->Day||State->Hour-C.LastTalkHour>=.5f){C.Talks++;C.LastTalkDay=State->Day;C.LastTalkHour=State->Hour;C.Trust=FMath::Min(100.f,C.Trust+(C.Personality==TEXT("Friendly")?9.f:5.f));C.Mood=FMath::Min(100.f,C.Mood+1);}
     Message(FString::Printf(TEXT("%s | %s, %s | %s | Trust %d | Health %d | Cash %d"),*C.Name,*C.Job,*C.Personality,*C.Activity,FMath::RoundToInt(C.Trust),FMath::RoundToInt(C.Health),C.Cash));Save();
 }
 void AAfterlightMode::BuyMeal(){
-    if(!State||bClub||bMap||State->Health<=0)return;int32 I=NearbyCitizen();if(!State->Citizens.IsValidIndex(I)||State->Citizens[I].Job!=TEXT("Merchant")){Message(TEXT("Buy from a nearby merchant."));return;}
+    if(!State||bClub||bMap||bJournal||State->Health<=0)return;int32 I=NearbyCitizen();if(!State->Citizens.IsValidIndex(I)||State->Citizens[I].Job!=TEXT("Merchant")){Message(TEXT("Buy from a nearby merchant."));return;}
     auto& C=State->Citizens[I];int32 Price=C.Trust>=40?10:15;
     if(State->Cash<Price||C.Meals<1){Message(TEXT("Not enough cash or merchant supplies."));return;}
     C.Meals--;C.Cash+=Price;State->Cash-=Price;State->Food++;State->Water++;State->Reputation=FMath::Min(100.f,State->Reputation+.5f);Message(TEXT("Bought food and water."));Save();
 }
 void AAfterlightMode::SellTimber(){
-    if(!State||bClub||bMap||State->Health<=0)return;int32 I=NearbyCitizen();if(!State->Citizens.IsValidIndex(I)||State->Citizens[I].Job!=TEXT("Merchant")){Message(TEXT("Find a merchant."));return;}
+    if(!State||bClub||bMap||bJournal||State->Health<=0)return;int32 I=NearbyCitizen();if(!State->Citizens.IsValidIndex(I)||State->Citizens[I].Job!=TEXT("Merchant")){Message(TEXT("Find a merchant."));return;}
     auto& C=State->Citizens[I];if(State->Timber<5||C.Cash<30){Message(TEXT("Need 5 timber and a merchant with cash."));return;}
     State->Timber-=5;State->Cash+=30;C.Cash-=30;C.Trust=FMath::Min(100.f,C.Trust+3);Message(TEXT("Sold 5 timber for 30 scrap."));Save();
 }
 void AAfterlightMode::WorkShift(){
-    if(!State||bClub||bMap||State->Health<=0)return;int32 I=NearbyCitizen();
+    if(!State||bClub||bMap||bJournal||State->Health<=0)return;int32 I=NearbyCitizen();
     if(!State->Citizens.IsValidIndex(I)||State->Citizens[I].Activity!=TEXT("Working")){Message(TEXT("Find a working citizen between 7 and 17."));return;}
     auto& C=State->Citizens[I];if(State->LastWorkDay==State->Day||State->Fatigue>75||C.Cash<30){Message(TEXT("One shift per day; rest first or find an employer with cash."));return;}
     C.Cash-=30;State->Cash+=30;State->LastWorkDay=State->Day;State->JobsCompleted++;State->Fatigue+=18;AdvanceTime(2);State->XP+=20;C.Trust=FMath::Min(100.f,C.Trust+8);State->Reputation=FMath::Min(100.f,State->Reputation+2);Message(TEXT("Completed a paid shift."));Save();
 }
 void AAfterlightMode::Rest(){
-    if(!State||bClub||bMap||State->Health<=0)return;bool Home=false;
+    if(!State||bClub||bMap||bJournal||State->Health<=0)return;bool Home=false;
     for(const auto& B:State->Buildings)if(B.Kind==TEXT("Cabin")&&Distance2D(Player()->GetActorLocation(),B.Position)<650){Home=true;break;}
     if(!Home){Message(TEXT("Rest at your own cabin."));return;}
     State->Fatigue=FMath::Max(0.f,State->Fatigue-50);AdvanceTime(4);Player()->Stamina=100;State->Health=FMath::Min(100.f,State->Health+8);Message(TEXT("Rested at your cabin."));Save();
 }
 void AAfterlightMode::Wash(){
-    if(!State||bClub||bMap||State->Health<=0)return;if(State->Water<1){Message(TEXT("Need a bottle of water to wash."));return;}
+    if(!State||bClub||bMap||bJournal||State->Health<=0)return;if(State->Water<1){Message(TEXT("Need a bottle of water to wash."));return;}
     State->Water--;State->Hygiene=FMath::Min(100.f,State->Hygiene+60);Message(TEXT("Cleaned up."));Save();
 }
