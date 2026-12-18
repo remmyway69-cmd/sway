@@ -23,6 +23,9 @@ function unpack(data){
  const list=(items,n)=>Array.isArray(items)&&items.length===n;
  const pos=u=>Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.x>=-3040&&u.x<=6080&&u.y>=-1940&&u.y<=3880;
  if(g.hero&&(!pos(g.hero)||!Array.isArray(g.hero.visited)||g.hero.visited.length>12||!g.hero.visited.every(i=>valid(i,0,11))||!['vx','vy','z','vz','stride','energy'].every(k=>Number.isFinite(g.hero[k]))))reject();
+ if(g.caches!==undefined&&(!Array.isArray(g.caches)||g.caches.length>40||!g.caches.every(b=>b&&pos(b)&&typeof b.spoils==='boolean')))reject();
+ if(g.hero&&['phase','heading'].some(k=>g.hero[k]!==undefined&&!Number.isFinite(g.hero[k])))reject();
+ if(g.sites?.some?.(b=>b.breaking!==undefined&&(!Number.isFinite(b.breaking)||b.breaking<=0||b.breaking>2.4||b.k==='hall')))reject();
  if(!r||g.schema!==3||g.battle||g.over||!valid(g.day,1,1e7)||!valid(g.level,0,2)||!valid(g.stage,0,6)||!valid(g.pet,-1,3)||!valid(g.pop,0,100000)||!valid(g.serial,0,1e7))reject();
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();

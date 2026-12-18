@@ -67,6 +67,7 @@ function indexWilds(){
  const trees=[],trunks=new Set(),plots=spatial(plantations);
  for(let o of grove){
   if(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)continue;
+  if(bridge(o.y)&&Math.abs(o.x-river(o.y))<146)continue;
   if(hidden(o)||onPath(o.x,o.y,segments,42)||onPath(o.x,o.y-o.s*.28,segments,43)||farPosts.some(p=>dist(o,p)<111))continue;
   if(plots(o.x,o.y,138,114).some(p=>Math.abs(o.x-p.x)/123+Math.abs(o.y-p.y)/94<p.z))continue;
   let id=Math.floor(o.x/36)+512*Math.floor(o.y/36);

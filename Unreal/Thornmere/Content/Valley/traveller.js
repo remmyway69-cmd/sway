@@ -65,6 +65,17 @@ function resolveContact(h,x,y,w,b,r){
  else repel(h,0,dy<0?-1:1,b+r-Math.abs(dy))
 }
 function isBridgeLane(x,y){return ford.some(z=>Math.abs(z-y)<18&&Math.abs(river(z)-x)<100)}
+// The renderer projects one metre of ground depth onto 0.64 screen metres.
+// Drive the very same stance lengths used by the skeletal bake, AFTER collisions.
+function plantFeet(o,dx,dy,scale,run=false,mount=false){
+ const metres=Math.hypot(dx,dy/.64)/scale;
+ if(metres<.000001){o.stepping=false;return false}
+ o.heading=Math.atan2(dy/.64,dx);o.stepping=true;o.running=run;
+ const cycle=mount?(run?4.35:2.52):(run?2.66:1.52);
+ const phase=o.phase||0,advance=metres/cycle;
+ o.phase=(phase+advance)%1;
+ return Math.floor(phase*2)!==Math.floor((phase+advance)*2)
+}
 function travelTick(h,controls,world,dt=PHYSICS_DT){
  const {weather,sites,near,roads}=world;
  const mounted=h.mounted,rad=mounted?8:5;
@@ -81,7 +92,7 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  if(!h.energy)h.tired=true;
  let speed=(mounted?fast?234:133:fast?132:74)*(paved?1.18:snow?.77:rain?.79:rough?.82:1);
  // Force limited traction. Braking and turning take longer in mud, frost or mid-jump.
- let grip=(snow?.48:rain?.67:1)*(mounted?440:535)*(mag?1:1.18)*(h.z>0?.14:1);
+ let grip=(snow?.48:rain?.67:1)*(mounted?440:535)*(!mag?2.85:h.vx*dx+h.vy*dy<0?2.15:1)*(h.z>0?.14:1);
  let vx=dx*speed-h.vx,vy=dy*speed-h.vy,k=Math.min(1,grip*dt/(Math.hypot(vx,vy)||1));
  h.vx+=vx*k;h.vy+=vy*k;h.x+=dt*h.vx;h.y+=dt*h.vy;
  h.vz-=GRAVITY*dt;h.z+=dt*h.vz;
@@ -115,6 +126,10 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
   let nx=clamp(h.x,-W+rad,2*W-rad),ny=clamp(h.y,-H+rad,2*H-rad);
   if(h.x!==nx){h.x=nx;h.vx=0}if(h.y!==ny){h.y=ny;h.vy=0}
  }
- let stride=h.stride;h.stride+=Math.hypot(h.x-oldX,h.y-oldY)/(mounted?38:21);
- return wasUp&&!h.z?'land':!h.z&&Math.floor(stride)!==Math.floor(h.stride)?'step':''
+ const deltaX=h.x-oldX,deltaY=h.y-oldY;
+ if(h.z>0){h.stepping=false;return ''}
+ const run=Math.hypot(h.vx,h.vy)>(mounted?166:93);
+ const foot=plantFeet(h,deltaX,deltaY,23,run,mounted);
+ if(foot)h.stride++;
+ return wasUp?'land':foot?'step':''
 }

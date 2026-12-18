@@ -105,7 +105,7 @@ function build(s,k,x,y){
  change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:5.5);s.sites.push(b);assign(s);return ''
 }
 function upgrade(s,b){
- if(b.lv>1||b.k==='hall'||b.build)return 'Already at its limit';
+ if(b.lv>1||b.k==='hall'||b.build||b.breaking)return 'Already at its limit';
  if(!can(s,{wood:14,stone:8,gold:12}))return 'Need 14 timber, 8 stone and 12 crowns';
  change(s,{wood:14,stone:8,gold:12},-1);b.lv++;if(b.k==='home')b.skin=3;log(s,plans[b.k][0]+' upgraded.');return ''
 }
@@ -217,12 +217,32 @@ function walk(a,b,step){
  if(wet(x,y)&&!bridge(y)){x=river(y)+(east?62:-62)}
  a.angle=Math.atan2(y-a.y,x-a.x);a.x=x;a.y=y
 }
+function dismantle(s,b){
+ if(!s.sites.includes(b)||b.k==='hall'||b.build||b.breaking)return false;
+ b.breaking=2.4;return true
+}
+function salvage(s,b){
+ s.sites.splice(s.sites.indexOf(b),1);assign(s);
+ const recovered=Math.floor(plans[b.k][3].wood/2);
+ for(const k of Object.keys(resources))change(s,{[k]:k==='wood'?recovered:0});
+ log(s,plans[b.k][0]+' dismantled · '+recovered+' timber')
+}
 function combat(s,dt,fx){
  let prior=s.foes.length;const hit=(a,b,damage)=>{
  b.hp+=damage;b.flash=.21;b.grit=Math.max(0,b.grit-damage*.21);
  let n=Math.min(b.n,Math.floor(b.hp/12));b.n-=n;b.hp-=n*12;
- if(!b.red)s.loss+=n;fx(a,b,n);
+ if(!b.red)s.loss+=n;
+ if(!b.n&&b.red&&s.caches&&!s.battle){
+  s.caches.push({x:b.x,y:b.y,spoils:true});
+  if(s.caches.length>40)s.caches.shift()
+ }
+ fx(a,b,n);
  };
+ if(s.swordTarget){
+  let victim=s.foes.find(o=>o.id===s.swordTarget);
+  if(victim&&s.hero&&dist(s.hero,victim)<=74)hit(s.hero,victim,13);
+  delete s.swordTarget
+ }
  function target(a,list,r){let best;for(let o of list){let d=dist(a,o);if(d<r&&o.n>0){best=o;r=d}}return best}
  for(let b of s.sites)if(b.k==='tower'&&!b.build&&b.open&&b.staff){
  b.shot-=dt;let e=target(b,s.foes,285);if(e&&b.shot<=0){hit(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=1.6}}
@@ -260,6 +280,10 @@ function combat(s,dt,fx){
 function step(s,dt,fx=()=>{}){
  if(s.over||s.realm?.ready||s.battle&&s.victory)return;
  s.clock+=dt;s.time+=dt;
+ for(let i=s.sites.length-1;i>=0;i--){
+  const b=s.sites[i];
+  if(b.breaking&&(b.breaking-=dt)<=1e-6)salvage(s,b)
+ }
  for(let b of s.sites)if(b.k==='mill'&&!b.build&&b.open&&b.staff)b.wind=((b.wind||0)+dt*(s.weather==='Rain'?.88:.49))%(2*Math.PI);
  for(let b of s.sites)if(b.build&&b.staff){b.build=Math.max(0,b.build-dt);if(!b.build){log(s,plans[b.k][0]+' completed.');assign(s);check(s)}}
  if(s.realm?.field)fieldStep(s,dt);

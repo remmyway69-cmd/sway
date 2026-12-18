@@ -1,8 +1,17 @@
 # Thornmere · The Hundred Shires
 
-[**Play the dynasty**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=8) · [Short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=8) · [272-soldier battle](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=8)
+[**Play the dynasty**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=9) · [Short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=9) · [272-soldier battle](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=9)
 
 Rule a town, defend the river crossings and use each charter to free another stretch of the river. Your traditions and record travel with you between settlements. The long campaign spans 100 shires and 900 yearly commissions, with a minimum of 100 simulated hours at 1×. Missions and maps use recurring rules and assets. See the [campaign guide](HUNDRED-SHIRES.md) for progression, saves and test results, or the [design checklist](DESIGN.md) for items 13–34.
+
+## Moving and fighting · version 9
+
+Press **F** to see the new knight close up. Walk a circle, run with **Shift** and try the same route on horseback with **Q**. Feet and hooves follow distance travelled. The gait stops when a wall blocks movement.
+
+- **E** beside the travel chest makes the lord kneel, open it and collect six crowns. Defeated companies in the campaign drop chests with eight crowns and two arms. A chest takes priority over a nearby waystation.
+- **X** swings at a nearby raider. Left-click to aim a swing. Each strike costs ten stamina. Attacking or looting dismounts you. The lord can assist in a fight and takes no damage.
+- **B** opens building plans in strategy view. Zoom in to watch builders assemble the frame, walls and roof. Select a finished building and confirm **Dismantle** to see it come down. Timber is recovered after 2.4 simulation seconds.
+- In the standalone battle, press **Space** and zoom toward the bridge to watch shield lines close, pikes thrust and arrows fly. Campaign saves stay separate.
 
 ## Explore the outer roads
 
@@ -30,6 +39,8 @@ For the standalone battle, open the bottom-left menu, choose **New campaign or f
 Use the menu or F5 for a manual save. Each new day also updates a separate autosave. Browser and Unreal storage are local to each profile. Each mode has its own slots. Starting over in a mode replaces its autosave. The dynasty also saves a checkpoint at each new year. Local storage can be restricted in embedded or private browsers. Save manually before switching campaigns.
 
 ## Verification and asset source
+
+Run `node Tests/motion.cjs` to check movement cycles, sword contact, loot, demolition saves and formation rendering. The nine character sheets were baked from original 3D geometry using `Art/motion.cpp`. The Linux rebuild command is at the top of that file. The shipped game needs only the WebP files.
 
 Run `node Tests/travel.cjs` to test movement, contact resolution, crossings, claims and portable saves. Run `node Tests/campaign.cjs` from this folder for deterministic campaign, replay, inventory, difficulty, crossing and battle tests. The renderer uses the checked-in sprite atlas. The detailed rider, hearth, field and folk sprites and meadow texture were AI-generated for this game. To reproduce the fallback atlas with Blender 4.3 and ImageMagick, run the following from the project directory.
 

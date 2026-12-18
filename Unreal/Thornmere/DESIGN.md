@@ -32,7 +32,8 @@ Each tier adds its base service again where applicable. Worker counts stay const
 |---|---|---|
 | Explore or return | Explore button, right-click to return | F |
 | Move and sprint | — | WASD or arrows, Shift to sprint |
-| Mount, jump and claim | Buttons on the exploration card | Q, Space, E |
+| Mount, jump and loot or claim | Buttons on the exploration card | Q, Space, E |
+| Strike in exploration | Left-click to aim, or use Strike for automatic aim | X |
 | Survey and track | Map, then select a diamond | Tab toggles the chart |
 | Move view | Drag the ground or click the minimap | WASD or arrows |
 | Zoom and recenter | Wheel at cursor, +/- near minimap, crest or house | +, −, Home |
@@ -51,7 +52,7 @@ The UI intercepts its own clicks. A drag over five pixels cancels a placement cl
 
 The overhead camera can zoom between 0.53× and 3.6× with a viewport-dependent minimum. The map spans 9,120 × 5,820 units, with the earlier 3,040 × 1,940 valley at the centre. A bounded cache draws the visible terrain in tiles. Spatial queries narrow the list of trees and rocks used for collisions.
 
-The lord moves on foot or on horseback. A 120 Hz movement step integrates velocity, acceleration and vertical gravity at 9.81 m/s² with 18 map units per metre. A controlled jump requires 12 stamina. A running start helps clear the practice rail southeast of the hall. Water, buildings, cliffs, trunks, stone deposits and waystations have contact shapes. On contact, only inward velocity is cancelled. Roads increase speed by 18%. Snow, rain, heather and frost affect either speed or traction. The lord is a scout and cannot fight, block troop movement or take damage. This custom overhead simulation has no skeletal physics, interiors or ragdolls.
+The lord moves on foot or on horseback. A 120 Hz movement step integrates velocity, acceleration and vertical gravity at 9.81 m/s² with 18 map units per metre. A controlled jump requires 12 stamina. A running start helps clear the practice rail southeast of the hall. Water, buildings, cliffs, trunks, stone deposits and waystations have contact shapes. On contact, only inward velocity is cancelled. Roads increase speed by 18%. Snow, rain, heather and frost affect either speed or traction. The lord can strike raiders but cannot block troop movement or take damage. This custom overhead simulation has no skeletal physics, interiors or ragdolls.
 
 The settlement and armies use a separate 50 ms step. On entry, exploration resumes the game at 1×. The lord remains at real-time speed if the strategy clock is accelerated later. March speed is 41 paces per second for melee companies and 36 for bows. Rain and snow reduce company speed to 77%. Troops route across nine crossings and separate under 68 paces. The lord's contact rules apply to the individual character. Villager routes and company formations remain abstract.
 
@@ -65,9 +66,13 @@ Select a company to see range and choose stance. Hold stays put once a march end
 | Line | +13% frontal damage, +20% incoming arrow damage |
 | Square | Cancels the rear attack bonus, moves at 75%, deals 87% damage |
 
-Melee checks company centres within 76 paces every 1.13 seconds. Bows check 248 paces every 1.85 seconds, dropping to 164 in mist. Inside 86 paces bows inflict only 43% of normal damage. Eligible hits use remaining troops × 0.94 for melee or 1.25 for bows × a seeded 0.85–1.17 factor. Formation modifiers, defender facing and the friendly loyalty factor (0.82 + loyalty / 285) then apply. A strike from behind the defender's facing threshold deals 42% extra unless the defender is in square. Each 12 accumulated damage removes one soldier. The attack trace, hit flash, number lost and impact sound signal a hit. A hit below the next casualty threshold shows “Hit”.
+Melee checks company centres within 76 paces every 1.13 seconds. Bows check 248 paces every 1.85 seconds, dropping to 164 in mist. Inside 86 paces bows inflict only 43% of normal damage. Eligible hits use remaining troops × 0.94 for melee or 1.25 for bows × a seeded 0.85–1.17 factor. Formation modifiers, defender facing and the friendly loyalty factor (0.82 + loyalty / 285) then apply. A strike from behind the defender's facing threshold deals 42% extra unless the defender is in square. Each 12 accumulated damage removes one soldier. Wind-up, follow-through, arrows, hit flashes, recoil, falls and a casualty count illustrate the exchange. Company damage is settled before the visual impacts. A hit below the next casualty threshold shows “Hit”.
 
 Courage falls with damage. Friendly companies below 21 courage receive a retreat order toward the hall. Reinforcement can restore up to five lost troops and reset courage for 5 arms, 8 crowns and an available worker. Unopposed raiders within 86 paces damage the hall by six every 1.3 seconds. Restore 35 integrity with eight stone up to the cap of 100.
+
+The lord swings for 0.706 seconds and spends 10 stamina. At 54% of the swing, a raider in front within 50 projected units and within 74 paces of its company centre takes 13 company damage on the next tick. With auto-aim the nearest company sets the facing. A search lasts 1.18 seconds and awards the contents at 54%. Exiting exploration early cancels any pending contact. Stamina recovers between actions.
+
+Campaigns begin with one six-crown chest near the lord. Fallen enemy companies leave eight crowns and two arms in a chest, subject to stock limits. Forty unopened chests are retained. Stand within 31 paces and use E. Waystations use the same gesture. Dismantling takes 2.4 simulation seconds. The site stays active until removal, then half its base timber cost is returned. Demolition timers and unopened chests are saved.
 
 ## 17–19 · Progression, inventory and rewards
 
@@ -117,10 +122,10 @@ Beyond charter rewards, the first 300 crowns, two defended raids, four petitions
 | Item | Art and interaction specification | Delivered scope |
 |---|---|---|
 | 29 · Art direction | Warm plaster, dark oak, slate and terracotta roofs against meadow green. Oxblood and gilt mark authority. Blue-green marks friendlies and red marks raiders. | Original detailed cutouts, a fallback Blender atlas, custom crest, icons and a seasonal palette. |
-| 30 · Characters | Field figures read as heads, tunics, moving legs, pikes, bows or shields. A blue or red pennant and count identify companies. Villagers move between destinations, wait and flee. | Character sprites with marching motion and company state. No skeletal rig, facial acting or motion capture. |
+| 30 · Characters | Field figures read as heads, tunics, moving legs, pikes, bows or shields. A blue or red pennant and count identify companies. Villagers move between destinations, wait and flee. | Articulated character and horse rigs baked to 2,490 frames. Five rendered camera angles yield eight facings with reflection. Formation members close ranks and plant their feet to strike. |
 | 31 · Environment | Nine stone bridges, clustered tree lines, planted fields, resource outcrops and plot paths frame the settlement. Seasonal colour, moving water, sails, birds and chimney smoke give it motion. | A shared valley layout, 52 detailed cutouts, a meadow texture, 20 fallback atlas cells, seeded scenery and runtime effects. |
 | 32 · UI | The left charter guides the next move. The top ledger shows critical stocks. The bottom strip controls time, construction, trade, council, armies and camera. | Desktop pointer and keyboard layout. The browser campaign was checked live. Platform certification and a full accessibility audit remain open. |
-| 33 · Effects and sound | Rain streaks, snowfall, fog tint, smoke and combat trails separate weather from game feedback. Bell tones mark progress, low horns warn of raids. | Canvas compositing, procedural Web Audio cues, an original two-part score, nature layers and volume controls. The game uses no custom Unreal shaders or Niagara systems. |
+| 33 · Effects and sound | Rain streaks, snowfall, fog tint, smoke, falling rafters, flying chips, coin glints and arrow arcs separate weather from game feedback. Bell tones mark progress, low horns warn of raids. | Canvas compositing, procedural Web Audio cues, an original two-part score, nature layers and volume controls. The game uses no custom Unreal shaders or Niagara systems. |
 | 34 · Cinematics and artwork | A 13-second camera move follows the eastern road to the hall while three lines establish the conflict. Any key skips. | Open Guide → Watch the prologue. The separate cover render is Art/Thornmere.webp. Art/poster.py reproduces the 3D scene. |
 
 ### Remaining production scope

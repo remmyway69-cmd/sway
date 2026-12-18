@@ -4,12 +4,12 @@ const riders=[];
 function prepareJourney(){
  exploring=false;travelTime=0;lastHint='';
  if(!s.hero)s.hero=newTraveller();
- if(!s.hero.visited)s.hero.visited=[];
+ if(!s.hero.visited)s.hero.visited=[];resetMotion();
  el('travel').hidden=true;el('trail').classList.remove('active');el('trail').textContent='Explore  ·  F'
 }
 function endWalk(){
  if(!exploring)return;
- exploring=false;keys={};cam.z=1;confine();
+ heroAct=null;exploring=false;keys={};cam.z=1;confine();
  if(!s.hero.z){s.hero.vx=s.hero.vy=0}
  el('travel').hidden=true;el('trail').classList.remove('active');el('trail').textContent='Explore  ·  F';
  el('mission').hidden=!!panel;el('time').querySelector('.pause').title='Pause / resume (Space)'
@@ -17,14 +17,16 @@ function endWalk(){
 function startWalk(){
  if(!s.hero||s.realm?.finished||s.over||s.battle&&s.victory)return;
  openPanel('');exploring=true;speed=1;paused=false;keys={};cursor=null;lastHint='';
- center(s.hero,2.17);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
+ center(s.hero,2.62);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
  el('time').querySelector('.pause').title='Pause / resume (P)';
  refresh(true);walkHint()
 }
 function walkHint(){
  let h=s.hero,o=waypostAt(h),w=farPosts[h.target],owned=o&&h.visited.includes(o.id);
- const target=!!w&&!o;
+ const chest=nearbyChest(h),target=!!w&&!o&&!chest&&!heroAct;
  let label=o?(owned?'Claimed · '+o.name:'E  ·  Claim '+o.name):w?w.name+' · '+Math.round(dist(h,w)/10)*10+' paces':'Every road is open';
+ if(chest)label=chest.spoils?'E  ·  Loot fallen company':'E  ·  Open travel chest';
+ if(heroAct)label=heroAct.kind==='attack'?'Sword strike':heroAct.post?'Opening the road':'Searching chest';
  if(paused)label='Paused · P to resume';
  if(label!==lastHint){el('bearing').textContent=label;lastHint=label}
  el('needle').hidden=!target||paused;
@@ -42,7 +44,9 @@ function walkFrame(dt,x,y){
   travelTime+=dt;
   let env={sites:s.sites,weather:s.weather,near:allTerrain,roads:segments};
   while(travelTime>=PHYSICS_DT){
+   if(heroAct){actionTick(PHYSICS_DT);travelTime-=PHYSICS_DT;continue}
    let event=travelTick(h,{x,y,fast:keys.shift},env);
+   if(exploring&&event&&(h.running||h.mounted||event==='land')&&h.ground!=='Road')burst(h.x,h.y,'step');
    if(exploring&&event&&now-lastStep>.065){footfall(event,h);lastStep=now}
    travelTime-=PHYSICS_DT
   }
@@ -51,22 +55,6 @@ function walkFrame(dt,x,y){
   let k=1-Math.exp(-dt*9);
   cam.x+=(h.x+.16*h.vx-cam.x)*k;cam.y+=(h.y-12+.16*h.vy-cam.y)*k;confine();walkHint()
  }
-}
-function drawLord(c,h){
- const speed=Math.hypot(h.vx,h.vy),m=h.mounted,moving=speed>8;
- let frame=moving?[0,1,2,1][Math.floor(h.stride*2)%4]:1;
- if(speed>(m?161:104))frame=[0,3,2,1][Math.floor(h.stride*2)%4];
- if(h.z>0)frame=m?2:3;
- let sprite=riders[frame+(m?4:0)],w=m?20:12;
- shade(h.x+2,h.y,w*2.6,w*.82,.75-h.z*.018);
- c.save();c.translate(h.x,h.y);
- c.beginPath();c.ellipse(0,0,w,w*.44,0,0,Math.PI*2);c.strokeStyle='#ffdc90df';c.lineWidth=exploring?.86:1.6;c.stroke();
- let ht=m?46:32,lift=h.z+(moving&&!h.z?Math.abs(Math.sin(h.stride*Math.PI))*1.6:0);
- if(sprite){
-  let size=m?([46,46,39,43][frame]):ht;
-  cut(c,sprite,0,1-lift,size,.98,h.face<0)
- }else figure(0,-lift,'#21565e',false,moving,2);
- c.translate(0,-ht-8-lift);path(c,[[-5,-4],[0,-10],[5,-4],[0,2]],'#573217');path(c,[[-4,-4],[0,-9],[4,-4],[0,1]],'#ffdb82');c.restore()
 }
 function mapX(x){return (x+W)/(3*W)}
 function mapY(y){return (y+H)/(3*H)}
@@ -135,14 +123,10 @@ function travelAction(cmd){
   case 'goWalk':openModal('');startWalk();return true;
   case 'goHall':openModal('');endWalk();center(keep,1);return true;
   case 'wander':if(exploring)endWalk();else startWalk();return true;
-  case 'mount':if(exploring&&!h.z&&!paused){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
-  case 'jump':if(exploring&&!paused)vault(h);return true;
-  case 'claim':
-   if(exploring&&!paused){
-    let o=waypostAt(h),fail=visitPost(s);
-    if(fail)note(fail);else{refresh(true);note(o.story+' '+costs(o.reward));save('auto');chime()}
-   }
-   return true
+  case 'mount':if(exploring&&!h.z&&!h.vz&&!paused&&!heroAct){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
+  case 'jump':if(exploring&&!paused&&!heroAct)vault(h);return true;
+  case 'claim':startAction('loot');return true;
+  case 'strike':startAction('attack');return true
  }
  return false
 }
