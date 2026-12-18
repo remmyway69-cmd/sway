@@ -1,0 +1,126 @@
+const el=id=>document.getElementById(id),icon=name=>'<i data-icon="'+name+'"></i>';
+const icons={
+ wood:'M5 19L19 6L25 11L11 25Z M4 19L3 24L9 29L14 26 M11 23L23 13L29 18L17 29L11 24 M8 17L13 22 M19 17L24 22',
+ stone:'M3 23L7 12L16 9L21 15L27 14L30 23L22 28L11 27Z M7 12L13 19L21 15L18 26 M13 19L11 27 M21 15L26 22L18 26',
+ grain:'M6 29L24 5 M10 23Q3 22 6 14Q12 16 10 23 M15 17Q8 14 12 8Q17 11 15 17 M20 10Q16 4 25 2L24 8Z M12 22Q18 18 22 23Q16 28 12 22 M18 15Q24 11 28 15Q24 20 18 15',
+ food:'M3 17Q4 7 18 6Q28 5 29 15Q31 23 17 26Q4 29 3 17Z M10 9L15 15 M16 7L21 12 M22 7L26 11 M4 21Q18 25 29 15',
+ iron:'M3 19L8 12L21 6L28 11L29 20L11 28L3 25Z M8 12L15 16L28 11 M15 16L11 28 M4 19L13 22',
+ gear:'M6 26L23 9 M19 6L28 3L25 12L19 13L18 9Z M5 18L14 27 M5 4L12 8L25 26 M7 11L13 5 M18 26L26 18',
+ gold:'M4 12Q4 6 15 6Q25 6 25 12Q25 18 15 18Q4 18 4 12 M4 12L4 22Q10 29 24 24L25 12 M4 17Q10 24 25 18 M11 12L15 9L18 12L15 15Z',
+ folk:'M6 27Q5 18 15 17Q25 17 24 27Z M15 15A5 5 0 1 0 14.9 15 M3 22Q1 16 7 15 M25 14Q31 16 29 23 M6 12Q1 9 7 6 M24 5Q30 7 25 12',
+ mood:'M16 28L5 17Q-2 8 7 5Q12 3 16 9Q20 3 26 5Q34 9 27 17Z M6 11Q7 8 10 9',
+ build:'M6 29L15 13 M12 10L17 3L28 9L24 16L13 10 M4 5L11 11L7 16L2 11 M11 14L25 29 M8 23L13 26',
+ ledger:'M3 9L16 3L29 9L29 25L16 30L3 24Z M3 9L16 15L29 9 M16 15L16 30 M10 6L23 12L23 19 M7 16L12 18 M7 20L12 22',
+ council:'M3 8L10 15L16 4L22 15L29 8L26 23L6 23Z M6 27L26 27 M16 14L19 17L16 20L13 17Z',
+ army:'M16 2L27 6V16Q26 25 16 30Q6 25 5 16V6Z M16 6V26 M8 12H24 M8 16L12 20 M24 16L20 20',
+ chronicle:'M16 8Q11 4 3 5L3 25Q11 24 16 28Q22 24 29 25V5Q21 4 16 8V28 M7 11L12 12 M7 16L12 17 M20 12L25 11 M20 17L25 16',
+ help:'M16 29A13 13 0 1 0 15.9 29 M10 12C11 4 24 6 21 13Q20 15 16 17L16 19 M16 23L16 24',
+ menu:'M5 8H27 M5 16H27 M5 24H27',
+ sun:'M16 24A8 8 0 1 0 15.9 24 M16 1V5 M16 27V31 M1 16H5 M27 16H31 M5 5L8 8 M24 24L27 27 M5 27L8 24 M24 8L27 5',
+ rain:'M6 20Q-1 15 6 10Q10 0 20 5Q25 6 25 12Q34 15 26 20Z M10 23L7 29 M18 23L15 29 M25 23L22 29',
+ snow:'M16 1V31 M3 8L29 24 M3 24L29 8 M12 4L16 8L20 4 M12 28L16 24L20 28 M4 13L9 12L9 6 M23 26V20L29 19 M3 19L9 20L9 26 M23 6V12L29 13'
+};
+function ink(root=document){
+ root.querySelectorAll('i[data-icon]:empty').forEach(i=>{
+ const k=i.dataset.icon,c=off(96,96),g=c.getContext('2d');g.scale(3,3);g.lineWidth=1.65;g.lineJoin='round';g.lineCap='round';
+ let p=new Path2D(icons[k]);if(['wood','stone','food','iron','gold','mood','army','ledger','snow','rain'].includes(k)){
+ g.fillStyle=({wood:'#925832',stone:'#98978c',food:'#b27535',iron:'#75858b',gold:'#bb8325',mood:'#a74e38',army:'#7c3022',ledger:'#795835',snow:'#d9e0e5',rain:'#44667a'})[k];g.fill(p)}
+ g.strokeStyle=({wood:'#efbc83',stone:'#d0cbb8',iron:'#bdc7cc',grain:'#dec354',mood:'#ea9073',rain:'#b6cddd',snow:'#dfebf5'})[k]||'#eac57b';g.stroke(p);i.append(c)
+ })
+}
+function crest(){
+ let g=el('crest').getContext('2d');g.scale(2,2);
+ let p=new Path2D('M6 6H66V50Q65 67 36 81Q7 67 6 50Z');let bg=g.createLinearGradient(4,6,68,43);bg.addColorStop(0,'#ac4632');bg.addColorStop(1,'#572322');g.fillStyle=bg;g.fill(p);g.strokeStyle='#d6ad61';g.lineWidth=2;g.stroke(p);g.lineWidth=.8;g.stroke(new Path2D('M10 10H62V48Q60 64 36 75Q12 64 10 48Z'));
+ g.strokeStyle=g.fillStyle='#ffdc8e';g.lineWidth=2.1;g.lineCap='round';g.lineJoin='round';
+ for(let d of [-1,1]){g.save();g.translate(36,0);g.scale(d,1);g.stroke(new Path2D('M2 40Q4 35 12 32Q20 29 20 17 M11 32Q14 26 11 21 M5 36L5 28 M19 26L24 22'));g.fill(new Path2D('M6 41L18 37L13 44L6 46Z'));g.restore()}
+ g.fill(new Path2D('M27 40L36 36L45 40L40 54L39 61L33 61L32 54Z'));g.fillStyle='#6a3625';g.fill(new Path2D('M30 44L34 45L34 48Z M42 44L38 45L38 48Z M34 57H38L36 60Z'));g.fillStyle='#e1b264';g.fill(new Path2D('M36 12L39 17L36 22L33 17Z'))
+}
+const navs={build:'Build',ledger:'Stores',council:'Council',army:'Muster',chronicle:'Chronicle',help:'Guide'};
+const controls={build:'B',ledger:'I',army:'M',council:'C',help:'?',chronicle:'J'};
+function btn(label,key,active=false,cls=''){return '<button data-cmd="'+key+'" class="act '+(active?'active ':'')+cls+'">'+label+'</button>'}
+function thumb(i){return '<div class="thumb" style="background-position:'+(-i%5*96-19)+'px '+(-Math.floor(i/5)*96-17)+'px"></div>'}
+const txt=(a,b='')=>'<div class="txt">'+a+(b?'<div class="desc">'+b+'</div>':'')+'</div>',section=t=>'<small class="divider">'+t+'</small>';
+const changeText=n=>n>0?'+'+n:''+n;
+function initUI(){
+ crest();
+ el('res').innerHTML=['folk','mood',...Object.keys(resources)].map(k=>'<button data-cmd="'+(k==='folk'||k==='mood'?'council':'ledger')+'" data-stock="'+k+'">'+icon(k)+'<span id="v'+k+'"></span></button>').join('');
+ el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+title+(k==='council'?'<b id="request"></b>':'')+'</button>').join('');
+ el('time').innerHTML='<button class="pause" title="Pause / resume (Space)" data-cmd="pause"></button>'+[1,2,4].map(v=>'<button data-cmd="speed:'+v+'">'+v+'×</button>').join('')+'<button title="Save, load and settings (Esc)" class="gear" data-cmd="menu">'+icon('menu')+'</button>';ink()
+}
+let latest='',timer,ledgerMode='trade',sortBy='name';
+function note(msg){el('note').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>el('note').textContent='',3600)}
+function showStock(k){
+ let text=k==='folk'?'Population '+s.pop+' / '+beds(s)+' beds · '+spare(s)+' workers free':k==='mood'?'Loyalty · '+s.mood+'% · New households arrive at 60%':resources[k]+' · '+s.inv[k]+(k!=='gold'?' / '+cap(s):'')+' · Last day '+changeText(s.delta[k]||0);el('tip').textContent=text
+}
+function refresh(force=false){
+ for(let k in resources)el('v'+k).textContent=s.inv[k];el('vfolk').textContent=s.pop;el('vmood').textContent=s.mood+'%';
+ el('rank').textContent=s.pop>=60?'Chartered town':s.pop>=45?'Market borough':'Village of the ford';
+ el('when').innerHTML=seasons[season(s)]+' · Day '+((s.day-1)%10+1)+'<small>Year '+year(s)+' &nbsp; '+s.weather+'</small>';
+ let ic=s.weather==='Clear'?'sun':season(s)===3?'snow':'rain',i=el('calendar').querySelector('i');if(i.dataset.icon!==ic){i.dataset.icon=ic;i.innerHTML='';ink(el('calendar'))}
+ el('request').hidden=s.pet<0;
+ el('time').querySelector('.pause').textContent=paused?'▶':'Ⅱ';
+ el('time').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.cmd===(paused?'pause':'speed:'+speed)));
+ el('dock').querySelectorAll('button').forEach(b=>b.classList.toggle('on',panel===b.dataset.cmd));
+ el('danger').hidden=!s.foes.length;el('danger').textContent='⚔   '+s.foes.reduce((n,b)=>n+b.n,0)+' raiders  ·  Show battle';
+ el('mission').hidden=!!panel;
+ let a=tasks[s.stage];if(s.battle)el('mission').innerHTML='<small>Battle at the ford</small><h3>Hold the river</h3><p>Defeat every eastern banner. Keep pikes in front of the archers. Space pauses for orders.</p><button data-cmd="army">Command troops →</button>';else el('mission').innerHTML='<small>'+(a?'Charter · '+(s.stage+1)+' / 6':'Charter sealed')+'</small><h3>'+(a?a[0]:'Lord of Thornmere')+'</h3><p>'+(a?a[1]:'Your people are free. Continue your reign.')+'</p><button data-cmd="'+(['build','build','build','army','council','chronicle'][s.stage]||'chronicle')+'">'+(['Open building plans','Open building plans','Open building plans','Raise troops','Hear petitions','Open chronicle'][s.stage]||'View honours')+'  →</button>';
+ if(force||latest!==s.log[0].t){if(latest!==s.log[0].t&&!force)note(s.log[0].t);latest=s.log[0].t}
+ drawPanel()
+}
+function drawPanel(){
+ const p=el('panel');p.hidden=!panel;if(!panel)return;
+ let title=navs[panel],html='',subtitle='Thornmere',y=p.scrollTop;
+ const row=(a,b,c='')=>'<div class="row">'+a+txt(b,c)+'</div>';
+ if(panel==='build'){
+ subtitle=spare(s)+' free workers';title='Building plans';html='<p>Choose a plan, then click open land. Right-click to cancel.</p>';
+ for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+' workers':''))+'</button>'
+ }
+ if(panel==='plot'){
+ let b=s.sites.find(a=>a.id===plotID);if(!b){panel='';p.hidden=true;return}
+ let [n,i,w,c,d]=plans[b.k];title=n;subtitle=b.build?'Construction':b.k==='hall'?'Hall · '+s.hall+'% integrity':'Tier '+b.lv;
+ html=row(thumb(b.skin),b.build?b.build.toFixed(1)+' s remaining':w?b.staff+' / '+w+' workers':b.k==='home'?b.lv*6+' beds':'Seat of the council',d);
+ if(b.k==='hall')html+=btn('Repair 35%  ·  8 stone','repair',false,'primary')+btn('Open council','council',false,'primary');
+ else if(!b.build){if(w)html+=btn(b.open?'Release staff':'Resume work','toggle:'+b.id,false,'primary');if(b.lv<2)html+=btn('Upgrade · 14 wood, 8 stone, 12 crowns','upgrade',false,'primary');
+ html+=btn('Dismantle · recover half the timber','remove',false,'primary')}
+ if(!b.staff&&(b.open&&w||b.build))html+='<p>Needs labour. Release workers in Stores.</p>'
+ }
+ if(panel==='ledger'){
+ subtitle=spare(s)+' free workers · '+cap(s)+' capacity per good';title='Estate ledger';
+ html='<div class="actions">'+btn('Trade','view:trade',ledgerMode==='trade')+btn('Workplaces','view:work',ledgerMode==='work')+'</div>';
+ if(ledgerMode==='work'){
+ html+='<p>Close a workplace to free its staff. Earlier sites have priority.</p>';
+ for(let b of s.sites)if(plans[b.k][2])html+='<div class="row">'+txt(plans[b.k][0],b.build?'Building':b.staff+' / '+plans[b.k][2]+' assigned')+btn('Find','find:'+b.id)+(b.build?'':btn(b.open?'Close':'Staff','toggle:'+b.id))+'</div>'
+ }else{
+ html+='<p>Trade five units at a time for crowns. Daily change appears beside each stock.</p>'+btn('Sort by '+(sortBy==='name'?'stock':'name'),'sort');
+ for(let k of Object.keys(resources).filter(k=>k!=='gold').sort((a,b)=>sortBy==='name'?resources[a].localeCompare(resources[b]):s.inv[b]-s.inv[a]))html+='<div class="row">'+icon(k)+txt(resources[k]+' '+s.inv[k],changeText(s.delta[k]||0)+' last day')+btn('Buy '+price(s,k),'buy:'+k)+btn('Sell '+Math.floor(price(s,k)*.65),'sell:'+k)+'</div>';
+ html+='<p>Next meal · '+(Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length)+' food. Fuel · '+Math.ceil(s.pop/(season(s)===3?7:30))+' timber.</p>'
+ }}
+ if(panel==='council'){
+ title='The high council';subtitle='Loyalty '+s.mood+'% · '+s.pop+' of '+beds(s)+' beds';
+ html+=section('Estate loyalty') + ['Tenants','Guilds','Retainers'].map((n,i)=>'<div class="row">'+txt(n+' · '+s.estates[i]+'%', ['Beds, food and fuel · low loyalty costs 3 grain','Trade and tax · low loyalty costs 5 crowns','Hall and pay · low loyalty costs 6 courage'][i])+'</div>').join('')+'<p>Penalties apply below 35%.</p>';
+ for(let [k,labels] of [['tax',['None','Tithe','Levy']],['ration',['Lean','Fair','Feast']]])html+=section(k==='tax'?'Taxes':'Rations')+'<div class="actions">'+labels.map((n,j)=>btn(n,k+':'+j,s[k]===j)).join('')+'</div>';
+ html+='<p>A levy hurts loyalty. A feast costs food. At 60 loyalty, newcomers seek vacant homes every other day.</p>'+section('Petition');
+ if(s.pet>=0){let [n,m,...opts]=petitions[s.pet];html+='<h3>'+n+'</h3><p>“'+m+'”</p>'+opts.map(([name,c,g],i)=>btn(name+'<br><span class="desc">'+Object.entries(g).map(([k,v])=>changeText(v)+' '+(resources[k]||k)).join(' · ')+'</span>','reply:'+i,false,'primary')).join('')}
+ else html+='<p>The next delegation arrives on day '+(7+Math.floor((s.day-1)/6)*6)+'.</p>';
+ if(s.reply)html+=section('Previous decision')+'<p>'+s.reply+'</p>'
+ }
+ if(panel==='army'){
+ subtitle=s.hall+'% hall · '+s.loss+' fallen';title='Muster the levy';
+ html='<p>Select a company, then right-click the map to march. Each new company needs 15 arms, 25 crowns, 8 food and 3 free workers.</p>';
+ for(let b of s.army)html+='<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers',b.stance+' · Courage '+Math.ceil(b.grit)+'%')+' →</button>';
+ if(unitID)html+='<div class="actions">'+['Hold','Guard','Advance'].map(n=>btn(n,'stance:'+n,s.army.find(o=>o.id===unitID)?.stance===n)).join('')+'</div><p>Hold position for defence. Guard pursues nearby foes. Advance pursues up to 540 paces.</p>'+btn('Reinforce 5 · 5 arms, 8 crowns','refill');
+ html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/(s.level===1?12:8))+1)*(s.level===1?12:8))+'.':'No raids on Peaceful.')+'</p>';
+ if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call')
+ }
+ if(panel==='chronicle'){
+ subtitle='Year '+year(s)+' · Total days '+s.day;html=section('Honours')+'<p>'+(s.awards.join(' · ')||'Complete a charter task to earn your first honour.')+'</p>'+section('Charter');
+ tasks.forEach(([n,d,,g],j)=>html+=row('',(s.stage>j?'✓ ':'')+n,d+' Reward · '+costs(g)));
+ html+=section('Town record');for(let l of s.log.slice(0,15))html+=row('','Day '+l.d,l.t)
+ }
+ if(panel==='help'){
+ title='Lord’s handbook';html='<p>Click Build, choose a cottage and place it on open ground. Build a granary, a smithy and a garrison. Defend the crossing east of the hall.</p>';
+ for(let [a,b] of [['Pan / zoom','Drag or WASD · wheel to zoom · Home to return'],['Time','Space toggles pause · 1 / 2 / 4 change speed. Pause allows orders.'],['Panels','B build · I stores · C council · M muster · J chronicle · Esc back or menu'],['Save','F5 quick save · use Menu to restore or change difficulty'],['Survive','Every 10 days the season changes. Store grain before winter. Staff mills and keep timber for heating.'],['Battle','Click a friendly banner then right-click a destination. Hold the bridge, flank with pikes, support with bows.'],['Campaign','Complete six charter goals. Your reign ends if the hall falls, loyalty collapses or population drops below six.']])html+=row('',a,b);
+ html+=btn('Watch the prologue','story',false,'primary')
+ }
+ p.innerHTML='<button class="close" data-cmd="back" title="Close">×</button><small>'+subtitle+'</small><h2>'+title+'</h2>'+html;ink(p);p.scrollTop=y
+}

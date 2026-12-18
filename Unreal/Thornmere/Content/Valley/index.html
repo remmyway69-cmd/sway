@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thornmere · The Charter of the Ford</title>
+<link rel="stylesheet" href="game.css"></head>
+<body>
+<canvas id="world"></canvas><div id="shade"></div>
+<div id="ui">
+  <header>
+    <button id="title" class="plate" data-cmd="home" title="Return to the high hall (Home)"><canvas width="144" height="172" id="crest"></canvas><div>Thornmere<small id="rank">VALLEY OF THE FORD</small></div></button>
+    <nav class="plate" id="res"></nav>
+    <button class="plate" id="calendar" data-cmd="chronicle"><i data-icon="sun"></i><span id="when"></span></button>
+  </header>
+  <section id="mission" class="plate"></section>
+  <button id="danger" data-cmd="alert" hidden></button>
+  <section id="panel" class="plate" hidden></section>
+  <div id="note" role="status"></div>
+  <div id="tip"></div>
+  <div id="bottom">
+    <div id="time" class="plate"></div>
+    <nav id="dock" class="plate"></nav>
+    <div id="compass" class="plate"><canvas id="mini" width="240" height="154" title="Click to travel across the valley"></canvas><div id="zoom"><button data-cmd="out">−</button><button data-cmd="home" title="High hall">⌂</button><button data-cmd="in">+</button></div></div>
+  </div>
+  <div id="veil" hidden><section class="plate" id="modal"></section></div>
+  <div id="intro" hidden><span>The Charter of the Ford</span><h1>Thornmere</h1><div id="story"></div><button data-cmd="skip">Return to the valley</button></div>
+</div>
+<script src="sim.js"></script><script src="landscape.js"></script><script src="interface.js"></script><script src="play.js"></script>
+</body></html>

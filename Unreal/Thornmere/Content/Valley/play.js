@@ -1,0 +1,171 @@
+let s=newGame(),paused=false,speed=1,unitID=0,plotID=0,hover=0,panel='',modal='',buildKey='',cursor=null,follow=null;
+let audio=null,music=false,muted=false,seq=0,beat=0,shotClock=0,oldCam=null,minute=0,keys={},stored='thornmere.3.',lastStamp=0,simTime=0;
+function tone(hz,d=.28,gain=.055,type='sine',delay=0){
+ if(!audio||muted)return;
+ let a=audio,o=a.createOscillator(),g=a.createGain(),t=a.currentTime+delay;
+ o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.01)
+}
+function audioStart(){try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume()}catch(_){}}
+function chime(){tone(440,.5);tone(659,.65,.035,'sine',.16);tone(880,.8,.016,'sine',.31)}
+function combatFX(a,b,n){
+ trails.push({x:a.x,y:a.y,tx:b.x,ty:b.y,t:s.clock});
+ flashes.push({x:b.x,y:b.y,text:b===keep?'−6 hall':n?'−'+n:'Hit',t:s.clock});
+ if(now-shotClock>.15){tone(105,.12,.056,'triangle');tone(187,.08,.025,'sawtooth');shotClock=now}
+}
+function save(key='manual'){
+ try{localStorage.setItem(stored+key,JSON.stringify(s));if(key==='manual')note('Game saved · Day '+s.day)}
+ catch(_){note('Local saves unavailable in this window. Try a regular browser.')}
+}
+function has(key){try{return !!localStorage.getItem(stored+key)}catch(_){return false}}
+function restore(key){
+ try{const a=JSON.parse(localStorage.getItem(stored+key));if(a?.schema!==3||!Array.isArray(a.sites)||!a.inv)throw Error();enter(a);note('Restored · Day '+s.day)}catch(_){note('No readable save in this slot.')}
+}
+function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
+function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
+function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
+function enter(game){s=game;paused=false;speed=1;keys={};walkers=[];flashes=[];trails=[];dirty=true;terrain=-1;latest='';assign(s);center({x:1450,y:934},1);openPanel('');openModal('')}
+function openModal(k){
+ modal=k;keys={};drag=null;el('veil').hidden=!k;let html='';
+ if(!k)return;
+ if(k==='menu'){
+  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+difficulties[s.level]+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
+  for(let [a,b] of [['Return to valley','resume'],['Save campaign','save'],...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
+  html+='<div class="actions">'+btn(music?'Music on':'Music off','music',music)+btn(muted?'Muted':'Sound on','sound',!muted)+'</div><p>Manual saves stay in this browser or game profile. Dawn saves update each day.</p>'
+ }else if(k==='new'){
+  html='<small>New campaign</small><h2>Choose your oath</h2><p>Starting a new reign replaces the active campaign and its dawn autosave. Your manual save is kept.</p>';
+  for(let [j,n] of difficulties.entries())html+=btn(n+' · '+['No scheduled raids','Raid every 12 days','Larger raids every 8 days'][j],'start:'+j,false,'primary');
+  html+=btn('Battle at the ford · 272 soldiers','start:3',false,'primary')+btn('Back','menu',false,'primary')
+ }else if(k==='remove'){html='<h2>Dismantle this site?</h2><p>Losing homes or storage can cause overcrowding or spoil goods. Recover half the timber cost.</p>'+btn('Dismantle','confirmremove',false,'primary')+btn('Keep building','resume',false,'primary')}
+ else if(k==='call'){html='<h2>Sound the challenge?</h2><p>Summon a new raiding party from the east. This adds to the scheduled raids and raises the strength of future enemies.</p>'+btn('Sound the horn','summon',false,'primary')+btn('Stand down','resume',false,'primary')}
+ else if(k==='over'||k==='win'){
+  html='<small>Year '+year(s)+' · '+s.awards.length+' honours</small><h2>'+(k==='win'?(s.battle?'The ford is yours':'A free borough'):'The end of a reign')+'</h2><p>'+(s.over||(s.battle?'The eastern army has withdrawn. Your banners hold all three crossings.':'You kept the ford through winter. The valley now holds its own charter. Your people await your next order.'))+'</p>';
+  if(k==='win'&&!s.battle)html+=btn('Continue in free play','resume',false,'primary');
+  html+=btn('New reign','new',false,'primary');if(has('manual'))html+=btn('Restore manual save','load:manual',false,'primary')
+ }
+ el('modal').innerHTML=html
+}
+function updateZoom(amount,x=sx/2,y=sy/2){
+ const a=point(x,y);cam.z=clamp(cam.z*amount,.57,2.15);confine();const b=point(x,y);cam.x+=a.x-b.x;cam.y+=a.y-b.y;confine()
+}
+function selectUnit(u,focus){
+ if(!u)return;
+ plotID=0;unitID=u.id;panel='army';buildKey='';if(focus)center(u);refresh(true)
+}
+function issue(key){
+ let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
+ if(cmd in navs){openPanel(cmd);return}
+ switch(cmd){
+ case 'back':openPanel('');break;
+ case 'pause':paused=!paused;break;
+ case 'speed':paused=false;speed=n;break;
+ case 'menu':case 'new':case 'call':case 'remove':openModal(cmd);break;
+ case 'resume':openModal(s.over?'over':s.battle&&s.victory?'win':'');break;
+ case 'sound':muted=!muted;openModal('menu');break;
+ case 'music':music=!music;openModal('menu');break;
+ case 'story':openModal('');openPanel('');oldCam={...cam};minute=0;el('intro').hidden=false;chime();break;
+ case 'skip':if(oldCam)cam=oldCam;oldCam=null;el('intro').hidden=true;confine();break;
+ case 'save':save();openModal('');break;
+ case 'load':restore(arg);break;
+ case 'start':enter(n===3?pitchedBattle():newGame(n));if(s.battle){center({x:2100,y:965},1.05);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
+ case 'home':center({x:1450,y:934},1);break;
+ case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
+ case 'alert':if(s.foes.length)center(s.foes[0],.82);break;
+ case 'place':buildKey=buildKey===arg?'':arg;cursor=null;break;
+ case 'upgrade':if(b)fail=upgrade(s,b);break;
+ case 'confirmremove':if(b&&b.k!=='hall'&&!b.build){s.sites.splice(s.sites.indexOf(b),1);assign(s);change(s,{wood:Math.floor(plans[b.k][3].wood/2)});change(s,Object.fromEntries(Object.keys(resources).map(k=>[k,0])));dirty=true;openPanel('')}openModal('');break;
+ case 'toggle':{let o=s.sites.find(e=>e.id===n);if(o)o.open=!o.open;assign(s);break}
+ case 'sort':sortBy=sortBy==='name'?'stock':'name';break;
+ case 'view':ledgerMode=arg;break;
+ case 'find':{let o=s.sites.find(e=>e.id===n);if(o){center(o);plotID=n;panel='plot'}break}
+ case 'sell':case 'buy':fail=trade(s,arg,cmd==='buy');break;
+ case 'tax':case 'ration':s[cmd]=n;break;
+ case 'reply':fail=reply(s,n);break;
+ case 'repair':if(s.hall===100)fail='The hall is already sound';else if(s.inv.stone<8)fail='Repairs require 8 stone';else{s.hall=Math.min(100,s.hall+35);s.inv.stone-=8}break;
+ case 'raise':fail=muster(s,arg);if(!fail)selectUnit(s.army[s.army.length-1],false);break;
+ case 'select':selectUnit(s.army.find(a=>a.id===n),true);break;
+ case 'stance':if(u){u.stance=arg;u.to=null}break;
+ case 'refill':if(u){if(!can(s,{gear:5,gold:8})||u.n>=u.max||spare(s)<1)fail='Requires casualties, 5 arms, 8 crowns and 1 worker';else{u.n=Math.min(u.n+5,u.max);u.grit=100;change(s,{gear:5,gold:8},-1);assign(s)}}break;
+ case 'summon':if(!s.foes.length&&!s.battle)raid(s);openModal('');break
+ }
+ if(fail)note(fail);let stage=s.stage;check(s);if(stage!==s.stage)chime();refresh()
+}
+function layout(){
+ let k=Math.min(1,innerWidth/1180,innerHeight/705),a=el('ui');a.style.width=innerWidth/k+'px';a.style.height=innerHeight/k+'px';a.style.transform='scale('+k+')';resize()
+}
+const hitPlot=o=>s.sites.slice().sort((a,b)=>b.y-a.y).find(b=>Math.hypot((o.x-b.x)/.26,(o.y-b.y+bxSize(b)*.17)/.34)<bxSize(b));
+const hitUnit=o=>s.army.find(b=>Math.hypot(o.x-b.x,o.y-b.y+26)<61);
+function interact(o,right,repeat){
+ if(right){
+  let u=s.army.find(a=>a.id===unitID);if(u){
+  if(wet(o.x,o.y)&&!bridge(o.y)){note('Choose dry land beyond the ford.');return}
+  u.to=o;tone(185);note(u.type+' marching');return
+  }
+  openPanel('');return
+ }
+ if(buildKey){
+ const why=build(s,buildKey,o.x,o.y);if(why){note(why);return}
+ dirty=true;tone(136,.32,.1,'triangle');tone(185,.21,.06,'triangle',.1);
+ if(!repeat){buildKey='';openPanel('')}else refresh();
+ return
+ }
+ let u=hitUnit(o),b=hitPlot(o);
+ if(u)selectUnit(u,false);
+ else if(b){unitID=0;panel='plot';plotID=b.id;refresh()}
+ else openPanel('')
+}
+window.addEventListener('resize',layout);
+window.addEventListener('blur',()=>{keys={};drag=null;if(!modal&&!oldCam){paused=true;refresh(true)}});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('pointerdown',e=>{audioStart();if(e.target.closest('button'))tone(328,.13,.025,'triangle')});
+document.addEventListener('click',e=>{let t=e.target.closest('[data-cmd]');if(t)issue(t.dataset.cmd)});
+el('res').onmouseover=e=>{let i=e.target.closest('[data-stock]');if(i)showStock(i.dataset.stock)};
+el('res').onmouseleave=()=>el('tip').textContent='';
+el('mini').onclick=e=>{let r=e.target.getBoundingClientRect();center({x:W*(e.clientX-r.left)/r.width,y:H*(e.clientY-r.top)/r.height})};
+canvas.onwheel=e=>{e.preventDefault();updateZoom(e.deltaY>0?.87:1/.87,e.clientX,e.clientY)};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false}};
+canvas.onpointermove=e=>{
+ if(drag&&e.buttons){const x=e.clientX-drag.x,y=e.clientY-drag.y;if(Math.hypot(x,y)>5)drag.move=true;
+ if(drag.move){cam.x=drag.cx-x/zoom;cam.y=drag.cy-y/zoom;confine()}}
+ cursor=point(e.clientX,e.clientY);hover=hitPlot(cursor)?.id||0;canvas.style.cursor=buildKey?'crosshair':hover||hitUnit(cursor)?'pointer':drag?'grabbing':'grab'
+};
+canvas.onpointerleave=()=>{cursor=null;hover=0};canvas.onpointercancel=()=>drag=null;
+canvas.onpointerup=e=>{if(drag&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2,e.shiftKey);drag=null};
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toLowerCase();if(k===' '||k==='f5')e.preventDefault();if(e.repeat)return;audioStart();
+ if(oldCam){issue('skip');return}
+ if(k==='escape'){if(modal==='over'||modal==='win')return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
+ if(modal)return;keys[k]=true;const cmd={b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+});document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
+function frame(ms){
+ let dt=Math.min(.15,(ms-lastStamp)/1000);lastStamp=ms;now=ms/1000;
+ if(oldCam){
+ minute+=dt;let x=minute/13;
+ cam.x=2150-700*Math.min(x*1.4,1);cam.y=720+226*x;cam.z=.86+.55*x;confine();
+ el('story').textContent=x<.35?'For a hundred years the river kept the peace.':x<.70?'Now the eastern banners gather beyond the ford.':'Feed your people. Hold the bridge. Win your charter.';
+ if(x>=1)issue('skip')
+ }else if(!modal){
+ let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+ if(x||y){cam.x+=x*dt*587/zoom;cam.y+=y*dt*587/zoom;confine()}
+ if(!paused){
+ let day=s.day,stage=s.stage,raids=s.raid,prior=s.log[0];
+ simTime+=dt*speed;
+ while(simTime>=.05){step(s,.05,combatFX);simTime-=.05}
+ if(stage!==s.stage)chime();if(raids!==s.raid){tone(110,1,.08,'sawtooth');tone(147,1.3,.045,'triangle',.37)}
+ if(s.over)openModal('over');else if(s.victory&&!s.seen){s.seen=true;openModal('win')}
+ if(unitID&&!s.army.some(b=>b.id===unitID)){unitID=0;note('Your selected company fell.')}
+ if(!s.over&&!(s.battle&&s.victory)&&s.day!==day)save('auto');
+ if(s.log[0]!==prior||s.day!==day)refresh();
+ if(panel&&Math.floor(ms/650)!==Math.floor((ms-dt*1000)/650)&&!el('panel').matches(':hover'))drawPanel();
+ }
+ }
+ const running=!modal&&(!paused||oldCam);if(running){
+ updateWalkers(dt*(oldCam?1:speed));
+ if(music&&now>beat){beat=now+.65;tone([146.83,220,293.66,329.63,261.63,220,196,164.81,174.61,220,261.63,329.63,293.66,246.94,220,196][seq++%16],1.4,.023,'triangle')}
+ }
+ flashes=flashes.filter(o=>s.clock-o.t<1);trails=trails.filter(o=>s.clock-o.t<.3);
+ paint();requestAnimationFrame(frame)
+}
+atlas.onload=()=>{scenery();layout();initUI();enter(newGame());if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')};requestAnimationFrame(frame)};
+atlas.onerror=()=>note('Missing valley.webp. Open the fully extracted game folder.');
+atlas.src='valley.webp';
