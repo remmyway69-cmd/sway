@@ -29,10 +29,10 @@ UStaticMesh* AAfterlightMode::ResolveMesh(const FString& Name){
     if(!Override.IsEmpty()) if(auto* M=LoadObject<UStaticMesh>(nullptr,*Override)) return M;
     return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Afterlight/Meshes/%s.%s"),*Name,*Name));
 }
-bool AAfterlightMode::ApplyCharacterArt(ACharacter* Character,UStaticMeshComponent* Fallback,const FString& Role){
+bool AAfterlightMode::ApplyCharacterArt(ACharacter* Character,UStaticMeshComponent* Fallback,const FString& AfterlightRoleKey){
     if(!Character||!Fallback)return false;
-    const FString MeshPath=FindAfterlightArtPath(Role+TEXT("SkeletalMesh"));
-    const FString AnimPath=FindAfterlightArtPath(Role+TEXT("AnimClass"));
+    const FString MeshPath=FindAfterlightArtPath(AfterlightRoleKey+TEXT("SkeletalMesh"));
+    const FString AnimPath=FindAfterlightArtPath(AfterlightRoleKey+TEXT("AnimClass"));
     if(MeshPath.IsEmpty()||AnimPath.IsEmpty())return false;
     auto* SK=LoadObject<USkeletalMesh>(nullptr,*MeshPath);
     auto* Anim=LoadClass<UAnimInstance>(nullptr,*AnimPath);
@@ -52,9 +52,9 @@ int32 AAfterlightMode::CountBuildings(const FString& Kind)const {
     if(State)for(const auto& B:State->Buildings)if(B.Kind==Kind)Count++;
     return Count;
 }
-int32 AAfterlightMode::CountSettlers(int32 Role)const {
+int32 AAfterlightMode::CountSettlers(int32 AfterlightRoleKey)const {
     int32 Count=0;
-    if(State)for(const auto& C:State->Citizens)if(C.Recruited&&C.AssignedRole==Role)Count++;
+    if(State)for(const auto& C:State->Citizens)if(C.Recruited&&C.AssignedRole==AfterlightRoleKey)Count++;
     return Count;
 }
 int32 AAfterlightMode::NearbyInfectedCount()const{
@@ -129,8 +129,8 @@ void AAfterlightMode::CycleRole(){
     if(!State->Citizens.IsValidIndex(Index)||!State->Citizens[Index].Recruited){Message(TEXT("Approach a recruited settler to assign work."));return;}
     auto& C=State->Citizens[Index];
     C.AssignedRole=(C.AssignedRole+1)%3;
-    const TCHAR* Role=C.AssignedRole==0?TEXT("Farmer"):C.AssignedRole==1?TEXT("Medic"):TEXT("Guard");
-    Message(C.Name+TEXT(" assigned as ")+Role);Save();
+    const TCHAR* AfterlightRoleKey=C.AssignedRole==0?TEXT("Farmer"):C.AssignedRole==1?TEXT("Medic"):TEXT("Guard");
+    Message(C.Name+TEXT(" assigned as ")+AfterlightRoleKey);Save();
 }
 void AAfterlightMode::UpgradeSettlement(){
     if(!CanUseAfterlightGameplay(this))return;
@@ -199,9 +199,9 @@ void AAfterlightMode::PopulateDistrict(FVector O,int32 RegionIndex,bool bUrban){
     }
 }
 
-void AAfterlightMode::PlayFeedback(const FString& Role,FVector Position){
-    const FString FXPath=FindAfterlightArtPath(Role+TEXT("FX"));
-    const FString SoundPath=FindAfterlightArtPath(Role+TEXT("Sound"));
+void AAfterlightMode::PlayFeedback(const FString& AfterlightRoleKey,FVector Position){
+    const FString FXPath=FindAfterlightArtPath(AfterlightRoleKey+TEXT("FX"));
+    const FString SoundPath=FindAfterlightArtPath(AfterlightRoleKey+TEXT("Sound"));
     if(!FXPath.IsEmpty())if(auto* FX=LoadObject<UNiagaraSystem>(nullptr,*FXPath))
         UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(),FX,Position);
     if(!SoundPath.IsEmpty())if(auto* Sound=LoadObject<USoundBase>(nullptr,*SoundPath))
