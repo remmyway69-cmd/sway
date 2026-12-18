@@ -6,6 +6,16 @@ An original stylized survival and settlement game. The existing GitHub Pages bro
 
 *Blender render of the included original models, not an in-engine screenshot.*
 
+## Windows quick start / "project does not have any source code"
+
+1. [Download the **whole repository ZIP**](https://github.com/remmyway69-cmd/sway/archive/refs/heads/main.zip), right-click it and choose **Extract All**.
+2. Open the extracted `sway-main/Unreal/SwayAfterlight` folder. It must contain the `.uproject` file **and** `Source`, `Config`, `Art`, and `Content` folders. Do not download just the project file.
+3. Double-click `Build-and-Open.cmd`. It checks required C++ files and calls Unreal's build script directly, so generating a Visual Studio solution by right-clicking the project is not required. It uses UE 5.4 and asks for the engine installation path if necessary. Install Visual Studio 2022 with the Game development with C++ workload and Windows SDK first.
+4. If the build fails, send the generated `Afterlight-build.log` for diagnosis. If it succeeds, Unreal Editor launches. On the first launch, use **Tools > Execute Python Script** and select `Content/Python/setup_afterlight.py` as described below.
+5. If you want a Visual Studio solution anyway, right-click the extracted `.uproject` and generate project files once the full source folder is present.
+
+This helper is a Windows batch script; it has been statically checked in the development workspace but cannot be executed here because Windows Unreal Engine is unavailable.
+
 ## Requirements and setup (Windows)
 
 - Unreal Engine **5.4** (Epic Games Launcher).
