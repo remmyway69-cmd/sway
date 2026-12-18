@@ -114,7 +114,7 @@ private:
     void Line(float X1,float Y1,float X2,float Y2,FLinearColor Color,float Thickness=1.f);
     void Label(const FString& Text,float X,float Y,float Size,FLinearColor Ink);
     void Button(const FString& Text,float X,float Y,float W,float H,int32 Command,bool bSelected=false,bool bEnabled=true);
-    void DrawPlayingCard(float X,float Y,int32 Value,bool bHidden=false);
+    void DrawPlayingCard(float X,float Y,int32 Value,bool bCardFaceDown=false);
     void DrawDie(float X,float Y,int32 Value);
     void DrawGem(float X,float Y,int32 Symbol);
     void DrawWheel(AMeridianMode* G,float CX,float CY,float Radius);

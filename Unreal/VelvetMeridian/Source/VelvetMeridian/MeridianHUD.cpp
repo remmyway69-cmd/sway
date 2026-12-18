@@ -43,12 +43,12 @@ void AMeridianHUD::ClickAt(float ScreenX,float ScreenY){
         if(P.X>=B.Origin.X&&P.X<=B.Origin.X+B.Size.X&&P.Y>=B.Origin.Y&&P.Y<=B.Origin.Y+B.Size.Y){G->Action(B.Command);return;}
     }
 }
-void AMeridianHUD::DrawPlayingCard(float X,float Y,int32 Value,bool bHidden){
+void AMeridianHUD::DrawPlayingCard(float X,float Y,int32 Value,bool bCardFaceDown){
     const auto* G=GetWorld()->GetAuthGameMode<AMeridianMode>();if(!G)return;
     Rect(X+5,Y+6,100,140,FLinearColor(0.f,0.f,0.f,.45f));
-    Rect(X,Y,100,140,bHidden?FLinearColor(.055f,.19f,.18f,1.f):FLinearColor(.92f,.89f,.79f,1.f));
-    Rect(X+4,Y+4,92,132,bHidden?FLinearColor(.075f,.25f,.23f,1.f):FLinearColor(.98f,.96f,.89f,1.f));
-    if(bHidden){
+    Rect(X,Y,100,140,bCardFaceDown?FLinearColor(.055f,.19f,.18f,1.f):FLinearColor(.92f,.89f,.79f,1.f));
+    Rect(X+4,Y+4,92,132,bCardFaceDown?FLinearColor(.075f,.25f,.23f,1.f):FLinearColor(.98f,.96f,.89f,1.f));
+    if(bCardFaceDown){
         for(int32 I=0;I<6;I++){Line(X+9,Y+15+I*20,X+91,Y+35+I*15,VMGold,1.f);Line(X+9,Y+35+I*15,X+91,Y+15+I*20,VMGold,1.f);}
         Rect(X+23,Y+45,54,50,VMDark);Label(TEXT("VM"),X+30,Y+55,1.55f,VMGold);return;
     }
