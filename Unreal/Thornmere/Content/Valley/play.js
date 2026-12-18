@@ -29,7 +29,11 @@ function enter(game){simTime=0;s=game;stored=prefix(game);scenery();realmView='w
 function openModal(k){
  modal=k;keys={};drag=null;el('veil').hidden=!k;let html='';
  if(!k)return;
- if(k==='assize'){html=assizeModal()}
+ if(k==='import'){
+ let b=backupGame;html='<small>Restore a backup</small><h2>'+province(b.realm.i).name+' · Day '+b.day+'</h2><p>Restoring replaces the dynasty autosave and retry checkpoint. Your manual save stays available.</p>'+btn('Restore this campaign','importNow',false,'primary')+btn('Cancel','menu',false,'primary')
+ }else if(k==='badfile'){
+ html='<h2>Cannot read this backup</h2><p>Choose a complete dynasty JSON file exported from Thornmere.</p>'+btn('Back','menu',false,'primary')
+ }else if(k==='assize'){html=assizeModal()}
  else if(k==='resetRealm'){
  html='<small>Dynasty campaign</small><h2>The Hundred Shires</h2><p>Earn one hundred charters across nine years per shire. Starting over will replace the dynasty autosave and spring checkpoint. Your manual slot is kept.</p>';
  for(let [i,n] of difficulties.entries())html+=btn(n+' · '+['No raids','Raid every 20 days','Raid every 12 days'][i],'dynasty:'+i,false,'primary');
@@ -38,6 +42,7 @@ function openModal(k){
  else if(k==='menu'){
   html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'Battle at the ford':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
   for(let [a,b] of [['Return to valley','resume'],...(!s.realm?[['The Hundred Shires · Long campaign','long']]:[]),['Save campaign','save'],...(s.realm&&has('spring')?[['Restart this year','load:spring']]:[]),...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
+  html+='<div class="actions">'+(s.realm?btn('Export backup','export'):'')+btn('Import dynasty','importFile')+'</div>';
   html+='<div class="actions">'+btn(music?'Music on':'Music off','music',music)+btn(muted?'Muted':'Sound on','sound',!muted)+'</div><p>Manual saves stay in this browser or game profile. Dawn saves update each day.</p>'
  }else if(k==='new'){
   html='<small>New campaign</small><h2>Choose your oath</h2><p>Starting a new reign replaces the active campaign and its dawn autosave. Your manual save is kept.</p>';
@@ -65,6 +70,15 @@ function issue(key){
  let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
  if(cmd in navs){openPanel(cmd);return}
  switch(cmd){
+ case 'export':downloadCampaign();return;
+ case 'importFile':el('backup').click();return;
+ case 'importNow':if(backupGame){enter(backupGame);backupGame=null;paused=true;save('spring');save('auto');refresh(true)}return;
+ case 'takefield':
+  fail=takeField(s);if(!fail){panel='army';center(s.realm.field,.91);el('panel').scrollTop=0;save('auto')}break;
+ case 'marker':if(s.realm?.field)center(s.realm.field,.91);break;
+ case 'dispatch':
+  if(!u){panel='army';el('panel').scrollTop=0;fail='Select a company first.'}
+  else if(s.realm?.field){let f=s.realm.field;u.to={x:f.x,y:f.y};center(f,.91);note(u.type+' marching to the field marker.')}break;
  case 'writ':realmView='writ';openPanel('realm');return;
  case 'tab':realmView=arg;el('panel').scrollTop=0;break;
  case 'long':restoreRealm();return;
@@ -228,3 +242,17 @@ function assizeModal(){
 }
 
 atlas.src='valley.webp?v=2';
+
+function downloadCampaign(){
+ let a=document.createElement('a'),url=URL.createObjectURL(new Blob([pack(s)],{type:'application/json'}));
+ a.download='Thornmere-'+province(s.realm.i).name+'-day-'+s.day+'.json';a.href=url;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+let backupGame=null;
+el('backup').onchange=async e=>{
+ let file=e.target.files[0];e.target.value='';if(!file)return;
+ try{
+  if(file.size>2000000)throw Error();
+  backupGame=unpack(await file.text());openModal('import')
+ }catch(_){backupGame=null;openModal('badfile')}
+};

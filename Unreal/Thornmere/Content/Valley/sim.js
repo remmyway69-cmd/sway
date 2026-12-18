@@ -196,14 +196,14 @@ function combat(s,dt,fx){
  let ranged=a.type==='Bows',range=ranged?(s.weather==='Mist'?164:248):76,op=a.red?s.army:s.foes;
  let foe=target(a,op,a.red?365:a.stance==='Advance'?540:a.stance==='Hold'?range:250);
  if(a.grit<21&&!a.red){a.to=keep;a.grit=Math.min(100,a.grit+dt*8)}
- let move=a.to||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?keep:null);
+ let move=a.to||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
  if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1));
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
- const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:(.82+s.mood/285)*(1+.08*(s.realm?.ranks[2]||0)));
+ const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:(.82+s.mood/285)*(1+.08*(s.realm?.ranks[2]||0)+.1*(a.veteran||0)));
  hit(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
- }else if(a.red&&!foe&&dist(a,keep)<86&&a.cool<=0){
+ }else if(a.red&&!a.sentry&&!foe&&dist(a,keep)<86&&a.cool<=0){
  s.hall=Math.max(0,s.hall-6);a.cool=1.3;fx(a,keep,0);if(!s.hall)s.over='The high hall has fallen.'
  }
  }
@@ -226,6 +226,7 @@ function step(s,dt,fx=()=>{}){
  s.clock+=dt;s.time+=dt;
  for(let b of s.sites)if(b.k==='mill'&&!b.build&&b.open&&b.staff)b.wind=((b.wind||0)+dt*(s.weather==='Rain'?.88:.49))%(2*Math.PI);
  for(let b of s.sites)if(b.build&&b.staff){b.build=Math.max(0,b.build-dt);if(!b.build){log(s,plans[b.k][0]+' completed.');assign(s);check(s)}}
+ if(s.realm?.field)fieldStep(s,dt);
  const inBattle=s.foes.length>0;
  combat(s,dt,fx);
  if(s.realm&&inBattle&&!s.foes.length)assize(s);
@@ -387,7 +388,7 @@ function realmOrder(s,cmd,i){
  check(s);assize(s);return ''
 }
 function assize(s){
- let r=s.realm;if(s.over||r.finished||r.ready||s.day-r.opened<YEAR_DAYS||!r.signed||s.foes.length)return;
+ let r=s.realm;if(s.over||r.finished||r.ready||s.day-r.opened<YEAR_DAYS||!r.signed||s.foes.length||r.field)return;
  r.ready=true;r.seals++;if(r.seals===1||r.seals===5||r.seals===9)r.points++;
  log(s,'Year sealed · '+r.seals+' of '+YEARS+' in '+province(r.i).name);
  if(r.seals===YEARS){
@@ -417,7 +418,7 @@ function realmDay(s){
   log(s,'Border council · '+dilemmas[r.event][0])
  }
  if(p.biome===2&&s.day%10===0)change(s,{stone:6},-1);
- if(s.level&&s.day%raidPeriod(s)===0&&!s.foes.length){
+ if(s.level&&s.day%raidPeriod(s)===0&&!s.foes.some(a=>!a.sentry)){
   if(r.truce){r.truce=false;log(s,'The treaty held. The enemy passed by.')}else raid(s)
  }
  if(s.day-r.opened===40&&!r.signed)log(s,'The assize awaits your writ. Open Realm to fulfil it.')
@@ -425,3 +426,50 @@ function realmDay(s){
 function raidPeriod(s){return s.realm?(s.level===1?20:12):(s.level===1?12:8)}
 
 if(typeof module!=='undefined')Object.assign(module.exports,{startShire,realmOrder,commission,province,assize,nextYear,SHIRES,YEARS,YEAR_DAYS,raidPeriod});
+
+// Field contracts give the levy an offensive objective outside the town.
+// They are optional. A company must physically reach the site and hold it.
+const fieldOrders=[
+ ['The king’s courier','Escort the royal dispatches',{gold:95,gear:8},1],
+ ['The abandoned quarry','Recover the masons’ tools',{stone:52,iron:25},1],
+ ['The lost grain train','Bring home the stranded carts',{grain:65,food:40},0],
+ ['The eastern signal','Relight the watch beacon',{gear:24,gold:50},2],
+ ['Sanctuary','Guard the pilgrims’ retreat',{food:50,gold:55},0],
+ ['The high road','Break the baron’s toll',{gear:35,iron:14},2]
+];
+const fieldSites=[[2360,385],[2530,1005],[2340,1570],[2780,325],[2690,1660],[2830,845]];
+function availableField(s){
+ let r=s.realm,stamp=Math.floor((s.day-1)/10);
+ let index=(r.i+stamp*5)%6, loc=(r.i*3+stamp*7+Math.floor(stamp/4))%6;
+ let [x,y]=fieldSites[loc];
+ return {stamp,index,x,y,ends:s.day+10,hold:0,ambush:false}
+}
+function takeField(s){
+ let r=s.realm;
+ if(!r||r.ready||s.over)return 'No field orders available.';
+ if(r.field)return 'A contract is already active.';
+ if(!s.army.length)return 'First muster a company.';
+ let f=availableField(s);
+ if(f.stamp===r.lastField)return 'The next contract arrives next season.';
+ r.field=f;r.lastField=f.stamp;log(s,'Field order · '+fieldOrders[f.index][0]);return ''
+}
+function fieldStep(s,dt){
+ let r=s.realm,f=r.field;
+ if(s.day>=f.ends){s.foes=s.foes.filter(a=>!a.sentry);log(s,'Field order expired. Your troops can return.');r.field=null;return}
+ let patrol=s.army.filter(a=>a.n>0&&dist(a,f)<97);
+ if(!patrol.length){f.hold=0;return}
+ if(!f.ambush&&s.level>0){
+  f.ambush=true;
+  let guard=company(s,f.index%2?'Axes':'Bows',f.x+120,f.y+10,6+s.level*3+Math.floor(r.i/22),true);
+  guard.sentry={x:f.x,y:f.y};s.foes.push(guard);log(s,'Ambush at the marker! Reinforce your company.')
+ }
+ if(s.foes.some(a=>dist(a,f)<250)){f.hold=0;return}
+ f.hold+=dt;
+ if(f.hold<6)return;
+ let [title,,pay,ally]=fieldOrders[f.index];change(s,pay);treaty(s,ally,12);r.score+=35;
+ for(let a of patrol){a.veteran=Math.min(3,(a.veteran||0)+1);a.grit=100}
+ r.field=null;r.patrols=(r.patrols||0)+1;
+ if(!s.awards.includes('Road warden'))s.awards.push('Road warden');
+ log(s,title+' · '+costs(pay)+' · +35 renown')
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{takeField,availableField,fieldStep});

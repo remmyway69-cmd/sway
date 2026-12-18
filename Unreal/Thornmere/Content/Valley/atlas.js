@@ -1,8 +1,8 @@
-// Hand-aligned trim rectangles on the two transparent photographic sheets.
+// Hand-aligned trim rectangles on the transparent cutout sheets.
 // Cache separate cutouts to keep adjacent sprites from bleeding into mipmaps.
-const art={},pieces=[],people=[],shadows=[],winterTrees=[];
+const art={},fields=[],pieces=[],people=[],shadows=[],winterTrees=[];
 function loadArt(){
- for(let key of ['hearth','folk','meadow']){
+ for(let key of ['hearth','folk','meadow','fields']){
   let img=new Image();
   img.onload=()=>{
    art[key]=img;
@@ -18,7 +18,8 @@ function loadArt(){
     [56,630,211,308],[367,636,206,302],[669,631,247,312],[974,632,224,303],
     [10,977,302,267],[334,999,290,218],[665,946,209,308],[925,944,329,306]
    ]);
-   if(img===art.meadow){terrain=-1;miniQ=-1}
+   if(key==='fields')sliceSheet(img,fields,[[0,244,621,225],[628,107,625,473],[4,703,619,498],[626,713,627,476]]);
+   if(img===art.meadow||key==='fields'){terrain=-1;miniQ=-1}
    if(panel&&el('vfolk'))drawPanel()
   };img.src=key+'.webp?v=5'
  }
@@ -62,7 +63,7 @@ function meadow(c,q){
  c.globalCompositeOperation='multiply';c.globalAlpha=[.49,.42,.36,.16][q];
  c.filter='saturate(.58) brightness(1.23)';c.drawImage(art.meadow,0,0,W,H);
  c.filter='none';c.globalCompositeOperation='soft-light';c.globalAlpha=q===3?.28:.68;
- c.drawImage(art.meadow,0,0,W,H);
+ c.fillStyle=c.createPattern(art.meadow,'repeat');c.fillRect(0,0,W,H);
  if(p){c.globalCompositeOperation='source-over';c.globalAlpha=.14;c.fillStyle=['#d1e48c','#164842','#578981','#bd6729','#dbdfef'][p.biome];c.fillRect(0,0,W,H)}
  c.restore()
 }
@@ -86,4 +87,14 @@ function freight(c,t){
  let u=1-(r.trip.due-s.day-s.time/10)/expeditions[r.trip.index][2];
  let x=1469+1290*Math.sin(Math.PI*u),y=962+Math.max(0,x-2200)*.08;
  shade(x,y,60,16);cut(c,people[13],x,y,33,.86,u>.5)
+}
+function fieldMarker(c,f,t){
+ c.save();
+ let x=f.x,y=f.y;
+ c.strokeStyle='#ffe09b';c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.arc(x,y,97,0,2*Math.PI);c.stroke();c.setLineDash([]);
+ if(people[13])cut(c,people[13],x,y,48);
+ c.fillStyle='#112c24ef';c.fillRect(x-90,y-83,180,31);
+ c.strokeStyle='#eccc86';c.strokeRect(x-90,y-83,180,31);
+ c.fillStyle='#efd699';c.font='bold 14px Georgia';c.textAlign='center';c.fillText(fieldOrders[f.index][0],x,y-64);
+ c.fillStyle='#f3c464';c.fillRect(x-88,y-55,176*f.hold/6,3);c.restore()
 }

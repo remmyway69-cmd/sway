@@ -113,11 +113,13 @@ function drawPanel(){
  if(panel==='army'){
  subtitle=s.hall+'% hall · '+s.loss+' fallen';title='Muster the levy';
  html='<p>Select a company, then right-click or Shift-click to march. Each new company needs 15 arms, 25 crowns, 8 food and 3 free workers.</p>';
- const banners=s.army.map(b=>'<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers',b.stance+' · Courage '+Math.ceil(b.grit)+'%')+' →</button>').join('');
+ const banners=s.army.map(b=>'<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers'+(b.veteran?' · Veteran '+b.veteran:''),b.stance+' · Courage '+Math.ceil(b.grit)+'%')+' →</button>').join('');
  if(unitID)html+=section('Formation')+'<div class="actions">'+['Ranks','Line','Square'].map(n=>btn(n,'shape:'+n,(s.army.find(a=>a.id===unitID)?.shape||'Ranks')===n)).join('')+'</div><p>Line hits harder but risks arrows. Square resists flanking at the cost of speed and damage.</p><div class="actions">'+['Hold','Guard','Advance'].map(n=>btn(n,'stance:'+n,s.army.find(o=>o.id===unitID)?.stance===n)).join('')+'</div><p>Hold position for defence. Guard pursues nearby foes. Advance pursues up to 540 paces.</p>'+btn('Reinforce 5 · 5 arms, 8 crowns','refill');
+ if(s.realm?.field&&unitID)html+=btn('Send to field marker','dispatch',false,'primary');
  html+=banners;
  html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';
- if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call')
+ if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call');
+ if(s.realm)html+=fieldPanel()
  }
  if(panel==='chronicle'){
  subtitle='Year '+year(s)+' · Total days '+s.day;html=section('Honours')+'<p>'+(s.awards.join(' · ')||'Complete a charter task to earn your first honour.')+'</p>'+section('Charter');
@@ -138,9 +140,11 @@ let realmView='writ';
 function realmSummary(){
  const r=s.realm,p=province(r.i),a=commission(s);
  let help=(!r.signed?a.current+' / '+a.target+' '+a.label+'.':s.foes.length?'Defeat the raiders to seal the year.':'Writ fulfilled. Hold the hall for '+Math.max(0,40+r.opened-s.day)+' more days.');
+ if(r.field)help='Field order · '+fieldOrders[r.field.index][0]+' · '+(r.field.ends-s.day)+' days left.';
+ else if(r.signed&&s.stage<5&&!s.foes.length)help+=' '+tasks[s.stage][1];
  let goal=!r.signed&&a.done?'Sign your writ →':r.event>=0?'Decide a dispute →':'Open the realm →';
  if(r.i===0&&r.seals===0&&!r.signed&&!a.done)help+=' Build a cottage to reach 48 beds.';
- return '<small>Shire '+(r.i+1)+' / 100 · Year '+(r.seals+1)+' / 9</small><h3>'+p.name+'</h3><p class="goal">'+a.title+'</p><p>'+help+'</p><div class="meter"><div style="width:'+clamp((s.day-r.opened)*2.5,0,100)+'%"></div></div><button data-cmd="writ">'+goal+'</button>'+(a.key==='people'&&!a.done?' <button data-cmd="build">Build →</button>':'')
+ return '<small>Shire '+(r.i+1)+' / 100 · Year '+Math.min(9,r.seals+1)+' / 9</small><h3>'+p.name+'</h3><p class="goal">'+a.title+'</p><p>'+help+'</p><div class="meter"><div style="width:'+clamp((s.day-r.opened)*2.5,0,100)+'%"></div></div><button data-cmd="writ">'+goal+'</button>'+(r.field?' <button data-cmd="marker">Marker →</button>':a.key==='people'&&!a.done?' <button data-cmd="build">Build →</button>':'')
 }
 function realmPanel(){
  let r=s.realm;
@@ -168,6 +172,7 @@ function realmPanel(){
   html+=section('Local charter · '+s.stage+' / 6')+'<p>'+(s.stage<6?tasks[s.stage][1]:'Borough charter secured.')+'</p>'+section(p.land)+'<p>'+lands[p.biome][1]+'</p>';
   if(s.level)html+=section(p.rival)+'<p>'+rivals[p.enemy][1]+' '+rivals[p.enemy][2]+'</p>'
  }
+ if(realmView==='writ')html+=fieldPanel();
  if(realmView==='pacts'){
   html+=section('Treaty standing')+'<p>Each returning convoy adds 10 standing with its patrons. At 75 they send daily aid. At 70 with all three, gain 8 extra crowns per day.</p>';
   ['Tenants','Guilds','Retainers'].forEach((k,i)=>html+='<div class="row">'+txt(k+' · '+r.ties[i],['+2 food','+5 crowns','+1 arms'][i])+'</div>');
@@ -191,4 +196,11 @@ function realmPanel(){
   }
  }
  return html
+}
+function fieldPanel(){
+ let r=s.realm,f=r.field||availableField(s);
+ if(!r.field&&f.stamp===r.lastField)return section('Field orders')+'<p>The next commission arrives next season.</p>';
+ let [title,goal,pay,group]=fieldOrders[f.index];
+ return section('Optional field order')+'<h3>'+title+'</h3><p>'+goal+'. Hold the marker for 6 seconds. '+(s.level?'Expect an ambush. ':'')+'Earn '+costs(pay)+', a veteran rank and standing with '+['tenants','guilds','retainers'][group]+'.</p>'+
+ (r.field?btn('Show marker · '+(f.ends-s.day)+' days left','marker',false,'primary')+btn('Send selected company','dispatch',false,'primary')+'<p>Select a banner in Muster first. Recall it when the job is complete.</p>':btn('Accept · 10 days','takefield',false,'primary'))
 }

@@ -1,4 +1,6 @@
-# Thornmere · The Charter of the Ford
+# Thornmere · The Hundred Shires
+
+The following rules describe the short charter and shared simulation. The [dynasty guide](HUNDRED-SHIRES.md) extends these rules for 100 shires with different raid schedules, regional production, persistent skills and annual objectives. Press **R** for Realm.
 
 **Playable scope** — A desktop, single-player real-time strategy campaign and one pitched battle on an original illustrated map. The engine host uses Unreal 5.9 Slate and an embedded web viewport. The browser and the Windows host share the same game files. All measures below describe the current rules. The final section lists separate production work.
 
@@ -98,7 +100,7 @@ Four named petitioners bring a choice of two replies. Alys asks for relief, Gare
 
 ## 27–28 · Balance and honours
 
-The first raid gives a Steward player 110 simulation seconds to prepare. A workable opening is cottage, granary, smithy, abbey, second pike company and two well-sited towers. The automated test plays that route to day 42 and verifies identical results after serializing and restoring the first raid. Separate checks exercise defeat, both crossing directions, market spread, level limits and the standalone battle.
+The first short charter raid gives a Steward player 110 simulation seconds to prepare. A workable opening is cottage, granary, smithy, abbey, second pike company and two well-sited towers. The automated test plays that route to day 42 and verifies identical results after serializing and restoring the first raid. Separate checks exercise defeat, both crossing directions, market spread, level limits and the standalone battle.
 
 Beyond charter rewards, the first 300 crowns, two defended raids, four petitions resolved and 50 residents each trigger a named honour and 20 crowns once. A single deterministic campaign check establishes reachability. Economy tuning and difficulty across many player strategies still need longer playtests.
 
@@ -106,9 +108,9 @@ Beyond charter rewards, the first 300 crowns, two defended raids, four petitions
 
 | Item | Art and interaction specification | Delivered scope |
 |---|---|---|
-| 29 · Art direction | Warm plaster, dark oak, slate and terracotta roofs against meadow green. Oxblood and gilt mark authority. Blue-green marks friendlies and red marks raiders. | Original Blender art, custom crest, icons, canvas terrain and a shared palette. |
-| 30 · Characters | Field figures read as heads, tunics, moving legs, pikes, bows or shields. A blue or red pennant and count identify companies. Villagers move between destinations, wait and flee. | Programmatic figures and group state. No skeletal rig, facial acting or motion capture. |
-| 31 · Environment | Three timber bridges, clustered tree lines, planted fields, resource outcrops and plot paths frame the settlement. Seasonal colour, moving water, sails, birds and chimney smoke give it motion. | One valley, 20 rendered atlas cells, seeded terrain and runtime effects. |
+| 29 · Art direction | Warm plaster, dark oak, slate and terracotta roofs against meadow green. Oxblood and gilt mark authority. Blue-green marks friendlies and red marks raiders. | Original detailed cutouts, a fallback Blender atlas, custom crest, icons and a seasonal palette. |
+| 30 · Characters | Field figures read as heads, tunics, moving legs, pikes, bows or shields. A blue or red pennant and count identify companies. Villagers move between destinations, wait and flee. | Character sprites with marching motion and company state. No skeletal rig, facial acting or motion capture. |
+| 31 · Environment | Three stone bridges, clustered tree lines, planted fields, resource outcrops and plot paths frame the settlement. Seasonal colour, moving water, sails, birds and chimney smoke give it motion. | A shared valley layout, 36 detailed cutouts, a meadow texture, 20 fallback atlas cells, seeded scenery and runtime effects. |
 | 32 · UI | The left charter guides the next move. The top ledger shows critical stocks. The bottom strip controls time, construction, trade, council, armies and camera. | Desktop pointer and keyboard layout. The browser campaign was checked live. Platform certification and a full accessibility audit remain open. |
 | 33 · Effects and sound | Rain streaks, snowfall, fog tint, smoke and combat trails separate weather from game feedback. Bell tones mark progress, low horns warn of raids. | Canvas compositing, procedural Web Audio cues, optional music and mute. The game uses no custom Unreal shaders or Niagara systems. |
 | 34 · Cinematics and artwork | A 13-second camera move follows the eastern road to the hall while three lines establish the conflict. Any key skips. | Open Guide → Watch the prologue. The separate cover render is Art/Thornmere.webp. Art/poster.py reproduces the 3D scene. |
