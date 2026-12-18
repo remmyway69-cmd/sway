@@ -24,7 +24,7 @@
 
 namespace {
 const TCHAR* Slot=TEXT("AfterlightMexicoV2");
-UStaticMesh* Mesh(const FString& Name) {
+UStaticMesh* LoadAfterlightStaticMesh(const FString& Name) {
     return LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Afterlight/Meshes/%s.%s"),*Name,*Name));
 }
 AAfterlightMode* Mode(const AActor* Actor) {
@@ -40,7 +40,7 @@ AAfterlightPlayer::AAfterlightPlayer() {
     GetCharacterMovement()->RotationRate=FRotator(0,720,0);
     GetCharacterMovement()->MaxWalkSpeed=360;
     GetCharacterMovement()->JumpZVelocity=420;
-    GetCharacterMovement()->AirControl=.32;
+    GetCharacterMovement()->AirControl=.32f;
     GetCharacterMovement()->BrakingDecelerationWalking=1440;
     GetCharacterMovement()->MaxAcceleration=1800;
     Boom=CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
@@ -54,7 +54,7 @@ AAfterlightPlayer::AAfterlightPlayer() {
     Visual->SetRelativeRotation(FRotator(0,-90,0)); Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 void AAfterlightPlayer::BeginPlay() {
-    Super::BeginPlay(); Visual->SetStaticMesh(Mesh(TEXT("SM_Survivor")));
+    Super::BeginPlay(); Visual->SetStaticMesh(LoadAfterlightStaticMesh(TEXT("SM_Survivor")));
     if(APlayerController* PC=Cast<APlayerController>(Controller)) PC->SetControlRotation(FRotator(-48,-35,0));
 }
 void AAfterlightPlayer::Tick(float DT) {
@@ -122,7 +122,7 @@ AAfterlightInfected::AAfterlightInfected() {
     Visual->SetupAttachment(RootComponent);Visual->SetRelativeLocation(FVector(0,0,-92));
     Visual->SetRelativeRotation(FRotator(0,-90,0));Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
-void AAfterlightInfected::BeginPlay() {Super::BeginPlay();Visual->SetStaticMesh(Mesh(TEXT("SM_Infected"))); WanderGoal=GetActorLocation();}
+void AAfterlightInfected::BeginPlay() {Super::BeginPlay();Visual->SetStaticMesh(LoadAfterlightStaticMesh(TEXT("SM_Infected"))); WanderGoal=GetActorLocation();}
 void AAfterlightInfected::Tick(float DT) {
     Super::Tick(DT);
     auto* G=Mode(this);if(!G||!G->State||G->bClub||G->bMap||G->State->Health<=0||!G->Player()) return;
@@ -137,7 +137,7 @@ void AAfterlightInfected::Tick(float DT) {
         if(To.Size2D()<110&&AttackCooldown<=0){G->State->Health=FMath::Max(0.f,G->State->Health-8);AttackCooldown=1.2f;G->Message(TEXT("Infected attack! Use a bandage or retreat."));}
     }else{
         WanderClock-=DT;
-        if(WanderClock<=0){WanderClock=4.f;WanderGoal=GetActorLocation()+FVector(FMath::FRandRange(-400,400),FMath::FRandRange(-400,400),0);}
+        if(WanderClock<=0){WanderClock=4.f;WanderGoal=GetActorLocation()+FVector(FMath::FRandRange(-400.0f,400.0f),FMath::FRandRange(-400.0f,400.0f),0);}
         AddMovementInput((WanderGoal-GetActorLocation()).GetSafeNormal2D(),.45f);
     }
     Visual->SetRelativeLocation(FVector(0,0,-92+FMath::Abs(FMath::Sin(GetWorld()->GetTimeSeconds()*7))*2));
@@ -156,7 +156,7 @@ void AAfterlightMode::BeginPlay() {
     MakeWorld();
 }
 AStaticMeshActor* AAfterlightMode::Prop(const FString& Name,FVector P,FRotator R,FVector Scale,bool bPhysics) {
-    UStaticMesh* M=Mesh(Name); if(!M){UE_LOG(LogTemp,Warning,TEXT("Missing generated mesh %s; run import script"),*Name);return nullptr;}
+    UStaticMesh* M=LoadAfterlightStaticMesh(Name); if(!M){UE_LOG(LogTemp,Warning,TEXT("Missing generated mesh %s; run import script"),*Name);return nullptr;}
     auto* A=GetWorld()->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),P,R);
     if(!A)return nullptr;auto* C=A->GetStaticMeshComponent();
     C->SetMobility(EComponentMobility::Movable);C->SetStaticMesh(M);A->SetActorScale3D(Scale);
@@ -177,7 +177,7 @@ void AAfterlightMode::MakeWorld(){
     InitRegions(); InitCitizens(); Weather=State->Day%5==0?TEXT("Storm"):State->Day%3==0?TEXT("Rain"):TEXT("Clear");
     UpdateChunks(true);
     Sun=GetWorld()->SpawnActor<ADirectionalLight>(FVector(0,0,1000),FRotator(-42,-40,0));
-    if(Sun){auto* C=Sun->GetDirectionalLightComponent();C->SetMobility(EComponentMobility::Movable);C->SetIntensity(3.7f);C->SetLightColor(FLinearColor(1,.79,.62));}
+    if(Sun){if(auto* C=Sun->FindComponentByClass<UDirectionalLightComponent>()){C->SetMobility(EComponentMobility::Movable);C->SetIntensity(3.7f);C->SetLightColor(FLinearColor(1.f,.79f,.62f));}}
     Sky=GetWorld()->SpawnActor<ASkyLight>();if(Sky){Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);Sky->GetLightComponent()->SetIntensity(.9f);Sky->GetLightComponent()->RecaptureSky();}
     if(auto* PP=GetWorld()->SpawnActor<APostProcessVolume>()){PP->bUnbound=true;PP->Settings.bOverride_ColorSaturation=true;PP->Settings.ColorSaturation=FVector4(1.12,1.08,1.03,1);PP->Settings.bOverride_AutoExposureBias=true;PP->Settings.AutoExposureBias=.5;}
 }
@@ -195,7 +195,7 @@ void AAfterlightMode::Tick(float DT){
     State->Thirst=FMath::Max(0.f,State->Thirst-DT*.19f);
     if(State->Hunger<=0||State->Thirst<=0)State->Health=FMath::Max(0.f,State->Health-DT*1.3f);
     AdvanceTime(DT*.08f);
-    if(Sun){float Light=FMath::Max(.12f,FMath::Sin((State->Hour-6)*PI/12));Sun->SetActorRotation(FRotator(-15-60*Light,-40,0));Sun->GetDirectionalLightComponent()->SetIntensity(3.7f*Light*(Weather==TEXT("Storm")?.40f:Weather==TEXT("Rain")?.65f:1.f));}
+    if(Sun){float Light=FMath::Max(.12f,FMath::Sin((State->Hour-6)*PI/12));Sun->SetActorRotation(FRotator(-15-60*Light,-40,0));if(auto* C=Sun->FindComponentByClass<UDirectionalLightComponent>()) C->SetIntensity(3.7f*Light*(Weather==TEXT("Storm")?.40f:Weather==TEXT("Rain")?.65f:1.f));}
     AutosaveTimer+=DT;if(AutosaveTimer>40){AutosaveTimer=0;Save();}
 }
 FString AAfterlightMode::Nearby()const{
