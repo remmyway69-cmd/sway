@@ -122,7 +122,7 @@ function shade(x,y,w,h,a=.8){ctx.globalAlpha=a;ctx.drawImage(sprout,x-w/2,y-h/2,
 function bxSize(b){return (b.k==='hall'?313:b.k==='shrine'?240:b.k==='tower'?208:b.k==='mill'?225:b.k==='market'?196:b.k==='home'?174:191)*(b.lv>1?1.14:1)}
 function makeLayer(){
  let q=season(s);if(q!==terrain)groundLayer(q);
- sceneryList=grove.filter(o=>!s.sites.some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'?122:64)));
+ sceneryList=grove.filter(o=>!(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)&&!s.sites.some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'?122:64)));
  dirty=false;
 }
 let sceneryList=[],flashes=[],trails=[],walkers=[];
@@ -132,7 +132,7 @@ function updateWalkers(dt){
  for(let o of walkers){
  const places=s.sites.filter(b=>b.build||b.staff),homes=s.sites.filter(b=>b.k==='home'&&!b.build);
  o.name=jobs[o.i%jobs.length]+' '+['Ford','Weaver','South','Hill'][Math.floor(o.i/jobs.length)];
- o.job=o.i<workers(s)?places[o.i%places.length]:null;
+ o.job=o.i<workers(s)&&places.length?places[o.i%places.length]:null;
  if(!o.dest||dist(o,o.dest)<5){
  o.t-=dt;if(o.t>0)continue;o.t=1.5+o.i%3;o.trip=((o.trip||0)+1)%3;
  let b=o.trip===1?o.job:o.trip===2?s.sites.find(e=>e.k==='market'):homes[o.i%homes.length];
@@ -204,7 +204,7 @@ function paint(){
  }}
  for(let o of trees)shade(o.x+o.s*.08,o.y-1,o.s*.6,o.s*.24,.68);
  for(let a of s.army)if(a.to){c.setLineDash([7,6]);line(c,a.x,a.y,a.to.x,a.to.y,'#ffe59d',2);c.setLineDash([]);banner(c,a.to.x,a.to.y,false)}
- for(let o of [...trees,...plots,...walkers,...s.army,...s.foes].sort((a,b)=>a.y-b.y)){
+ for(let o of [...trees,...plots,...walkers].sort((a,b)=>a.y-b.y)){
   if(o.tree){
    model(c,q===2&&o.tree>14?17:o.tree,o.x,o.y,o.s);
    if(q===3)oval(c,o.x,o.y-o.s*.36,o.s*.14,o.s*.065,'#e8f0e7ad')
@@ -222,9 +222,10 @@ function paint(){
     if(!o.open||(plans[o.k][2]&&!o.staff)){
     oval(c,o.x,o.y+12,10,10,'#7f3825');c.fillStyle='#fff2cd';c.textAlign='center';c.font='bold 14px Georgia';c.fillText(o.open?'!':'II',o.x,o.y+17)}
    }
-  }else if(o.type)showUnit(o);
+  }
   else figure(o.x,o.y,['#cf7636','#4b6975','#923b2d','#c7aa67','#75733e','#eee0b9'][o.i%6],false,o.dest&&dist(o,o.dest)>6,o.i)
  }
+ for(let u of [...s.army,...s.foes].sort((a,b)=>a.y-b.y))showUnit(u);
  if(cursor&&!buildKey&&!drag){
   const guest=walkers.find(w=>w.name&&dist(cursor,w)<12);
   if(guest){

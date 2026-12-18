@@ -24,7 +24,7 @@ function restore(key){
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
 function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
-function enter(game){simTime=0;s=game;paused=false;speed=1;keys={};walkers=[];flashes=[];trails=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center({x:2100,y:965},1.05);paused=true}else center({x:1450,y:934},1);openPanel('');openModal('')}
+function enter(game){simTime=0;s=game;paused=false;speed=1;keys={};walkers=[];flashes=[];trails=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center({x:2015,y:965},.91);paused=true}else center({x:1450,y:934},1);openPanel('');openModal('')}
 function openModal(k){
  modal=k;keys={};drag=null;el('veil').hidden=!k;let html='';
  if(!k)return;
@@ -67,7 +67,7 @@ function issue(key){
  case 'skip':if(oldCam)cam=oldCam;oldCam=null;el('intro').hidden=true;confine();break;
  case 'save':save();openModal('');break;
  case 'load':restore(arg);return;
- case 'start':enter(n===3?pitchedBattle():newGame(n));if(s.battle){center({x:2100,y:965},1.05);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
+ case 'start':enter(n===3?pitchedBattle():newGame(n));if(s.battle){center({x:2015,y:965},.91);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
  case 'home':center({x:1450,y:934},1);break;
  case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
  case 'alert':if(s.foes.length)center(s.foes[0],.82);break;
@@ -96,7 +96,7 @@ function layout(){
  let k=Math.min(1,innerWidth/1180,innerHeight/705),a=el('ui');a.style.width=innerWidth/k+'px';a.style.height=innerHeight/k+'px';a.style.transform='scale('+k+')';resize()
 }
 const hitPlot=o=>s.sites.slice().sort((a,b)=>b.y-a.y).find(b=>Math.hypot((o.x-b.x)/.26,(o.y-b.y+bxSize(b)*.17)/.34)<bxSize(b));
-const hitUnit=o=>s.army.find(b=>Math.hypot(o.x-b.x,o.y-b.y+26)<61);
+const hitUnit=o=>s.army.find(b=>Math.abs(o.x-b.x)<30&&Math.abs(o.y-b.y+77)<12)||s.army.slice().sort((a,b)=>dist(o,a)-dist(o,b)).find(b=>Math.hypot(o.x-b.x,o.y-b.y+13)<57);
 function interact(o,right,repeat){
  if(right){
   let u=s.army.find(a=>a.id===unitID);if(u){
@@ -159,7 +159,7 @@ function frame(ms){
  if(unitID&&!s.army.some(b=>b.id===unitID)){unitID=0;note('Your selected company fell.')}
  if(!s.over&&!(s.battle&&s.victory)&&s.day!==day)save('auto');
  if(s.log[0]!==prior||s.day!==day)refresh();
- if(s.foes.length)el('danger').textContent='⚔   '+s.foes.reduce((n,b)=>n+b.n,0)+' raiders  ·  Hall '+s.hall+'%  ·  Show battle';
+ if(s.foes.length){const msg='⚔   '+s.foes.reduce((n,b)=>n+b.n,0)+' raiders  ·  Hall '+s.hall+'%  ·  Show battle';if(el('danger').textContent!==msg)el('danger').textContent=msg}
  if((panel==='plot'||panel==='army')&&Math.floor(ms/650)!==Math.floor((ms-dt*1000)/650)&&!el('panel').matches(':hover'))drawPanel();
  }
  }

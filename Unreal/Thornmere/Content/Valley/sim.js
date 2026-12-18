@@ -211,7 +211,7 @@ if(typeof module!=='undefined')module.exports={newGame,step,build,assign,number,
 
 // The short standalone scenario uses the same combat, command and supply rules.
 function pitchedBattle(){
- let s=newGame(0);s.battle=true;s.pet=-1;s.army=[];s.pop=76;s.mood=84;s.inv.gear=45;
+ let s=newGame(0);s.battle=true;s.pet=-1;s.army=[];s.pop=80;s.mood=84;s.inv.gear=45;
  for(let a of s.sites)if(a.k==='home')a.lv=2;
  for(let [x,y] of [[1220,650],[1460,1290],[1670,1190]])s.sites.push(site(s,'barracks',x,y,0));
  for(let i=0;i<8;i++){
