@@ -119,14 +119,14 @@ function renderFieldActor15(kind,x,y,z,angle,size,clip,t,seed){
  }
  M.instance15(mesh,x,y,z,angle,size);
 }
-function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='sword',customIdentity13=null){
+function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='sword',customIdentity13=null,motion20=null){
  if(detail<-1&&!['charger','sovereign','wright','porter'].includes(kind))return renderFieldActor15(kind,x,y,z,angle,size,clip,t,seed);
  M.base(x,y,z,angle,size);
  const {sin,cos,PI,sqrt}=Math, tau=PI*2;
  const horse=kind==='charger',royal=horse||kind==='sovereign',
        worker=kind==='wright'||kind==='porter',bow=kind.endsWith('bows')||weapon==='bow'||worker&&clip==='bowAttack',
        pike=kind.endsWith('pikes')||royal&&weapon==='spear',heavy=royal&&weapon==='axe',enemy=kind.startsWith('red');
- const close=detail>1,near=detail>0,tiny=detail<0&&!royal&&!worker,n=close?6:near?4:3;
+ const close=detail>1,near=detail>0,tiny=detail<0&&!royal&&!worker,n=detail>=3?10:close?7:near?4:3;
  seed=Math.abs(seed|0);
  // Stable appearance. Separate rolls keep e.g. red hair independent of
  // complexion. The same resident has the same coat, face and hat on every shift.
@@ -167,13 +167,13 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  const fishing=clip==='fish'||weapon==='rod',run=clip==='run',carry=clip==='carry',walk=clip==='walk'||run||carry,
        dead=clip==='fall',harvest=clip==='harvest',chop=clip==='chop',
        attack=['attack','spearAttack','bowAttack','axeAttack'].includes(clip)||chop||clip==='hammer',working=worker&&attack,
-       loot=clip==='loot'||harvest;
+       butcher=clip==='butcher',landing=clip==='land',loot=clip==='loot'||harvest||butcher;
  t=Math.max(0,Math.min(1,t||0));
  const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
  const arc=(a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
  const wave=u=>sin(tau*u);
- const leap=clip==='jump'?sin(PI*t):0,bend=loot?arc(0,.40,.98):0,
-       recovery=loot?arc(.52,.73,.99):0,wind=attack?(royal&&bow?arc(.03,.54,.65):heavy?arc(.01,.4,.59):arc(.01,.33,.55)):0,
+ const leap=clip==='jump'?sin(PI*t):0,bend=butcher?ease(t/.23)*(1-ease((t-.76)/.24)):loot?arc(0,.40,.98):0,
+       recovery=butcher?arc(.69,.85,1):loot?arc(.52,.73,.99):0,wind=attack?(royal&&bow?arc(.03,.54,.65):heavy?arc(.01,.4,.59):arc(.01,.33,.55)):0,
        strike=attack?(royal&&bow?arc(.57,.65,.99):heavy?arc(.39,.58,.99):arc(.32,.55,.99)):0,focus=bow&&attack?(royal?arc(0,.48,.98):arc(0,.33,.96)):0,
        recoil=clip==='stun'?arc(0,.23,1):dead?arc(0,.28,.78):0,
        crash=dead?ease((t-.08)/.74):0;
@@ -212,7 +212,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   capeShadow=darken(capeColor,.81),skinShadow=darken(skin,.76),lipColor=blend(skin,0x86544c,.4);
  function surface(color){
   if(color===steel||color===mail||color===edge||color===metalTone||(!worker&&(color===gold||color===trim)))return 7;
-  if(color===dye||color===linen||color===clothShade||color===capeColor||color===capeShadow)return 8;
+  if(color===hair||color===dye||color===linen||color===clothShade||color===capeColor||color===capeShadow)return 8;
   if(color===leather||color===boot||color===hideShade)return 9;
   if(color===skin||color===skinShadow||color===lipColor)return 10;
   return 0
@@ -248,8 +248,8 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   }
   // A ring surface gives large close-up forms rounded shoulders, helmets
   // and cloth volumes. Small buttons/fasteners keep the cheaper original gem.
-  if(close&&Math.max(a,b,c)>.112&&sides>=5){
-   const segments=royal?14:12,bands=6;
+  if(close&&Math.max(a,b,c)>(detail>=3?.052:.112)&&sides>=5){
+   const segments=detail>=3?20:royal?16:14,bands=detail>=3?9:7;
    const pt=(i,j)=>{const ph=PI*i/bands,th=tau*j/segments;return add(p,a*sin(ph)*cos(th),b*sin(ph)*sin(th),c*cos(ph))};
    for(let i=0;i<bands;i++)for(let j=0;j<segments;j++){
     const A=pt(i,j),B=pt(i+1,j),C=pt(i+1,j+1),D=pt(i,j+1);
@@ -276,7 +276,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  // Continuous fitted sleeves/hose with a ring tangent at each articulation.
  // The elbow and knee deform the cloth shape rather than attaching shiny
  // balls to separate cylinders. Cross sections stay elliptical and tapered.
- function cladLimb(points,radii,cols,mats,count=close?10:5){
+ function cladLimb(points,radii,cols,mats,count=detail>=3?14:close?10:5){
   let rings=[],normals=[];
   for(let i=0;i<points.length;i++){
    const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
@@ -345,10 +345,11 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    flat(add(crown,-.035,0,.184*stature),point(rings.length-1,j),point(rings.length-1,j+1),skin,10);
   }
  }
- const breath=walk?.004*wave(t*2):.011*wave(t+.17*seed),sway=walk?.038*wave(t):.009*wave(t+.31*seed);
- const twist=walk?(run?.083:.062)*cos(tau*t):.009*wave(t),pelvisTwist=-twist;
+ const gait=walk?Math.max(0,Math.min(1,motion20?.blend??1)):0,runWeight=walk?(motion20?.run??Number(run)):0;
+ const breath=walk?.004*wave(t*2):.011*wave(t+.17*seed),sway=walk?.038*wave(t)*gait:.009*wave(t+.31*seed);
+ const twist=walk?(.062+.021*runWeight)*cos(tau*t)*gait:.009*wave(t),pelvisTwist=-twist;
  const bounce=walk?(run?.088:.051)*cos(tau*2*(t-(run?.405:.27))):0;
- let hip=[.135*strike-.073*wind-.125*recoil,sway,.935+.21*(stature-1)+(walk?bounce-.071:0)-.424*bend-.073*strike-.088*recoil];
+ let hip=[.135*strike-.073*wind-.125*recoil,sway,.935+.21*(stature-1)+(walk?(bounce-.071)*gait:0)-(butcher?.52:.424)*bend-.073*strike-.088*recoil-(landing?.16*sin(PI*t):0)];
  let reins;
  if(horse){
   const rise=walk?.064*wave(t*(run?1:2)):breath;
@@ -414,13 +415,14 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   }
   hip=add(body,-.086,0,.455+(walk?.042*wave(t*2-.2):0))
  }
- const neck=add(hip,(run?.179:walk?.067:0)+.154*strike-.091*wind+.32*bend-.176*recoil+.153*leap,-.45*sway,.57*stature+breath-.216*bend-.062*strike-.063*leap);
+ const neck=add(hip,(walk?(.067+.112*runWeight)*gait:0)+.154*strike-.091*wind+.32*bend-.176*recoil+.153*leap,-.45*sway,.57*stature+breath-.216*bend-.062*strike-.063*leap);
  const crown=add(neck,.033+.049*bend+(walk?.009*wave(t*2):0),-.3*sway,.199-.035*bend+(walk?.008*wave(t*2-.11):0));
  // Foot placement is evaluated before solving the knee, never by bobbing
  // a standing model. Plant the trailing knee for a search or harvest.
  for(let side=-1;side<=1;side+=2){
   const thigh=add(hip,pelvisTwist*side,.118*side*breadth,0);
-  const [a,b]=walk?contact(t+(side<0?.5:0),run?.36:.573,run?2.66:1.52,run?.36:.174):[.079*side,0];
+  const [rawA,rawB]=walk?contact(t+(side<0?.5:0),.573-.213*runWeight,1.52+1.14*runWeight,.174+.186*runWeight):[.079*side,0];
+  const a=.079*side+(rawA-.079*side)*gait,b=rawB*gait;
   const ankle=horse?add(hip,-.026,.409*side,-.67):
    [a+side*(.123*bend+.201*strike+.061*wind)+(side*.29-.118)*leap-(side<0?.146*bend:0),
     side*(.12+.13*crash),.092+b+(.33+.063*side)*leap+crash*.139];
@@ -433,7 +435,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    bone(knee,ankle,.098*breadth,boot,.067);
   }
   if(near){
-   const q=t+(side<0?.5:0),tilt=walk&&!horse?footPitch18(q,run?.36:.573,run):0;
+   const q=t+(side<0?.5:0),tilt=walk&&!horse?footPitch18(q,.573-.213*runWeight,run)*gait:0;
    const pivot=tilt>0?-.074:.183;
    const bootPoint=(x,y,h)=>{const v=x-pivot;return add(ankle,pivot+v*cos(tilt)-h*sin(tilt),y-.007*side,-.078+v*sin(tilt)+h*cos(tilt))};
    // Last/sole profile: heel, curved arch, rounded toe box and sloping instep.
@@ -657,8 +659,8 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  if(worker){
   const forehead=add(crown,-.049,0,.029);
   if(hat==='straw'){
-   bone(add(crown,0,0,.102),add(crown,0,0,.133),.278,age%2?0xb58c4f:0xc9a360,.275,near?8:5);
-   oval(add(crown,-.02,0,.172),.152,.154,.096,0xdcc17f,near?7:4);
+   bone(add(crown,0,0,.102),add(crown,0,0,.133),.278,age%2?0xb58c4f:0xc9a360,.275,close?24:near?12:6,8);
+   oval(add(crown,-.02,0,.172),.152,.154,.096,0xc6af7d,close?14:near?9:4,8);
    if(close)bone(add(crown,0,0,.143),add(crown,0,0,.174),.155,darken(dye,.8),.153,8)
   }else if(hat==='cap'){
    oval(add(crown,-.022,0,.132),.167,.169,.101,smith?0x4e433a:darken(dye,.87),near?7:4);
@@ -718,7 +720,12 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
     // Deep-set shadow, narrow ivory sclera, central iris and a small catchlight.
     oval(add(eye,-.006),.019,.027,.016,blend(skin,hair,.28),5,10);
     oval(add(eye,.012),.009,.022,.007,0xddd2bf,5,10);
-    oval(add(eye,.019,-side*.002),.007,.009,.008,iris,4);
+    oval(add(eye,.019,-side*.002),.007,.009,.008,iris,close?7:4);
+    if(detail>=3){
+     oval(add(eye,.026,-side*.002),.004,.004,.005,0x171813,6);
+     seam(add(eye,.015,-.025,-.008),add(eye,.015,.025,-.007),.004,skinShadow,10);
+     seam(add(eye,.001,-.027,.031),add(eye,-.004,.025,.027),.006,blend(skin,hair,.52),10)
+    }
     flat(add(eye,.033,-.003,.002),add(eye,.032,.004,.006),add(eye,.034,.003,-.002),0xe7dfcf);
     seam(add(eye,.024,-.024,.015),add(eye,.007,.025,.016+side*.004),.010,hair);
     oval(add(crown,.128,side*.087,-.035),.032,.043,.043,blush,6,10);
@@ -839,11 +846,11 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  let grip,off;
  const pitch=clip==='guard'?.78:pike?(royal?1.19-.74*wind-1.20*strike:1.29-.943*wind-1.287*strike):heavy?1.02+1.72*wind-1.93*strike:working?1.245+1.034*wind-1.68*strike:1.049+1.394*wind-1.392*strike;
  function reach(side){
-  const arm=walk?-cos(tau*(t+(run?.07:-.037)))*side:0;
+  const arm=walk?-cos(tau*(t+(run?.07:-.037)))*side*gait:0;
   const shoulder=add(neck,arm*.058+side*(strike-wind)*.091+twist*side,.236*side*breadth,-.055);
   let fist=add(shoulder,.095+.225*arm,.056*side,-.552+Math.abs(arm)*.116);
   if(!walk&&!attack&&!loot&&!horse)fist=add(fist,.014*wave(t+.21*side),0,.008*wave(t));
-  if(run)fist=add(fist,.122,0,.211+.099*arm);
+  if(walk)fist=add(fist,.122*runWeight*gait,0,(.211+.099*arm)*runWeight*gait);
   if(!worker)fist=add(fist,side<0&&!bow?.175:.122,0,.20);
   if(leap)fist=add(fist,-.21*leap,.26*side*leap,.329*leap);
   if(royal&&pike&&attack){
@@ -863,6 +870,12 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   if(bow)fist=mix(fist,side<0?add(neck,.578,-.119,.052):
    add(neck,.056+.341*strike,-.066,.054),focus);
   if(loot)fist=add(mix(fist,add(hip,.691,.133*side,-.27),bend),-.085*recovery,0,.46*recovery);
+  if(butcher){
+   const work=arc(.22,.48,.76),cut=sin(tau*3.4*(t-.23))*work;
+   fist=side>0?add(fist,.11*cut,-.09*work,.055*cut):add(fist,.07*work,.03*work,-.06*work);
+   if(recovery)fist=add(fist,-.08*recovery,-.055*side*recovery,.075*recovery)
+  }
+  if(landing)fist=add(fist,-.12*sin(PI*t),.11*side*sin(PI*t),.14*sin(PI*t));
   if(clip==='wave'&&side>0)fist=mix(fist,add(neck,.133,.365+.168*wave(2*t),.453),arc(0,.22,1));
   if(clip==='guard')fist=add(neck,.31,.17*side,side<0?-.12:.02);
   if(carry)fist=add(chest,.342,.186*side,-.238);
@@ -957,6 +970,18 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    bone(add(stow,.06,0,.3),add(stow,-.53,0,-.68),.08,leather,.045,5);
    bone(add(stow,.06,0,.3),add(stow,.16,0,.46),.034,steel,.032,4);
    bone(add(stow,.005,0,.39),add(stow,.168,0,.28),.022,gold,.023,4)
+  }
+  return
+ }
+ if(butcher){
+  if(t<.79){
+   const tip=add(grip,.19,0,-.065),heel=add(grip,-.065,0,.022);
+   bone(heel,grip,.027,leather,.023,6,9);
+   flat(grip,add(grip,.095,.012,-.049),tip,steel,7);
+   flat(grip,tip,add(grip,.13,-.009,.012),edge,7);
+  }else{
+   oval(mix(grip,off,.5),.18,.17,.12,0xb5a17c,7,8);
+   bone(add(mix(grip,off,.5),0,0,.09),add(mix(grip,off,.5),.01,0,.18),.031,leather,.02,5,9)
   }
   return
  }

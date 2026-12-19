@@ -254,7 +254,7 @@ function precipitation3D18(){
  const frac=x=>x-Math.floor(x),windX=sky.dx*sky.wind,windY=sky.dy*sky.wind;
  const seed=(x,y,j)=>Math.imul(x+4096,1597334677)^Math.imul(y+4096,3812015801)^Math.imul(j+219,83321);
  let count=0,ripples=0;
- const limit=near?750:980;
+ const limit=Math.round((near?750:980)*(typeof graphics20!=='undefined'?[.22,.60,1][graphics20.weather]:1));
  M.base();
  for(let iy=miny;iy<=maxy;iy++)for(let ix=minx;ix<=maxx;ix++)for(let j=0;j<3;j++){
   if(count>=limit)return count;

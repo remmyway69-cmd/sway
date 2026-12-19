@@ -1,6 +1,29 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=19) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=19) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=19) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=19)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=20) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=20) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=20) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=20)
+
+## V20 · Living World
+
+- **Graphics** opens an in-game settings dialog. Low-end, Balanced, High and Ultra presets are local and persistent. Resolution, render scale, adaptive scaling, 30/60/120 FPS targets, 512–4096 shadows, texture filtering, actor detail, grass/tree density and precipitation can be adjusted independently. The live readout reports the actual internal render buffer and estimated frame rate. Auto selects a true 3440 × 1440 backing buffer on 43:18 ultrawide displays; adaptive scaling may lower the 3D render resolution, preserving the HUD. GPU capabilities may impose a lower limit.
+- Frame pacing: three rotating mesh buffers; one packed transform upload shared by the shadow and color passes; throttled cartography/inspector updates; cached season-neutral terrain; bounded character/foliage detail and a CPU fallback. These improve stability, but 60 FPS is a target, not a hardware benchmark.
+- **F** enters exploration without changing to first person. **V** or the camera button cycles overhead, third-person and first-person. Middle-drag looks around; first person also has an optional mouse-look button (Esc releases pointer lock). The close camera follows the body rather than the head mesh, uses bounded gait bob, and avoids drawing the local avatar over the lens.
+- Player stature is closer to the visible NPC roster; close models have rounded higher-resolution meshes, more eye/face/hat detail, antialiased cloth microdetail and shaded animal surfaces. Start/stop blends, controlled turning, foot planting, human-scale walking speed and a separate landing pose supplement the existing rig.
+- Wildlife: species-specific stride timing, directional turning, a staged stumble/buckle/roll/settle death pose, persistent carcasses during collection, individual cutting/packing animation for player and hunters, and synchronized knife, packing and animal cues. Harvest takes 2.4 seconds and is granted exactly once.
+- Calendar materials transition across the final three days of a season, with smooth snow/green/brown coverage and leaf thinning. Rain, fog, snow, wetness and wind interpolate; gameplay seasons and weather remain host-simulated.
+- Sound: an expanded original procedural PCM bank, spatial distance and building obstruction in exploration, category voice caps, quieter background work/steps at strategy zoom, natural variation, and priority for alarms, horns and end-of-battle sounds. Audio and models are original procedural approximations, not recorded actors or motion capture.
+- V19 saves and multiplayer message protocol remain compatible. Use V20 on both clients for the same controls/visual experience.
+
+### Animation coverage
+| System | Current rig / feedback |
+|---|---|
+| Movement | Idle, breathing, walking, sprinting, carrying, turning, step contacts, jump, landing, mount/trot/gallop |
+| Combat | Sword, axe, spear, bow, guard/parry, recoil, hit stun, fall, weapon stow, projectile flight, foley |
+| Settlement | Hammering, chopping, crop harvesting, work gestures, trading/greeting, hauling, construction stages, building collapse |
+| Wildlife | Grazing, walk, run, ear and tail motion, spook, species-specific feet, buckling fall and corpse |
+| Hunting / fishing | Bow draw and release, arrow flight, crouch and cutting, wrap/collect, cast, line, ripple, pull and fish jump |
+| Future production | Authored motion-capture transitions, individual facial expressions/lip sync, cloth and fur simulation, specialized animal interaction clips, recorded environmental sound libraries |
+
+Regression: `node Tests/living20.cjs`, `node Tests/actors12.cjs`, `node Tests/wildart.cjs`, `node Tests/audio12.cjs`, `BOOT_ONLY=1 node Tests/render.cjs`. Optional real GLES capture in Tests/Tools supports WIDTH20=3440 HEIGHT20=1440.
 
 ## V19 · Spoils of War
 - Timber, food, grain, stone, iron, arms and crowns now physically belong to completed halls, granaries and town centres. Real stocks remain visible over each storage building (wood and food counts), with crates, sacks and logs on the ground. Open **Stores → Stockpiles** to see each resource and locate its warehouse.
@@ -44,7 +67,7 @@
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=19&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=19&online=pvp)
+[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=20&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=20&online=pvp)
 
 ## V14 · Foundations and Frontiers
 

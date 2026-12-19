@@ -180,7 +180,7 @@ function march(dt){
     else f.y=o.y+Math.sign(a.y-o.y||1)*(h+6)
    }
    const before=f.heading;
-   plantFeet(f,f.x-px,f.y-py,f.size);
+   plantFeet(f,f.x-px,f.y-py,f.size,false,false,dt);
    // When a soldier braces, stops or turns toward a new opponent, steer
    // the stationary pose instead of snapping the entire rig to its target.
    // Moving heading still follows true ground distance/foot contact.

@@ -26,7 +26,7 @@ const woodland3=(()=>{
   const cutout=typeof view3!=='undefined'&&view3.cutout18&&typeof M.uvFace==='function';
   const seed=o.seed17===undefined?(cutout?forestSeed18(hash%12,o.tree):hash):o.seed17>>>0;
   const u=(seed&255)/255,v=((seed>>>8)&255)/255,w=((seed>>>16)&255)/255;
-  const q=season(s),winter=q===3;
+  const q=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s)),winter=q===3;
   // Species variation is deterministic, so a tree retains its identity
   // across camera LOD changes, seasons, reloads and multiplayer sessions.
   const tall=!pine&&(o.tree===16||w>.72),birch=tall&&u<.43;
@@ -433,7 +433,7 @@ const treeMeshes15=new Map();let treeMeshBytes15=0;
 // rotation, seasonal colors. Near and falling trees retain their unique rig.
 const speciesMeshes17=new Map();
 function speciesTree17(o,z,detail,t){
- const hash=forestHash18(o),variant=hash%12,q=season(s);
+ const hash=forestHash18(o),variant=hash%12,q=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s));
  const key=[q,o.tree,variant,detail,Boolean(view3.cutout18)].join('/');
  let mesh=speciesMeshes17.get(key);
  if(!mesh){
@@ -445,17 +445,17 @@ function speciesTree17(o,z,detail,t){
  M.instance15(mesh,o.x,o.y,z,forestYaw18(hash),o.s*.67)
 }
 function tree3D(o,z,detail,t,fall=0,dir=0){
- if(detail>1||fall||typeof view3==='undefined'||!view3.directLighting15)return woodland3(o,z,detail,t,fall,dir);
- if(detail<0&&view3.gpuInstances17)return speciesTree17(o,z,detail,t);
- const clock=typeof sky!=='undefined'?sky.t:t,rate=detail===-2?.65:detail<0?2:detail===0?8:12,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
+ if(fall||typeof view3==='undefined'||!view3.directLighting15)return woodland3(o,z,detail,t,fall,dir);
+ if((detail<0||detail===0&&(view3.detailBudget20||1)<.87)&&view3.gpuInstances17)return speciesTree17(o,z,detail,t);
+ const clock=typeof sky!=='undefined'?sky.t:t,rate=detail===-2?.65:detail<0?2:detail===0?5:detail===1?8:18,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
  let entry=treeMeshes15.get(o);
- if(!entry||entry.q!==season(s)||entry.clock!==phase||entry.z!==z||entry.detail!==detail||entry.cutout!==Boolean(view3.cutout18)){
+ if(!entry||entry.q!==(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s))||entry.clock!==phase||entry.z!==z||entry.detail!==detail||entry.cutout!==Boolean(view3.cutout18)){
   const mesh=M.template15(()=>woodland3(o,z,detail,t,0,dir));
   if(entry){treeMeshBytes15-=entry.mesh.byteLength;treeMeshes15.delete(o)}
   while(treeMeshes15.size&&(treeMeshBytes15+mesh.byteLength>24*1024*1024||treeMeshes15.size>=2500)){
    const victim=treeMeshes15.keys().next().value;treeMeshBytes15-=treeMeshes15.get(victim).mesh.byteLength;treeMeshes15.delete(victim)
   }
-  entry={q:season(s),z,clock:phase,detail,mesh,cutout:Boolean(view3.cutout18)};treeMeshes15.set(o,entry);treeMeshBytes15+=mesh.byteLength
+  entry={q:(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s)),z,clock:phase,detail,mesh,cutout:Boolean(view3.cutout18)};treeMeshes15.set(o,entry);treeMeshBytes15+=mesh.byteLength
  }
  M.append15(entry.mesh)
 }
@@ -464,7 +464,7 @@ function tree3D(o,z,detail,t,fall=0,dir=0){
 // as tree crowns, scaled down rather than rendered as opaque gems.
 function shrub18(o,z,detail,t){
  if(typeof view3==='undefined'||!view3.cutout18||typeof M.uvFace!=='function')return false;
- const size=o.s,hash=forestHash18(o),yaw=forestYaw18(hash),q=season(s);
+ const size=o.s,hash=forestHash18(o),yaw=forestYaw18(hash),q=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s));
  M.base(o.x,o.y,z,yaw,size);
  const n=detail>1?13:detail?9:6,wind=typeof sky!=='undefined'&&typeof windAt==='function'?.008*windAt(o.x,o.y):0;
  const rnd=i=>((Math.imul((hash^(i*0x7feb352d)),0x9e3779b9)>>>16)&4095)/4095;
@@ -493,7 +493,7 @@ function bridge3D(y,t){
  M.base(river(y),y,0);
  const stone=0xa59780,base=0x70685d,shadow=0x4b4641,cap=0xd5c7ab,deck=0xb9a586;
  const oak=0x593d26,iron=0x393738,brass=0xe6b24d;
- const winter=season(s)===3,finish=winter?0xe5eeec:cap;
+ const winter=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s))===3,finish=winter?0xe5eeec:cap;
  function slab(a,b,c,d,k){M.face(a,b,c,k);M.face(c,d,a,k)}
  M.box(0,0,2.24,144,40,1.5,winter?0xd2d5c8:deck);
  for(let i=-5;i<=5;i++){

@@ -76,6 +76,11 @@ function selectUnit(u,focus){
  plotID=0;unitID=u.id;panel='army';el('panel').scrollTop=0;buildKey='';if(focus)center(u);refresh(true)
 }
 function issue(key){
+ if(key==='look20'){
+  if(view3.firstPerson20&&canvas.requestPointerLock){try{const result=canvas.requestPointerLock();result?.catch?.(()=>note('Mouse look unavailable; middle drag to look.'))}catch(_){note('Mouse look unavailable; middle drag to look.')}}
+  return
+ }
+ if(key==='graphics20' &&typeof openGraphics20==='function'){openGraphics20();return}
  if(typeof netIssue==='function'&&netIssue(key))return;
  if(typeof inventoryIssue19==='function'&&inventoryIssue19(key))return;
  if(typeof combatIssue17==='function'&&combatIssue17(key))return;
@@ -226,15 +231,17 @@ el('res').onmouseleave=()=>el('tip').textContent='';
 el('mini').onclick=e=>{endWalk();unpin3();center(mapPoint(e,el('mini')))};
 canvas.onwheel=e=>{e.preventDefault();updateZoom(e.deltaY>0?.87:1/.87,e.clientX,e.clientY)};
 canvas.onpointerdown=e=>{
+ if(document.pointerLockElement===canvas){if(e.button===0&&!modal)interact(point(sx*.5,sy*.5),false,false);return}
  if(e.button===1)e.preventDefault();
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
   turn:e.button===1||view3.street&&e.button===0&&e.altKey,angle:turnTo,tilt:tiltTo,lay:(['wall','stonewall','stakes','gate','track','paved'].includes(buildKey)||multiPlot13&&Object.hasOwn(plans,buildKey))&&e.button===0?point(e.clientX,e.clientY):null}
 };
 canvas.onpointermove=e=>{
+ if(document.pointerLockElement===canvas&&view3.firstPerson20){turnTo+=(e.movementX||0)*.0026;tiltTo=clamp(tiltTo-(e.movementY||0)*.0026,-.68,.78);return}
  if(drag?.turn&&e.buttons){
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
-  drag.move=true;turnTo=drag.angle+x*.005;tiltTo=clamp(drag.tilt-y*.003,view3.street?-.20:view3.vista?.20:.43,view3.street?.56:1.30);
+  drag.move=true;turnTo=drag.angle+x*(view3.firstPerson20?.003:.005);tiltTo=clamp(drag.tilt-y*.003,view3.firstPerson20?-.68:view3.street?-.30:view3.vista?.20:.43,view3.firstPerson20?.78:view3.street?.56:1.30);
  }else if(drag&&e.buttons&&!exploring&&!buildKey){
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
   if(Math.hypot(x,y)>5)drag.move=true;
@@ -253,16 +260,19 @@ canvas.onpointerup=e=>{
  drag=null
 };
 document.addEventListener('keydown',e=>{
- if(document.getElementById('netDialog')?.open||document.getElementById('duelDialog')?.open||(typeof duelActive12==='function'&&duelActive12())||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
+ if(document.getElementById('graphicsDialog20')?.open||document.getElementById('netDialog')?.open||document.getElementById('duelDialog')?.open||(typeof duelActive12==='function'&&duelActive12())||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
  const k=e.key.toLowerCase();if(k===' '||k==='f5'||k==='tab'&&(!modal||modal==='survey'))e.preventDefault();if(e.repeat)return;audioStart();
  if(oldCam){issue('skip');return}
  if(k==='tab'&&(!modal||modal==='survey')){issue('survey');return}
+ if(k==='escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(k==='escape'&&exploring&&!modal){endWalk();return}
  if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
  if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',u:'vista13',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',l:'multiPlot13',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',o:'guard17',p:'pause',r:'realm',b:'build',i:exploring?'inventory19':'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
+ const cap20=typeof graphics20!=='undefined'?graphics20.fps:60;
+ if(lastStamp&&ms>lastStamp&&ms-lastStamp<(1000/cap20)*.88){requestAnimationFrame(frame);return}
  let dt=Math.max(0,Math.min(.12,(ms-lastStamp)/1000)),activeSeconds15=lastStamp&&!document.hidden?Math.max(0,Math.min(1,(ms-lastStamp)/1000)):0;lastStamp=ms;now=ms/1000;
  let netDX=0,netDY=0;const guest=typeof netGuest==='function'&&netGuest();
  if(oldCam){

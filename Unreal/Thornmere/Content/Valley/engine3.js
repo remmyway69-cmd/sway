@@ -1,7 +1,7 @@
 'use strict';
 // Orthographic camera, one metre-based model space, one Z-buffer. The software
 // path consumes the same world triangles as WebGL, including on embedded hosts.
-const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,gpuInstances17:false,cutout18:false,texture18:false,smoothActors18:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
+const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,gpuInstances17:false,cutout18:false,texture18:false,smoothActors18:false,renderWidth:0,renderHeight:0,street:false,firstPerson20:false,eyeReady20:false,cameraDt20:0,vista:false,eye:[0,0,0],focal:1};
 function orient(){
  let v=view3;v.sin=Math.sin(v.yaw);v.cos=Math.cos(v.yaw);v.up=Math.sin(v.pitch);v.back=Math.cos(v.pitch);
  v.z=groundZ(cam.x,cam.y);if(v.street)streetCamera13();else if(v.vista)vistaCamera13()
@@ -9,6 +9,21 @@ function orient(){
 // Street view uses a real perspective frustum, not a flattened zoom.
 function streetCamera13(){
  const v=view3,h=s.hero,sep=h.mounted?94:77,head=h.mounted?57:41;
+ const dt=clamp(v.cameraDt20||0,0,.12);
+ if(v.firstPerson20){
+  const height=h.mounted?44:29.5,x=h.x-v.sin*1.1,y=h.y-v.cos*1.1;
+  // Eye follows the collision body, never the head mesh. Small, bounded
+  // gait motion preserves a stable horizon even while sprinting.
+  const bob=h.stepping?Math.sin((h.phase||0)*Math.PI*4)*Math.min(.55,Math.hypot(h.vx||0,h.vy||0)*.007):0;
+  const z=groundZ(h.x,h.y)+(h.z||0)+height+bob;
+  if(!v.eyeReady20)v.eye=[x,y,z];
+  else{
+   const k=1-Math.exp(-dt*28),kz=1-Math.exp(-dt*13);
+   v.eye[0]+=(x-v.eye[0])*k;v.eye[1]+=(y-v.eye[1])*k;v.eye[2]+=(z-v.eye[2])*kz;
+   v.eye[2]=Math.max(v.eye[2],groundZ(v.eye[0],v.eye[1])+height*.76)
+  }
+  v.eyeReady20=true;v.focal=sy*.72;return
+ }
  let bx=v.sin*sep,by=v.cos*sep,ez=groundZ(h.x,h.y)+h.z+head;
  // Contract the boom rather than push the viewpoint through a house or rock.
  for(let k=1;k<=12;k++){
@@ -21,7 +36,14 @@ function streetCamera13(){
   if(roof||wall){const q=Math.max(.22,(k-2)/12);bx*=q;by*=q;break}
  }
  const x=h.x+bx,y=h.y+by;
- v.eye=[x,y,Math.max(ez,groundZ(x,y)+head*.8)];v.focal=sy*.86*(cam.z/4.3)**.40;
+ const targetZ=Math.max(ez,groundZ(x,y)+head*.8),length=Math.hypot(bx,by);
+ // Pull inward immediately when obstructed; ease outward when the path clears.
+ const previous=v.boom20??length;
+ const boom=length<previous?length:previous+(length-previous)*(1-Math.exp(-dt*9));
+ const f=length?boom/length:0,tx=h.x+bx*f,ty=h.y+by*f;
+ if(!v.eyeReady20){v.eye=[tx,ty,targetZ];v.boom20=length}
+ else{v.eye=[tx,ty,Math.max(groundZ(tx,ty)+head*.8,v.eye[2]+(targetZ-v.eye[2])*(1-Math.exp(-dt*12)))];v.boom20=boom}
+ v.eyeReady20=true;v.focal=sy*.86*(cam.z/4.3)**.40;
 }
 function perspective13(){return view3.street||view3.vista}
 function vistaCamera13(){
@@ -298,7 +320,7 @@ function gpuRenderer(surface){
  uniform float stamp;uniform float mist;uniform float wetness;uniform float shadowPower;
  uniform sampler2D earth;uniform highp sampler2DShadow depthMap;
  uniform sampler2D materialAtlas18;uniform bool textured18;
- uniform vec4 atmosphere18;uniform vec3 actualSun18,horizon18,zenith18;uniform float skyFill18;
+ uniform float textureQuality20;uniform vec4 atmosphere18;uniform vec4 season20;uniform vec3 actualSun18,horizon18,zenith18;uniform float skyFill18;
  uniform vec4 bounds;uniform vec3 daylight;uniform vec4 camera;uniform vec2 sunLean;uniform vec4 street;
  out vec4 result;
  float hash2(vec2 p){
@@ -319,8 +341,8 @@ function gpuRenderer(surface){
   vec2 p=1.-abs(fract(uv*.5)*2.-1.);
   float low=1./1536.;
   return textureGrad(materialAtlas18,atlasCoord18(id,p),
-    clamp(dFdx(uv)*.3229167,vec2(-.027),vec2(.027)),
-    clamp(dFdy(uv)*.3229167,vec2(-.027),vec2(.027)));
+    dFdx(uv)*.294*max(1.,textureQuality20),
+    dFdy(uv)*.294*max(1.,textureQuality20));
  }
  vec4 foliage18(float id,vec2 uv){return texture(materialAtlas18,atlasCoord18(id,uv));}
  float alphaCut18(vec2 uv){
@@ -391,12 +413,12 @@ function gpuRenderer(surface){
   }
   if(material==16.||material==17.){
    vec4 a=foliage18(material==16.?7.:8.,leafUV18);
-   if(!textured18||a.a<alphaCut18(leafUV18))discard;
+   if(!textured18||a.a<alphaCut18(leafUV18)+(material==16.?season20.w*.54:0.))discard;
    float seasonInk18=floor(tint.b*255.+.5),season=floor(seasonInk18/64.),shade=mod(seasonInk18,64.)/63.;
    rgb=a.rgb*(.72+.73*shade);
-   if(material==16.&&season==2.)rgb=mix(rgb,vec3(rgb.g*1.36,rgb.g*.83,rgb.b*.62),.73);
-   else if(season==0.)rgb*=vec3(1.03,1.10,.89);
-   else if(season==3.)rgb=mix(rgb,vec3(.64,.67,.65),.22);
+   rgb*=mix(vec3(1.03,1.10,.89),vec3(1.08,.96,.78),season20.y);
+   if(material==16.)rgb=mix(rgb,vec3(rgb.g*1.56,rgb.g*.82,rgb.b*.54),season20.z*.88);
+   rgb=mix(rgb,vec3(.59,.64,.61),season20.w*(material==16.?.40:.23));
    rgb*=1.-.13*wetness;
    // Thin leaves transmit a fraction of incident light. Turn crossed
    // foliage plane normals upward a little instead of making dark cards.
@@ -435,6 +457,10 @@ function gpuRenderer(surface){
    rgb=mix(rgb,rgb*1.32,pebble*dirt*.64);
    float soil=noise2(pos.xy*.50);
    rgb+=vec3(.021,.018,.012)*soil*(1.-smoothstep(.7,2.1,span));
+   rgb*=mix(vec3(1.),vec3(1.13,.94,.73),season20.y*vegetation*.7);
+   rgb=mix(rgb,rgb*vec3(1.45,.94,.52),season20.z*vegetation*.78);
+   float snowCover=smoothstep(.18,.79,season20.w+.22*(noise2(pos.xy*.06)-.5));
+   rgb=mix(rgb,vec3(.81,.856,.86)*(.83+.17*noise2(pos.xy*.26)),snowCover*(.58+.33*vegetation));
    // Shallow, irregular saturated soil patches and sky reflections in rain.
    float puddle=smoothstep(.51,.79,noise2(pos.xy*.075))*wetness;
    rgb*=1.-.23*wetness-.10*puddle;
@@ -462,6 +488,8 @@ function gpuRenderer(surface){
    rgb*=1.-.12*wetness;
    rough=.72-wetness*.31;specular=.035+.055*wetness;
    translucent=.075+.07*leafmask;
+   rgb=mix(rgb,rgb*vec3(1.48,.88,.49),season20.z*.70);
+   rgb=mix(rgb,vec3(.59,.64,.60),season20.w*.36);
   }else if(material==5.){
    // Weathered longitudinal bark ridges and fine breaks in the grooves.
    vec2 uv=vec2(pos.x*.8+pos.y*.76,pos.z);
@@ -477,6 +505,8 @@ function gpuRenderer(surface){
    rough=.9-wetness*.32;specular=.012+wetness*.03;
   }else if(material==6.){
    rgb*=.78+.36*noise2(pos.xy*.36+pos.z*.19);
+   rgb*=mix(vec3(1.),vec3(1.39,.87,.54),season20.z*.85+season20.y*.18);
+   rgb=mix(rgb,vec3(.65,.69,.62),season20.w*.78);
    rgb+=vec3(.022,.034,.013)*wetness;
    rough=.79-wetness*.4;specular=.021+wetness*.07;translucent=.08;
   }else if(material==3.){
@@ -500,15 +530,20 @@ function gpuRenderer(surface){
    rough=.3;specular=.28;
   }else if(material==8.){
    vec2 uv=vec2(pos.x+pos.y*.64,pos.z-pos.x*.39);
-   float weave=.5+.5*sin(uv.x*7.6)*sin(uv.y*9.1);
-   rgb*=1.+.14*(weave-.5)*microMask;
+   float weave=.5+.5*sin(uv.x*19.6)*sin(uv.y*23.1);float threadVis=1.-smoothstep(.055,.21,footprint);
+   float fibres=noise2(uv*vec2(12.,4.5)),slub=noise2(uv*.92);
+   rgb*=1.+(.10*(weave-.5)*threadVis+.10*(fibres-.5))*microMask+.10*(slub-.5);
+   normal=normalize(normal+vec3(.026*(fibres-.5)*microMask,.016*(weave-.5)*microMask,0.));
    rough=.93;specular=.009;
   }else if(material==9.){
    float grain=noise2(vec2(pos.x+pos.y*.42,pos.z)*2.2);
    rgb*=1.+.19*(grain-.5)*microMask;
    rough=.63-.20*wetness;specular=.038;
   }else if(material==10.){
-   rough=.72;specular=.033;translucent=.025;
+   float pores=noise2(vec2(pos.x+pos.y*.73,pos.z)*6.);
+   float tone=noise2(pos.xy*.55+pos.z*.84);
+   rgb*=1.+.068*(pores-.5)*microMask+.055*(tone-.5);
+   rough=.72;specular=.033;translucent=.035;
   }else if(material>=11.&&material<=14.){
    // World-space material relief. Use the dominant face plane; no projected
    // texture slides as buildings or the camera move.
@@ -649,14 +684,14 @@ function gpuRenderer(surface){
  }`,shadowProgram);
  shader(gl.FRAGMENT_SHADER,`
  flat in float material;in vec2 leafUV18;
- uniform sampler2D materialAtlas18;uniform bool textured18;
+ uniform sampler2D materialAtlas18;uniform bool textured18;uniform vec4 season20;
  void main(){
   if(material==2.||material==3.||material==6.||material==15.)discard;
   if(material==16.||material==17.){
    float id=material==16.?7.:8.;
    vec2 uv=(vec2(mod(id,3.),floor(id/3.))+.015625+leafUV18*.96875)/3.;
    float span=max(length(dFdx(leafUV18)),length(dFdy(leafUV18)));
-   if(!textured18||texture(materialAtlas18,uv).a<mix(.36,.24,smoothstep(.018,.14,span)))discard;
+   if(!textured18||texture(materialAtlas18,uv).a<mix(.36,.24,smoothstep(.018,.14,span))+(material==16.?season20.w*.54:0.))discard;
   }
  }
  `,shadowProgram);
@@ -664,7 +699,7 @@ function gpuRenderer(surface){
  const shadowCenter=gl.getUniformLocation(shadowProgram,'center'),shadowSpan=gl.getUniformLocation(shadowProgram,'extent'),shadowLean=gl.getUniformLocation(shadowProgram,'sunLean');
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
  const uniform=k=>gl.getUniformLocation(program,k),vbo=gl.createBuffer(),loc={};
- for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower','street','lens','atmosphere18','actualSun18','horizon18','zenith18','skyFill18','textured18'])loc[key]=uniform(key);
+ for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower','street','lens','atmosphere18','season20','textureQuality20','actualSun18','horizon18','zenith18','skyFill18','textured18'])loc[key]=uniform(key);
  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
@@ -688,7 +723,7 @@ function gpuRenderer(surface){
  tex(map,gl.LINEAR);
  gl.uniform1i(uniform('materialAtlas18'),2);
  gl.useProgram(shadowProgram);gl.uniform1i(gl.getUniformLocation(shadowProgram,'materialAtlas18'),2);
- const shadowTex18=gl.getUniformLocation(shadowProgram,'textured18');
+ const shadowTex18=gl.getUniformLocation(shadowProgram,'textured18'),shadowSeason20=gl.getUniformLocation(shadowProgram,'season20');
  gl.useProgram(program);
  // Atlas is local and optional. If decoding fails the original shaders
  // and solid crown meshes are retained instead of leaving holes in trees.
@@ -702,7 +737,19 @@ function gpuRenderer(surface){
  gl.activeTexture(gl.TEXTURE0);
  // Geometry templates are stored in GPU buffers once; only six floats per
  // visible soldier/tree update each frame. A memory/entry cap bounds residency.
- const instanceVbo17=gl.createBuffer(),resident17=new Map();let residentBytes17=0;
+ const resident17=new Map();let residentBytes17=0;
+ const instanceSlots20=Array.from({length:3},()=>({vbo:gl.createBuffer(),allocated:0}));
+ let instanceIndex20=0,instanceScratch20=new Float32Array(1024);
+ function packGroups20(groups){
+  let total=0;for(const b of groups){b.offset20=total*4;total+=b.transforms.length}
+  if(total>instanceScratch20.length)instanceScratch20=new Float32Array(2**Math.ceil(Math.log2(total)));
+  for(const b of groups)instanceScratch20.set(b.transforms,b.offset20/4);
+  const slot=instanceSlots20[instanceIndex20=(instanceIndex20+1)%3];
+  gl.bindBuffer(gl.ARRAY_BUFFER,slot.vbo);
+  if(total*4>slot.allocated){slot.allocated=Math.max(4096,instanceScratch20.byteLength);gl.bufferData(gl.ARRAY_BUFFER,slot.allocated,gl.STREAM_DRAW)}
+  if(total)gl.bufferSubData(gl.ARRAY_BUFFER,0,instanceScratch20.subarray(0,total));
+  return slot.vbo
+ }
  const groupLit17=uniform('grouped17'),groupShadow17=gl.getUniformLocation(shadowProgram,'grouped17');
  function meshBuffer17(mesh){
   let item=resident17.get(mesh);if(item){resident17.delete(mesh);resident17.set(mesh,item);return item}
@@ -715,23 +762,25 @@ function gpuRenderer(surface){
  function basePointers17(buffer){
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
  }
- function drawGroups17(groups,target){
+ function drawGroups17(groups,target,instanceVbo17){
   if(!groups.length)return;
   gl.uniform1i(target,1);gl.enableVertexAttribArray(2);gl.enableVertexAttribArray(3);
   gl.vertexAttribDivisor(2,1);gl.vertexAttribDivisor(3,1);
   for(const b of groups){
    basePointers17(meshBuffer17(b.mesh).buffer);
-   gl.bindBuffer(gl.ARRAY_BUFFER,instanceVbo17);gl.bufferData(gl.ARRAY_BUFFER,b.transforms,gl.STREAM_DRAW);
-   gl.vertexAttribPointer(2,4,gl.FLOAT,false,24,0);gl.vertexAttribPointer(3,2,gl.FLOAT,false,24,16);
+   gl.bindBuffer(gl.ARRAY_BUFFER,instanceVbo17);
+   gl.vertexAttribPointer(2,4,gl.FLOAT,false,24,b.offset20);gl.vertexAttribPointer(3,2,gl.FLOAT,false,24,b.offset20+16);
    gl.drawArraysInstanced(gl.TRIANGLES,0,b.mesh.length/4,b.transforms.length/6)
   }
   gl.vertexAttribDivisor(2,0);gl.vertexAttribDivisor(3,0);gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(3);gl.uniform1i(target,0)
  }
  const mobile=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;
  const profile=typeof location!=='undefined'?new URLSearchParams(location.search).get('quality'):null;
- const fullQuality=profile==='high',lowQuality=profile==='performance',limitQuality=lowQuality?.76:mobile?.86:1;
+ let fullQuality=profile==='high',lowQuality=profile==='performance',limitQuality=lowQuality?.76:mobile?.86:1;
+ let appliedGraphics20=-1;
  let last=-1,fit=null,quality=fullQuality?1:lowQuality?.70:mobile?.72:1,lastFrame=0,slow=0,fast=0,bufferIndex=0;
- const slots=[{vbo,allocated:0},{vbo:gl.createBuffer(),allocated:0}];
+ const slots=[{vbo,allocated:0},{vbo:gl.createBuffer(),allocated:0},{vbo:gl.createBuffer(),allocated:0}];
+ let average20=16.7,changed20=0;
  view3.directLighting15=true;view3.gpuInstances17=true;view3.smoothActors18=true;
  return function render(data,land,version){
   if(decoded18&&!textureReady18){
@@ -740,18 +789,34 @@ function gpuRenderer(surface){
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);
    const ext=gl.getExtension('EXT_texture_filter_anisotropic');
-   if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-   textureReady18=true;view3.cutout18=true;view3.texture18=true;decoded18=null;
+   if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+   textureReady18=true;appliedGraphics20=-1;view3.cutout18=true;view3.texture18=true;decoded18=null;
   }
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,materials18);
   gl.useProgram(program);gl.uniform1i(loc.textured18,textureReady18?1:0);
   const stamp=performance.now(),interval=lastFrame?stamp-lastFrame:16.7;lastFrame=stamp;
+  const prefs=typeof graphics20!=='undefined'?graphics20:null,target=1000/(prefs?.fps||60);
+  if(prefs&&appliedGraphics20!==graphicsRevision20){
+   appliedGraphics20=graphicsRevision20;fullQuality=!prefs.adaptive;limitQuality=prefs.scale/100;quality=limitQuality;slow=fast=0;average20=target;
+   const ext=gl.getExtension('EXT_texture_filter_anisotropic');
+   if(ext&&textureReady18)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min([0,2,8,16][prefs.texture],gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+  }
+  gl.uniform1f(loc.textureQuality20,prefs?.texture===1?1.9:prefs?.texture===2?1.22:1);
   // Native HD is preferred; sustained slow frame delivery chooses a stable
   // lower render target, leaving the HUD sharp at its original resolution.
   // Sampled over many frames so a single build or tab-switch can't trigger it.
-  if(!fullQuality&&interval>37&&interval<600){slow++;fast=0;if(slow>=28&&quality>.58){quality=Math.max(.58,quality*.86);slow=0}}
-  else if(!fullQuality&&interval<21){fast++;slow=0;if(fast>=180&&quality<limitQuality){quality=Math.min(limitQuality,quality/.86);fast=0}}
-  else {slow=Math.max(0,slow-1);fast=0}
+  if(interval>3&&interval<250){
+   average20+=(interval-average20)*.07;
+   if(average20>target*1.32){slow+=interval;fast=0}
+   else if(average20<target*1.10){fast+=interval;slow=0}
+   else{slow=Math.max(0,slow-interval);fast=0}
+   if(!fullQuality&&stamp-changed20>850&&slow>500&&quality>Math.min(.58,limitQuality)){
+    quality=Math.max(Math.min(.58,limitQuality),Math.round((quality-.10)*100)/100);slow=0;changed20=stamp
+   }else if(!fullQuality&&stamp-changed20>4000&&fast>5200&&quality<limitQuality){
+    quality=Math.min(limitQuality,Math.round((quality+.10)*100)/100);fast=0;changed20=stamp
+   }
+  }
+  view3.frameMs20=average20;view3.detailBudget20=(prefs?[.46,.72,1,1.3][prefs.actors]:1)*(fullQuality?1:clamp(quality,.58,1));
   view3.renderScale15=quality;
   const size=renderSize(Math.min(quality,rb/Math.max(canvas.width,canvas.height)));
   if(surface.width!==size.w||surface.height!==size.h){surface.width=size.w;surface.height=size.h}
@@ -772,7 +837,7 @@ function gpuRenderer(surface){
   }
   // Alternate between two streaming buffers so CPU uploads don't wait
   // on the most recently submitted draw using that same memory.
-  const slot=slots[bufferIndex=1-bufferIndex];
+  const slot=slots[bufferIndex=(bufferIndex+1)%slots.length];
   gl.bindBuffer(gl.ARRAY_BUFFER,slot.vbo);
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
   if(data.byteLength>slot.allocated){
@@ -786,35 +851,37 @@ function gpuRenderer(surface){
   gl.uniform4f(loc.street,...v.eye,perspective13()?1:0);gl.uniform2f(loc.lens,2*v.focal/sx,2*v.focal/sy);
   gl.uniform1f(loc.extent,shadowExtent());
   gl.uniform4f(loc.bounds,borderland.left,borderland.top,borderland.width,borderland.height);
-  const sun=shadowVector(),wet=typeof sky!=='undefined'?sky.wetness||sky.rain:s.weather==='Rain'?1:0;
+  const sun=shadowVector(),wet=typeof sky!=='undefined'?sky.wetness??sky.rain:s.weather==='Rain'?1:0;
   gl.uniform1f(loc.stamp,typeof sky!=='undefined'?sky.t:animClock);
-  gl.uniform1f(loc.mist,s.weather==='Mist'?1.44:.19+.50*wet);
+  gl.uniform1f(loc.mist,typeof sky!=='undefined'?.19+1.25*sky.fog:.19+.50*wet);
   gl.uniform1f(loc.wetness,wet);
   gl.uniform1f(loc.shadowPower,shadowStrength());
   gl.uniform2f(loc.sunLean,...sun);
   gl.uniform3f(loc.daylight,...lightTint());
   const atmosphere=typeof sky!=='undefined'?sky:{};
+  gl.uniform4f(loc.season20,...(atmosphere.season20||[1,0,0,0]));
   gl.uniform4f(loc.atmosphere18,atmosphere.cloud??.22,atmosphere.fog??0,atmosphere.aerosol??.00014,atmosphere.direct??shadowStrength());
   gl.uniform3f(loc.actualSun18,...(atmosphere.actualSun||[-sun[0],-sun[1],1]));
   gl.uniform3f(loc.horizon18,...(atmosphere.horizon||[.70,.79,.85]));
   gl.uniform3f(loc.zenith18,...(atmosphere.zenith||[.27,.47,.70]));
   gl.uniform1f(loc.skyFill18,atmosphere.skyFill??.39);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
-  const wantedShadow=Math.min(cap,!fullQuality&&(quality<.74||mobile)?1024:2048);
+  const wantedShadow=Math.min(cap,prefs?Math.min(prefs.shadows,!fullQuality&&quality<.70?1024:prefs.shadows):!fullQuality&&(quality<.74||mobile)?1024:2048);
   if(wantedShadow!==S){
    S=wantedShadow;gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,S,S,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
   }
   gl.bindTexture(gl.TEXTURE_2D,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(shadowProgram);gl.uniform1i(shadowTex18,textureReady18?1:0);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
+  gl.useProgram(shadowProgram);gl.uniform4f(shadowSeason20,...(atmosphere.season20||[1,0,0,0]));gl.uniform1i(shadowTex18,textureReady18?1:0);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
   const first=Math.min(data.length/4,view3.shadowFirst15||0);
   const groups17=M.groups17();
+  const packed20=packGroups20(groups17);basePointers17(slot.vbo);
   gl.uniform1i(groupShadow17,0);gl.drawArrays(gl.TRIANGLES,first,data.length/4-first);
-  drawGroups17(groups17,groupShadow17);
+  drawGroups17(groups17,groupShadow17,packed20);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,depth);
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(.52,.62,.61,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(program);gl.uniform1i(groupLit17,0);basePointers17(slot.vbo);
-  gl.drawArrays(gl.TRIANGLES,0,data.length/4);drawGroups17(groups17,groupLit17)
+  gl.drawArrays(gl.TRIANGLES,0,data.length/4);drawGroups17(groups17,groupLit17,packed20)
  }
 }
 function shadowExtent(){
@@ -836,11 +903,13 @@ function renderSize(factor=1){
 function softRenderer(surface){
  const c=surface.getContext('2d',{alpha:false});
  let last=-1,tex,iw,ih,img,pixels,depth,materials,w,h;
- let quality=1,avg=0,frames=0;
+ let quality=1,avg=0,frames=0,lastFrame20=0;
  const S=1024,shadowZ=new Float32Array(S*S);
  return function render(data,land,version){
-  const start=performance.now();
-  let full=renderSize(Math.min(1,1920/canvas.width,1080/canvas.height)*quality),u=full.w/sx,size=full.w,height=full.h;
+  const start=performance.now(),frameTime=lastFrame20?start-lastFrame20:16.7;lastFrame20=start;
+  if(frameTime>0&&frameTime<1000)view3.frameMs20=(view3.frameMs20||frameTime)*.90+frameTime*.10;
+  const requested=typeof graphics20!=='undefined'?graphics20.scale/100:1;view3.renderScale15=Math.min(quality,requested);
+  let full=renderSize(Math.min(1,1920/canvas.width,1080/canvas.height)*Math.min(quality,requested)),u=full.w/sx,size=full.w,height=full.h;
   view3.renderWidth=size;view3.renderHeight=height;
   if(w!==size||h!==height){
    surface.width=w=size;surface.height=h=height;
@@ -853,7 +922,7 @@ function softRenderer(surface){
   const v=view3,perspective=perspective13(),focal=v.focal*u,A=v.cos,B=v.sin,U=v.up,T=v.back,offX=cam.x-borderland.left,offY=cam.y-borderland.top,Z=v.z,
    tsX=iw/borderland.width,tsY=ih/borderland.height;
   const shadowScale=S/(2*shadowExtent()),scale=zoom*u,sun=shadowVector(),power=shadowStrength();
-  const wet=typeof sky!=='undefined'?sky.wetness||sky.rain:s.weather==='Rain'?1:0;
+  const wet=typeof sky!=='undefined'?sky.wetness??sky.rain:s.weather==='Rain'?1:0;
   const stamp=typeof sky!=='undefined'?sky.t:animClock;
   const colors=new Uint32Array(data.buffer);
   pixels.fill(0xffa39a97);

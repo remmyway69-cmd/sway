@@ -27,11 +27,11 @@ if(!process.env.BOOT_ONLY)vm.runInNewContext(src+'\n('+verify.toString()+')()',{
 function verify(){
  s=pitchedBattle();s.hero=newTraveller();resetMotion();climateFrame(.1,Date.parse('2026-07-18T16:00:00Z'));
  // Even a smaller CSS viewport has an HD backing store, preserving aspect.
- for(let [w,h,dpr] of [[1920,1080,1],[1280,720,1],[1280,800,1],[1920,1080,2]]){
+ for(let [w,h,dpr] of [[1920,1080,1],[1280,720,1],[1280,800,1],[1920,1080,2],[3440,1440,1],[1720,720,1]]){
   innerWidth=w;innerHeight=h;devicePixelRatio=dpr;resize();
   assert(canvas.width>=1920&&canvas.height>=1080);
   assert(Math.abs(canvas.width/canvas.height-w/h)<.005);
-  assert(renderSize().w===canvas.width)
+  assert(renderSize().w===canvas.width);if(w/h>=2.15){assert.equal(canvas.width,3440);assert.equal(canvas.height,1440)}
  }
  innerWidth=1920;innerHeight=1080;devicePixelRatio=1;resize();
  // Flat/walkable ground, variable yaw and pitch.
@@ -129,7 +129,11 @@ async function pageHarness(mode){
  const drop=inventory19.pile(s,s.hero,{wood:9,food:4});issue('inv19hero:collect:'+drop.id);assert.equal(inventory19.sum(inventory19.cargo(s,'host')),13);
  issue('inv19hero:deposit:'+source.id);assert(inventory19.sum(inventory19.cargo(s,'host'))<13);
  issue('back');const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
- issue('main13');assert.equal(location.href,'menu.html?v=19');
+ issue('graphics20');assert(el('graphicsDialog20').open);assert(el('graphicsDialog20').innerHTML.includes('Shadow resolution'));el('graphicsDialog20').close();
+ setGraphics20(graphicsPresets20.low);assert.equal(graphics20.fps,30);assert.equal(canvas.height,720);setGraphics20(graphicsPresets20.high);
+ innerWidth=3440;innerHeight=1440;resize();assert.equal(canvas.width,3440);assert.equal(canvas.height,1440);
+ innerWidth=1280;innerHeight=720;resize();
+ issue('main13');assert.equal(location.href,'menu.html?v=20');
  issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
  assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
  issue('resume');assert(!modal);
@@ -148,7 +152,10 @@ async function pageHarness(mode){
   issue('raids');assert(panel==='raids');
   const c=raidCamps(s).find(o=>o.x<-W);issue('raidFocus:'+c.id);
   assert(dist(cam,c)<10);frame(72);assert(M.count()>1000);
-  issue('home');issue('wander');assert(exploring);issue('wander');assert(!exploring);
+  issue('home');issue('wander');assert(exploring&&!view3.street,'selection starts overhead');
+  issue('pitch');assert(view3.street&&!view3.firstPerson20);issue('pitch');assert(view3.street&&view3.firstPerson20);
+  const eye=view3.eye.slice();assert(eye.every(Number.isFinite));assert(Math.hypot(eye[0]-s.hero.x,eye[1]-s.hero.y)<5);
+  issue('pitch');assert(!view3.street&&!view3.firstPerson20);issue('wander');assert(!exploring);
  }
  issue('build');if(panel!=='build')issue('build');issue('buildTab:roads');issue('place:track');issue('layoutMode14:curve');const oldRoads=roadArray12(s).length;
  assert(layoutInput14({x:1000,y:1250},false,false));assert(layoutDraft14.a&&!layoutDraft14.b);

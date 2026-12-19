@@ -40,6 +40,14 @@ function solarSky(epoch,zone=0){
 function skyPrefs(){try{localStorage.setItem('thornmere.sky',JSON.stringify({live:liveSky,zone:skyZone}))}catch(_){};skyMinute=-1;if(typeof lastDraw!=='undefined')lastDraw=''}
 function skyToggle(){liveSky=!liveSky;skyPrefs();note(liveSky?'Real-world daylight enabled':'Always-day game lighting');}
 function skyCycle(){skyZone=(skyZone+1)%skyZones.length;skyPrefs();note(skyNames[skyZone]+' US time')}
+function seasonMix20(g){
+ // The final three calendar days ease into the next season; no abrupt
+ // change at midnight, and a cyclic blend from winter into spring.
+ const day=Math.max(0,(Number(g.day)||1)-1+Math.max(0,Math.min(1,(Number(g.time)||0)/10)));
+ const phase=(day%40)/10,q=Math.floor(phase),k=smoothSky((phase-q-.70)/.30);
+ const weights=[0,0,0,0];weights[q]=1-k;weights[(q+1)%4]=k;
+ return weights
+}
 function climateFrame(dt,epoch=Date.now()){
  const minute=Math.floor(epoch/60000);
  if(clockCacheMinute!==minute||clockCacheZone!==skyZone){
@@ -63,7 +71,10 @@ function climateFrame(dt,epoch=Date.now()){
  const t=sky.motionT,variation=.08*Math.sin(t*.035)+.04*Math.sin(t*.078+.9);
  const cloudTarget=storm?.91:snow?.77:s.weather==='Mist'?.67:s.weather==='Frost'?.32:.21+variation;
  const mistTarget=s.weather==='Mist'?.88:storm?.24:snow?.18:s.weather==='Frost'?.24:.045+.10*(1-sky.light);
- const smooth=1-Math.exp(-delta*1.6),gradual=1-Math.exp(-delta*.65);
+ const smooth=1-Math.exp(-delta*1.20),gradual=1-Math.exp(-delta*.40);
+ const seasonal=seasonMix20(s);
+ if(!sky.season20)sky.season20=seasonal;
+ else for(let i=0;i<4;i++)sky.season20[i]+=(seasonal[i]-sky.season20[i])*(1-Math.exp(-delta*.85));
  sky.cloud+=(cloudTarget-sky.cloud)*gradual;
  sky.fog+=(mistTarget-sky.fog)*gradual;
  sky.rain+=(Number(storm)-sky.rain)*smooth;sky.snow+=(Number(snow)-sky.snow)*smooth;

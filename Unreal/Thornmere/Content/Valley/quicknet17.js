@@ -11,7 +11,7 @@ function quickRoom17(input){
 }
 function quickId17(code){return quickPrefix17+code.toLowerCase()}
 function quickLink17(code,mode,base=location.href){
- const u=new URL(base);u.searchParams.set('mode','realm');u.searchParams.set('v','19');u.searchParams.set('online',mode==='duel'?'pvp':'coop');
+ const u=new URL(base);u.searchParams.set('mode','realm');u.searchParams.set('v','20');u.searchParams.set('online',mode==='duel'?'pvp':'coop');
  u.searchParams.delete('menu');u.searchParams.delete('start');u.hash='room='+code;return u.href
 }
 function loadPeer17(){
@@ -96,6 +96,6 @@ async function quickGuest17(name,code,mode){
   if(netState!==room||room.ready)return;
   room.status='Could not join room: '+String(err?.message||'network error').slice(0,130)+'. Confirm the host is online and the code is current.';netRefreshLobby()
  });
- setTimeout(()=>{if(netState===room&&!room.ready&&!room.peer.open){room.status='Still waiting for the host. Confirm both players use V19, then retry or use Manual connection.';netRefreshLobby()}},20000)
+ setTimeout(()=>{if(netState===room&&!room.ready&&!room.peer.open){room.status='Still waiting for the host. Confirm both players use V20, then retry or use Manual connection.';netRefreshLobby()}},20000)
 }
 if(typeof module!=='undefined')module.exports={quickRoom17,quickId17,quickLink17,quickAdapter17};

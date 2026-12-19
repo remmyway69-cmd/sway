@@ -101,7 +101,7 @@ function wildHeroAction(g,h,kind='auto'){
  if(h.energy<cost)return 'Rest to recover stamina.';
  h.energy=clamp(h.energy-cost,0,100);h.mounted=false;h.vx=0;h.vy=0;h.stepping=false;h.running=false;
  h.heading=Math.atan2(target.y-h.y,target.x-h.x);
- h.wildAction={kind,time:0,duration:kind==='fish'?3.6:kind==='hunt'?1.42:1.32,target:{id:target.id,x:target.x,y:target.y},resolved:false};
+ h.wildAction={kind,time:0,duration:kind==='fish'?3.6:kind==='hunt'?1.42:2.40,target:{id:target.id,x:target.x,y:target.y},resolved:false};
  wildLocal(g,kind==='fish'?target:h,'',kind==='fish'?'splash':kind==='hunt'?'hunt':'rustle');
  return ''
 }
@@ -124,13 +124,17 @@ function wildHeroStep(g,h,dt){
   h.wildAction=null;h.wildCool=.4;return
  }
  h.vx=h.vy=0;h.stepping=false;
- a.time=Math.min(a.duration,a.time+dt);
+ const prev=a.time;a.time=Math.min(a.duration,a.time+dt);
+ if(a.kind==='harvest'){
+  for(const phase of [.33,.47,.60])if(prev<a.duration*phase&&a.time>=a.duration*phase)wildLocal(g,h,'','knife');
+  if(prev<a.duration*.81&&a.time>=a.duration*.81)wildLocal(g,h,'','pack')
+ }
  const target=a.kind==='fish'?wildFish(w,a.target.id):wildAnimal(w,a.target.id);
  if(target&&!a.resolved&&a.kind==='hunt'){
   a.target.x=target.x;a.target.y=target.y;
   h.heading=Math.atan2(target.y-h.y,target.x-h.x)
  }
- const contact=a.kind==='fish'?.85:a.kind==='hunt'?.64:.67;
+ const contact=a.kind==='fish'?.85:a.kind==='hunt'?.64:.76;
  if(!a.resolved&&a.time+1e-9>=a.duration*contact){
   a.resolved=true;
   if(a.kind==='hunt'){
@@ -140,8 +144,8 @@ function wildHeroStep(g,h,dt){
     if(!target.hp){
      target.clip='fall';target.phase=0;target.age=0;target.spent=false;
      w.totals.hunts++;wildLocal(g,h,wildSpecies[target.kind].name+' brought down. Approach and press K to collect the meat.');
-     wildLocal(g,target,'',target.kind==='deer'?'deer':'impact')
-    }else{target.goal={x:clamp(target.x+(target.x-h.x),borderland.left+40,borderland.right-40),y:clamp(target.y+(target.y-h.y),borderland.top+40,borderland.bottom-40)};wildLocal(g,h,'Wounded '+wildSpecies[target.kind].name.toLowerCase()+' · track it for another shot.');wildLocal(g,target,'','impact')}
+     wildLocal(g,target,'',target.kind);wildLocal(g,target,'','animalFall')
+    }else{target.goal={x:clamp(target.x+(target.x-h.x),borderland.left+40,borderland.right-40),y:clamp(target.y+(target.y-h.y),borderland.top+40,borderland.bottom-40)};wildLocal(g,h,'Wounded '+wildSpecies[target.kind].name.toLowerCase()+' · track it for another shot.');wildLocal(g,target,'',target.kind)}
    }else wildLocal(g,h,'The animal slipped out of bow range.')
   }else if(a.kind==='fish'){
    if(target&&target.stock>0&&wildDist(h,wildBank(target,h))<=85){
@@ -207,9 +211,17 @@ function wildMoveAnimal(g,w,a,dt,threats){
   const dAngle=i===0?0:(i%2?1:-1)*Math.ceil(i/2)*.62,heading=angle+dAngle,advance=Math.min(d,(run?info.run:info.walk)*dt);
   const x=a.x+Math.cos(heading)*advance,y=a.y+Math.sin(heading)*advance;
   if(!wildDry(g,x,y))continue;
-  a.x=x;a.y=y;a.heading=heading;moved=advance;break
+  const prior=Number.isFinite(a.heading)?a.heading:heading,turn=Math.atan2(Math.sin(heading-prior),Math.cos(heading-prior));
+  const next=prior+Math.max(-dt*9,Math.min(dt*9,turn));
+  a.heading=Math.atan2(Math.sin(next),Math.cos(next));a.x=x;a.y=y;moved=advance;break
  }
- if(moved){a.clip=run?'run':'walk';a.phase=(a.phase+moved/(a.kind==='hare'?12:run?34:24))%1}
+ if(moved){
+  a.clip=run?'run':'walk';
+  const seed=(Math.imul((a.id|0)+71,2246822519)>>>0),scale=19*(.88+(seed%121)/120*.23);
+  const height=a.kind==='boar'?.67:a.kind==='wolf'?.76:1;
+  const stride=a.kind==='hare'?(run?15:10):scale*height*(run?1.08/.43:.62/.68);
+  a.phase=(a.phase+moved/stride)%1
+ }
  else{wildChooseAnimalGoal(g,w,a);a.clip='idle';a.phase=(a.phase+dt*.5)%1}
 }
 function wildCleanOrders(g,raw=g.npcWildOrders){

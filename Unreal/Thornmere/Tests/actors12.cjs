@@ -8,7 +8,7 @@ vm.runInNewContext(src+';\n('+verify.toString()+')()',{
 function verify(){
  let meshes=0,budget=[];
  const models=[['sovereign',''],['charger',''],['wright','carpenter'],['porter','fisher'],['porter','forester'],['porter','almoner'],['pikes',''],['redaxes',''],['bows','']];
- const clips=['idle','walk','run','carry','fall','attack','stun','loot','fish','bowAttack'];
+ const clips=['idle','walk','run','carry','fall','attack','stun','loot','fish','bowAttack','butcher','land','guard','hammer','chop','harvest','wave','jump'];
  const materials=new Set(),identity=new Set();
  for(let [kind,role] of models){
   let counts=[];

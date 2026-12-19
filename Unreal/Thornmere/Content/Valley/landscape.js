@@ -10,8 +10,10 @@ function resize(){
  // Full HD for ordinary landscape viewports, with the actual viewport aspect
  // ratio preserved. Backing sizes are independent of CSS size and browser DPI.
  // Limit pixels for very wide/very tall displays and 4K desktop scalability.
- const base=sx>=sy?Math.max(1920/sx,1080/sy):Math.max(1080/sx,1920/sy);
- ratio=Math.min(Math.max(base,Math.min(2,devicePixelRatio||1)),3840/sx,2160/sy,Math.sqrt(5.8e6/(sx*sy)));
+ const wide=sx/sy>=2.15&&sx>=1000;
+ const res=typeof graphics20!=='undefined'?graphics20.resolution:'auto';
+ const base=res!=='auto'?Number(res)/(sx>=sy?sy:sx):wide?Math.max(3440/sx,1440/sy):sx>=sy?Math.max(1920/sx,1080/sy):Math.max(1080/sx,1920/sy);
+ ratio=Math.min(res==='auto'?Math.max(base,Math.min(2,devicePixelRatio||1)):base,3840/sx,2160/sy,Math.sqrt((res==='2160'?8294400:5800000)/(sx*sy)));
  canvas.width=Math.ceil(sx*ratio);canvas.height=Math.ceil(sy*ratio);confine()
 }
 function confine(){

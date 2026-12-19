@@ -94,7 +94,8 @@ function mixSound(dt,force=false){
  const gust=typeof windAt==='function'?windAt(focus.x,focus.y):.7+.23*Math.sin(t*.49);
  const wet=typeof sky!=='undefined'?sky.rain:Number(rain);
  const nighttime=typeof sky!=='undefined'&&sky.light<.16&&typeof liveSky!=='undefined'&&liveSky;
- const leaves=clamp(gust*.069,.018,.18)*(winter?.53:1);
+ const snowBlend=typeof sky!=='undefined'?(sky.season20?.[3]??Number(winter)):Number(winter);
+ const leaves=clamp(gust*.069,.018,.18)*(1-.47*snowBlend);
  let layers=[.036+gust*.048+(winter?.022:0),flow*.084,wet*.061+leaves*.17,wet*.40,leaves];
  const pan=typeof sky!=='undefined'&&typeof view3!=='undefined'?clamp((sky.dx*view3.cos-sky.dy*view3.sin)*gust*.30,-.67,.67):0;
  soundState.layers.forEach(({gain,filter,pan:p},i)=>{
@@ -126,6 +127,7 @@ const fieldSound=(()=>{
   victory:[4.7,.65,3.5,5],defeat:[4.7,.60,3.5,5],
   hunt:[.65,.36,.18,2],deer:[.89,.32,.7,2],
   splash:[.78,.35,.19,2],fish:[1.2,.40,.35,3],
+  knife:[.43,.24,.18,1],pack:[.74,.30,.22,2],cloth:[.37,.13,.13,0],boar:[.84,.32,.65,2],wolf:[1.23,.32,.75,2],hare:[.42,.17,.55,1],animalFall:[.62,.34,.22,2],
   build:[.88,.38,.20,2],complete:[1.73,.46,.42,4],upgrade:[2.10,.49,.45,4]
  };
  const takesFor=kind=>kind==='grunt'||kind==='hurt'?5:cues[kind][3]>=4?1:2;
@@ -418,6 +420,20 @@ const fieldSound=(()=>{
    case 'rustle':
     grit(0,1950,11000,.51,.055,.126);flecks(.013,.29,63,2800,13600,.53);
     break;
+   case 'knife':
+    grit(.006,660,7900,.52,.032,.017);mode(.014,1980*f,.24,.024);grit(.12,290,2200,.30,.028,.035);break;
+   case 'pack':
+    grit(.005,360,2500,.38,.10,.06);flecks(.04,.49,35,1100,7500,.46);knock(.39,176*f,.44);break;
+   case 'cloth':
+    grit(0,400,2900,.38,.060,.05);flecks(.06,.19,15,1400,5500,.24);break;
+   case 'boar':
+    vocal(.015,.31,108*f,.63,.85);vocal(.32,.29,124*f,.74,.59);grit(.01,120,1000,.23,.14,.04);break;
+   case 'wolf':
+    vocal(.018,.84,213*f,.38,.78);mode(.035,395*f,.35,.24,-112,.022);grit(.28,300,4000,.32,.19,.02);break;
+   case 'hare':
+    vocal(.015,.19,585*f,.64,.58);grit(.041,1500,8500,.31,.052,.018);break;
+   case 'animalFall':
+    knock(.06,118*f,.68);mode(.052,74*f,.75,.078,38);grit(.15,850,6900,.52,.075,.04);break;
    case 'fuse':
     grit(0,2650,11200,.48,.08,.53);flecks(.005,.64,71,3600,12500,.53);
     break;
@@ -486,7 +502,7 @@ const fieldSound=(()=>{
   limiter.connect(headroom);headroom.connect(audio.destination);bus.connect(limiter);
   // First-use sounds remain available immediately. Spread the rest across
   // spare frames so a large melee does not require a simultaneous bank bake.
-  const priority=['grunt','hurt','alarm','warhorn','victory','defeat','hunt','deer','splash','fish','build','upgrade','complete'];
+  const priority=['grunt','hurt','alarm','warhorn','victory','defeat','hunt','deer','boar','wolf','hare','animalFall','knife','pack','splash','fish','build','upgrade','complete'];
   const pending=[...priority,...Object.keys(cues).filter(k=>!priority.includes(k))]
    .flatMap(k=>Array.from({length:takesFor(k)},(_,i)=>k+i));
   function bake(){
@@ -502,7 +518,7 @@ const fieldSound=(()=>{
   // can restrict workers, so retain the single-cue idle queue there.
   if(typeof Worker!=='undefined'&&location.protocol!=='file:'){
    try{
-    const worker=new Worker('sound.js?v=12');
+    const worker=new Worker('sound.js?v=20');
     worker.onmessage=({data})=>{
      if(!data){worker.terminate();return}
      buffer(data.kind,data.take,data.samples)
@@ -528,14 +544,34 @@ const fieldSound=(()=>{
   const [duration,gain,interval,priority]=cues[kind],now=audio.currentTime;
   if(now-(last.get(kind)??-Infinity)<interval)return;
   let yaw=typeof view3!=='undefined'?view3.yaw||0:0;
-  let width=Math.max(100,sx/(2*zoom)),height=Math.max(94,sy/(2*zoom));
+  const walking=typeof exploring!=='undefined'&&exploring&&typeof s!=='undefined'&&s.hero;
+  const listener=walking?s.hero:cam;
+  let width=walking?190:Math.max(100,sx/(2*zoom)),height=walking?190:Math.max(94,sy/(2*zoom));
   let cs=Math.cos(yaw),sn=Math.sin(yaw);
-  const panAt=(X,Y)=>clamp(((X-cam.x)*cs-(Y-cam.y)*sn)/width,-.93,.93);
-  let dx=x-cam.x,dy=y-cam.y,right=dx*cs-dy*sn,forward=dy*cs+dx*sn;
-  let d=Math.hypot(right/width,forward/height*(typeof view3!=='undefined'?view3.up||.73:.73));
+  const panAt=(X,Y)=>clamp(((X-listener.x)*cs-(Y-listener.y)*sn)/width,-.93,.93);
+  let dx=x-listener.x,dy=y-listener.y,right=dx*cs-dy*sn,forward=dy*cs+dx*sn;
+  let d=Math.hypot(right/width,forward/height*(walking?1:typeof view3!=='undefined'?view3.up||.73:.73));
   const radius=kind==='warhorn'||kind==='alarm'?6:priority>=4?3.6:priority>=2?1.94:1.56;
   if(!Number.isFinite(d)||d>=radius)return;
-  const fade=Math.min(1,(radius-d)*1.67)/(1+d*d*(priority>=4?.37:.98));
+  let fade=Math.min(1,(radius-d)*1.67)/(1+d*d*(priority>=4?.37:.98));
+  const footsteps=['grass','sand','mud','snow','stone','boards','hoof','cloth'].includes(kind),work=['hammer','wood','saw','knife','rustle'].includes(kind);
+  if(!walking&&zoom<.8&&(footsteps||work))fade*=.54;
+  // Limit individual categories so dozens of walkers cannot swamp an alarm.
+  const same=[...voices].filter(v=>v.kind===kind);
+  if(same.length>=(footsteps?3:work?2:priority>=4?1:4)){
+   const distant=same.reduce((a,b)=>a.distance>b.distance?a:b);
+   if(distant.distance<=d)return;
+   distant.gain.gain.setTargetAtTime(0,now,.008);distant.source.stop(now+.025);voices.delete(distant)
+  }
+  let obstructed=false;
+  if(walking&&d>.16&&priority<4&&typeof plotBounds13==='function'){
+   const length=dx*dx+dy*dy||1;
+   for(const b of (s.sites||[])){
+    const t=((b.x-listener.x)*dx+(b.y-listener.y)*dy)/length;if(t<.07||t>.91)continue;
+    const [w,h]=plotBounds13(b),X=listener.x+dx*t,Y=listener.y+dy*t;
+    if(Math.abs(X-b.x)<w&&Math.abs(Y-b.y)<h){obstructed=true;fade*=.45;break}
+   }
+  }
   if(voices.size>=24){
    let oldest;
    for(const v of voices)if(!oldest||v.priority<oldest.priority)oldest=v;
@@ -556,12 +592,12 @@ const fieldSound=(()=>{
    panner.connect(g)
   }
   let filter;
-  if(d>.65){
-   filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.max(350,10500/(1+d*d));
+  if(d>.65||obstructed){
+   filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.max(350,(obstructed?1650:10500)/(1+d*d));
    source.connect(filter);filter.connect(panner||g)
   }else source.connect(panner||g);
   g.connect(bus);
-  const voice={priority,gain:g,source};
+  const voice={priority,gain:g,source,kind,distance:d};
   voices.add(voice);
   source.onended=()=>{voices.delete(voice);g.disconnect();source.disconnect();if(panner)panner.disconnect();if(filter)filter.disconnect()};
   source.start();
@@ -577,7 +613,7 @@ function groundSound(h){
 function foley(kind,x,y,tx,ty){
  if(kind==='step'){
   const material=groundSound({x,y,ground:roadNear(x,y)?'Road':s.weather==='Snow'?'Snow':s.weather==='Rain'?'Mud':Math.abs(x-river(y))<87?'Sand':'Grass'});
-  return fieldSound.play(material,x,y,tx,ty,.42)
+  return fieldSound.play(material,x,y,tx,ty,.32)
  }else return fieldSound.play(kind,x,y,tx,ty)
 }
 // Listener-relative outcome cue; the result must be audible even when the
@@ -589,7 +625,7 @@ function footfall(event,h){
  if(!audio||muted||!soundState.ready||!volume)return;
  const {x,y,mounted}=h,landing=event==='land';
  if(landing)fieldSound.play('land',x,y);
- if(mounted)fieldSound.play('hoof',x,y);
+ if(mounted)fieldSound.play('hoof',x,y);else if(h.running&&Math.random()<.35)fieldSound.play('cloth',x,y,null,null,.70);
  fieldSound.play(groundSound(h),x,y,null,null,mounted?.73:landing?1.24:h.running?1:.85)
 }
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{

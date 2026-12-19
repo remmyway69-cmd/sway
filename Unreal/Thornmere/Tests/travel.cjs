@@ -12,7 +12,7 @@ function verify(){
  }
  for(let y of ford)for(let direction of [-1,1])for(let riding of [false,true]){
   let x=river(y),h=hero(x-125*direction,y,riding);
-  drive(h,riding?280:490,direction);
+  drive(h,riding?280:850,direction);
   assert((h.x-x)*direction>110,'Bridge '+y+' direction '+direction+' · '+h.x);
   assert.equal(h.y,y)
  }
@@ -30,7 +30,7 @@ function verify(){
  let ice={...start};drive(start,120);env.weather='Frost';drive(ice,120);assert(ice.x>start.x&&ice.vx===0);
  env.weather='Clear';h=hero(0,0);assert(vault(h));assert(!vault(h));drive(h,36);assert(h.z>8);drive(h,58);assert.equal(h.z,0);
  env.near=spatial([{x:30,y:0,w:2,d:40,rail:true}]);
- h=drive(hero(0,0),120,1);assert(h.x<=23);h=drive(hero(-16,0),40,1);vault(h);drive(h,120,1);assert(h.x>40);
+ h=drive(hero(0,0),120,1);assert(h.x<=23);h=drive(hero(-35,0),54,1,0,true);vault(h);drive(h,120,1,0,true);assert(h.x>40);
  env.near=spatial([{tree:14,s:100,x:50,y:0}]);assert(drive(hero(0,0),120,1).x<45);
  env.near=()=>[];env.sites=[{x:130,y:40,k:'hall',lv:1}];
  h=drive(hero(0,40,true),180,1);assert(h.x<=44.001);drive(h,36,1,1);assert(h.y>40&&h.x<=44.001);

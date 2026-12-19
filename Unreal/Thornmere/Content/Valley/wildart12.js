@@ -13,10 +13,17 @@ const faunArt12=(()=>{
   const scale=(Number.isFinite(a.size)&&a.size>0?a.size:19)*(kind==='hare'?.83:.88+u*.23);
   const z=groundZ(a.x,a.y),heading=a.heading||0;
   M.base(a.x,a.y,z,heading,scale);
-  const sideRoll=dead?smooth(t)*1.53:0,cs=Math.cos(sideRoll),sn=Math.sin(sideRoll);
+  const fallProgress=dead?smooth((t-.12)/.72):0;
+  const sideRoll=dead?fallProgress*1.56+.10*Math.sin(t*Math.PI*5)*(1-fallProgress):0,cs=Math.cos(sideRoll),sn=Math.sin(sideRoll);
+  const noseDown=dead?.29*Math.sin(Math.PI*cl(t/.62))*(1-fallProgress):0;
   const baseLift=(kind==='hare'?.20:kind==='deer'?.33:.31)*sn;
-  const n=detail===2?7:detail?5:4,ring=detail===2?10:detail?8:6;
-  function pose(P){return dead?[P[0],P[1]*cs-P[2]*sn,Math.max(.018,baseLift+P[1]*sn+P[2]*cs)]:P}
+  const n=detail>=3?10:detail>=2?8:detail?5:4,ring=detail>=3?18:detail>=2?12:detail?8:6;
+  function pose(P){
+   if(!dead)return P;
+   const x=P[0]*Math.cos(noseDown)+P[2]*Math.sin(noseDown),z=P[2]*Math.cos(noseDown)-P[0]*Math.sin(noseDown);
+   const drop=.15*Math.sin(Math.PI*cl(t/.80))*(1-fallProgress);
+   return [x,P[1]*cs-z*sn,Math.max(.018,baseLift+P[1]*sn+z*cs-drop)]
+  }
   function face(A,B,C,c){M.face(pose(A),pose(B),pose(C),c)}
   function quad(A,B,C,D,c){face(A,B,C,c);face(A,C,D,c)}
   function bone(A,B,r,c,end=r,sides=n){M.rod(pose(A),pose(B),r,c,end,sides)}
@@ -24,9 +31,18 @@ const faunArt12=(()=>{
   // An irregular, rounded mesh with cross-sections along the spine.
   // Real side profiles survive orbiting and zooming instead of billboard fur.
   function shell(P,rx,ry,rz,c,belly=c,pitch=0,sides=ring){
-   const count=detail===2?6:detail?4:3,cp=Math.cos(pitch),sp=Math.sin(pitch);
+   const count=detail>=3?10:detail>=2?7:detail?4:3,cp=Math.cos(pitch),sp=Math.sin(pitch);
    function pt(x,y,z){return shift(P,x*cp-z*sp,y,z*cp+x*sp)}
    const left=pt(-rx,0,0),right=pt(rx,0,0);let last=null;
+   function normal(A){
+    const x=A[0]-P[0],y=A[1]-P[1],z=A[2]-P[2],nx=(x*cp+z*sp)/(rx*rx),nz=(z*cp-x*sp)/(rz*rz);
+    const n=[nx*cp-nz*sp,y/(ry*ry),nz*cp+nx*sp],len=Math.hypot(...n)||1;
+    return dead?[n[0]/len,(n[1]*cs-n[2]*sn)/len,(n[1]*sn+n[2]*cs)/len]:n.map(v=>v/len)
+   }
+   function skin(A,B,C,c){
+    if(detail>0&&typeof M.smoothFace==='function')M.smoothFace(pose(A),pose(B),pose(C),normal(A),normal(B),normal(C),c,8);
+    else face(A,B,C,c)
+   }
    for(let j=1;j<=count;j++){
     const X=-1+j*2/(count+1),rad=Math.sqrt(1-X*X),cur=[];
     for(let k=0;k<sides;k++){
@@ -37,16 +53,16 @@ const faunArt12=(()=>{
      let m=(k+1)%sides;
      const light=.94+.10*((seed+j*17+k*23)%11)/10;
      const coat=tint(Math.cos((k+.5)*tau/sides)<-.38?belly:c,light);
-     if(last)quad(last[k],last[m],cur[m],cur[k],coat);
-     else face(left,cur[m],cur[k],coat)
+     if(last){skin(last[k],last[m],cur[m],coat);skin(last[k],cur[m],cur[k],coat)}
+     else skin(left,cur[m],cur[k],coat)
     }
     last=cur;
    }
-   for(let k=0;k<sides;k++)face(last[k],last[(k+1)%sides],right,tint(Math.cos((k+.5)*tau/sides)<-.38?belly:c,.98))
+   for(let k=0;k<sides;k++)skin(last[k],last[(k+1)%sides],right,tint(Math.cos((k+.5)*tau/sides)<-.38?belly:c,.98))
   }
   function pupil(P,side,r=.043){
    gem(P,r,r*.44,r,0x1e1c18,detail?5:4);
-   if(detail===2)gem(shift(P,.009,.019*side,.012),r*.24,r*.13,r*.24,0xe1d7bd,4)
+   if(detail>=2)gem(shift(P,.009,.019*side,.012),r*.24,r*.13,r*.24,0xe1d7bd,4)
   }
   // Tapered leaf earpiece folds in the middle and uses a separate inner tint.
   function ear(A,B,side,width,c,inner){
@@ -60,8 +76,10 @@ const faunArt12=(()=>{
   function stride(q,duty,length,lift){
    q=(q%1+1)%1;
    if(q<duty)return [length*(.5-q/duty),0];
-   const k=(q-duty)/(1-duty);
-   return [length*(-.5+smooth(k)),Math.sin(Math.PI*k)**2*lift]
+   const k=(q-duty)/(1-duty),v=-(1-duty)/duty;
+   // Hermite recovery with constant stance velocity at either contact.
+   const x=-.5+(3*k*k-2*k*k*k)+v*(k-3*k*k+2*k*k*k);
+   return [length*x,Math.sin(Math.PI*k)**2*lift]
   }
   function hinge(A,B,len,dir){
    const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],dis=dx*dx+dy*dy+dz*dz;
@@ -73,14 +91,15 @@ const faunArt12=(()=>{
   function leg(x,y,Z,fore,coat,low,dark,h=1,boar=false){
    const q=t+(run?(fore?.13:.58)+(y>0?.13:0):(fore?(y>0?.44:0):(y>0?.66:.22)));
    const [dx,lift]=walk?stride(q,run?.43:.68,(run?1.08:.62)*h,(run?.25:.15)*h):[0,0];
-   const hip=[x,y,Z],hoof=[x+(fore?.07:-.035)*h+dx,y,.065*h+lift],joint=hinge(hip,hoof,Math.hypot(Z-.04*h,dx)*.53,fore?-.64:.88);
+   const buckle=dead?smooth(t/.42):0,tremor=dead?Math.sin(t*21+y*4)*(1-fallProgress)*.05:0;
+   const hip=[x,y,Z-.10*buckle*h],hoof=[x+(fore?.07:-.035)*h+dx+(fore?-.24:.23)*buckle*h,y*(1+.25*buckle),.065*h+lift+.18*buckle*h+tremor],joint=hinge(hip,hoof,Math.hypot(Z-.04*h,dx)*.53,fore?-.64:.88);
    const fet=[joint[0]+(hoof[0]-joint[0])*.72,y,joint[2]+(hoof[2]-joint[2])*.73];
    bone(hip,joint,(fore?.084:.114)*h,coat,.055*h);
    if(detail&&!fore)gem(shift(hip,-.02,0,-.045),.13*h,.095*h,.16*h,coat);
    bone(joint,detail?fet:hoof,.058*h,low,.041*h);
    if(detail)bone(fet,hoof,.042*h,low,.04*h);
    gem(shift(hoof,.032*h,0,-.023*h),.08*h,.05*h,.052*h,dark,4);
-   if(boar&&detail===2)face(shift(hoof,.07*h,0,-.04*h),shift(hoof,.10*h,0,-.025*h),shift(hoof,.03*h,0,.035*h),0xc0ae98)
+   if(boar&&detail>=2)face(shift(hoof,.07*h,0,-.04*h),shift(hoof,.10*h,0,-.025*h),shift(hoof,.03*h,0,.035*h),0xc0ae98)
   }
   function tail(A,B,c,r){
    const mid=shift(A,(B[0]-A[0])*.46,(B[1]-A[1])*.46,(B[2]-A[2])*.46);
@@ -114,7 +133,7 @@ const faunArt12=(()=>{
     }
    }
    tail([-.67,0,body+.16],[-.87,tailWave*.24,body+.10+tailWave*.15],tan,.067);
-   if(detail===2&&seed%3===0){
+   if(detail>=2&&seed%3===0){
     for(let side of [-1,1])for(let k=0;k<7;k++){
      const X=-.55+k*.15,Z=body+.12+.06*Math.sin(k*2);
      face([X-.036,side*.25,Z],[X+.039,side*.251,Z-.013],[X+.01,side*.252,Z+.046],0xd8c1a0)
@@ -138,9 +157,9 @@ const faunArt12=(()=>{
     ear(shift(head,-.101,.103*side,.145),shift(head,-.19,side*.238,.333+.018*nod),side,.085,coat,0x9d745d);
     if(detail){const A=shift(snout,.01,.116*side,-.058),B=shift(snout,.111,.142*side,-.025),C=shift(snout,.135,.159*side,.091);bone(A,B,.035,0xe3d7b9,.025,5);bone(B,C,.026,0xf0dfbd,.004,5)}
    }
-   if(detail)for(let j=0;j<(detail===2?12:7);j++){
+   if(detail)for(let j=0;j<(detail>=2?12:7);j++){
     const x=.41-j*.088,h=body+.29+.088*Math.sin(j*.47),s=.085+.04*((seed+j)%3);
-    face([x-.06,-.047,h],[x+.013,.016,h+s*.97],[x+.05,.044,h-.003],tint(coat,.58));if(detail===2)face([x-.05,.043,h],[x+.014,-.016,h+s],[x+.052,-.04,h],tint(coat,.72))
+    face([x-.06,-.047,h],[x+.013,.016,h+s*.97],[x+.05,.044,h-.003],tint(coat,.58));if(detail>=2)face([x-.05,.043,h],[x+.014,-.016,h+s],[x+.052,-.04,h],tint(coat,.72))
    }
    const A=[-.57,0,body+.01],B=[-.73,tailWave*.46,body+.09],C=[-.83,.055+tailWave*.58,body+.16],D=[-.728,.08+tailWave*.53,body+.22];
    bone(A,B,.045,coat,.032,4);bone(B,C,.029,coat,.023,4);bone(C,D,.023,coat,.015,4);
@@ -166,7 +185,7 @@ const faunArt12=(()=>{
     const wrist=[.26-extension*.5,side*.11,.052+hop*.52];
     bone([.16,side*.11,body-.05],[.215,side*.11,.18+hop*.75],.05,fur,.040);
     bone([.215,side*.11,.18+hop*.75],wrist,.04,fur,.032);gem(shift(wrist,.035,0,-.019),.057,.034,.03,belly,4);
-    if(detail===2)for(let k=0;k<3;k++)bone(shift(muzzle,.02,side*.064,k*.021-.019),shift(muzzle,.06-k*.02,side*(.16+.035*k),.015*k-.007),.004,0xeee4c7,.002,3)
+    if(detail>=2)for(let k=0;k<3;k++)bone(shift(muzzle,.02,side*.064,k*.021-.019),shift(muzzle,.06-k*.02,side*(.16+.035*k),.015*k-.007),.004,0xeee4c7,.002,3)
    }
    gem([-.40,0,body+.074],.093,.09,.099,belly,detail?7:5);
    return
@@ -187,7 +206,7 @@ const faunArt12=(()=>{
   for(let side of [-1,1]){
    pupil(shift(head,.092,side*.145,.053),side,.04);
    ear(shift(head,-.103,side*.088,.126),shift(head,-.124,side*.161,.344+.018*nod),side,.091,back,0x9a8276);
-   if(detail===2){face(shift(neckHead,-.23,side*.15,.058),shift(neckHead,.14,side*.23,.07),shift(neckHead,-.13,side*.26,-.19),tint(coat,.83));if(run)gem(shift(muzzle,.06,side*.054,-.092),.069,.035,.025,0xa85954,4)}
+   if(detail>=2){face(shift(neckHead,-.23,side*.15,.058),shift(neckHead,.14,side*.23,.07),shift(neckHead,-.13,side*.26,-.19),tint(coat,.83));if(run)gem(shift(muzzle,.06,side*.054,-.092),.069,.035,.025,0xa85954,4)}
   }
   const A=[-.58,0,body+.11],B=[-.83,tailWave*.25,body+.055],C=[-1.02,tailWave*.6,body-(run?-.04:.12)];
   bone(A,B,.118,coat,.096,detail?6:4);bone(B,C,.10,back,.025,detail?6:4);
@@ -210,7 +229,7 @@ function fish3D12(x,y,z,yaw,size,t,detail=1,seed=0){
  for(let s of [-1,1]){
   M.face([.09,s*.063,-.015],[-.085,s*.214,-.077],[-.07,s*.071,-.09],0xa3b7a9);
   M.gem(.204,s*.044,.034,.021,.016,.022,0x252920,4);
-  if(detail===2)M.face([.119,s*.071,.085],[.096,s*.073,-.045],[.121,s*.075,-.014],0x566b63)
+  if(detail>=2)M.face([.119,s*.071,.085],[.096,s*.073,-.045],[.121,s*.075,-.014],0x566b63)
  }
 }
 function ripple12(x,y,r,t,color=0xabc6bf,z=-3.68,steps=12){
@@ -228,11 +247,13 @@ function ripple12(x,y,r,t,color=0xabc6bf,z=-3.68,steps=12){
 function drawWildlife12(g){
  if(typeof wildlife12!=='function'||!g)return;
  const data=wildlife12(g);if(!data)return;
- const lod=zoom<.78?0:zoom<2.25?1:2;
+ const lod=zoom<.78?0:zoom<2.25?1:2,activeHarvest=new Set();
+ for(const h of [g.hero,...(data.workers||[])])if(h?.wildAction?.kind==='harvest')activeHarvest.add(h.wildAction.target.id);
  for(let a of data.animals||[]){
-  if(!a||a.spent===true||a.dead&&a.clip!=='fall'||!Number.isFinite(a.x+a.y)||!onScene(a.x,a.y,55))continue;
+  if(!a||a.spent===true&&!activeHarvest.has(a.id)||a.dead&&a.clip!=='fall'||!Number.isFinite(a.x+a.y)||!onScene(a.x,a.y,55))continue;
   if(zoom<.60&&(a.kind==='hare'||a.kind==='rabbit'))continue;
-  animal3D12(a,lod)
+  const distance=typeof view3!=='undefined'&&view3.street?Math.hypot(a.x-view3.eye[0],a.y-view3.eye[1]):Infinity;
+  animal3D12(a,typeof graphics20!=='undefined'&&graphics20.actors===0?Math.min(1,lod):distance<85?3:distance<200?2:lod)
  }
  if(zoom<.79)return;
  for(let f of data.fish||[]){
@@ -256,7 +277,7 @@ function wildlife3D(){if(typeof s!=='undefined')drawWildlife12(s)}
 function wildPose12(h){
  const a=h?.wildAction;if(!a||!(a.duration>0))return null;
  const phase=Math.max(0,Math.min(1,a.time/a.duration));
- return {clip:a.kind==='fish'?'fish':a.kind==='harvest'?'loot':'bowAttack',phase,weapon:a.kind==='fish'?'rod':a.kind==='harvest'?'sword':'bow'}
+ return {clip:a.kind==='fish'?'fish':a.kind==='harvest'?'butcher':'bowAttack',phase,weapon:a.kind==='fish'?'rod':a.kind==='harvest'?'knife':'bow'}
 }
 function fishPose12(t,side=1){
  const lift=Math.sin(Math.PI*t)**3*.17,cast=t<.25?Math.sin(t*Math.PI*4)*.23:0;
@@ -283,7 +304,7 @@ function drawWildAction12(h,detail=1){
   }
  }
  if(!target||!Number.isFinite(target.x+target.y))return;
- const t=pose.phase,scale=h.size||19,z=groundZ(h.x,h.y)+(h.z||0),a=h.heading||0,c=Math.cos(a),d=Math.sin(a);
+ const t=pose.phase,scale=h.size||16.5,z=groundZ(h.x,h.y)+(h.z||0),a=h.heading||0,c=Math.cos(a),d=Math.sin(a);
  const world=P=>[h.x+scale*(P[0]*c-P[1]*d),h.y+scale*(P[0]*d+P[1]*c),z+P[2]*scale];
  if(action.kind==='fish'){
   const tip=world(fishRodPoints12(t).at(-1)),end=[target.x,target.y,-3.46+.29*Math.sin(t*Math.PI*12)];

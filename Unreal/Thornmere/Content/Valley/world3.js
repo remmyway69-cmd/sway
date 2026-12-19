@@ -22,19 +22,22 @@ function pin3(o){
 }
 function closeUp(o){return o===follow||o===s.hero&&exploring}
 function streetMode13(on){
- view3.street=!!on&&exploring;view3.vista=false;const vb=el('vista13');if(vb)vb.classList.remove('active');
- if(view3.street){
+ const v=view3,mode=on===true?1:Number(on)||0,old=v.firstPerson20?2:v.street?1:0;
+ v.street=mode>0&&exploring;v.firstPerson20=v.street&&mode===2;v.eyeReady20=false;v.boom20=undefined;
+ v.vista=false;const vb=el('vista13');if(vb)vb.classList.remove('active');
+ if(v.street){
   const h=s.hero;
-  turnTo=view3.yaw=Number.isFinite(h.heading)?-Math.PI*.5-h.heading:-Math.PI*.5;
-  tiltTo=view3.pitch=.095;center(h,4.3)
+  if(!old)turnTo=v.yaw=Number.isFinite(h.heading)?-Math.PI*.5-h.heading:-Math.PI*.5;
+  tiltTo=v.pitch=v.firstPerson20?.015:.13;center(h,4.3)
  }else{
-  tiltTo=view3.pitch=.827;pitchIndex=0;
-  if(exploring)center(s.hero,4.3)
+  tiltTo=v.pitch=.827;pitchIndex=0;if(exploring)center(s.hero,4.3)
  }
- const b=el('street13');if(b){b.classList.toggle('active',view3.street);b.textContent=view3.street?'Overhead · V':'Street · V'}
- document.body.classList.toggle('street13',view3.street);lastDraw='';
- orient()
+ const b=el('street13');if(b){b.classList.toggle('active',v.street);b.textContent=v.firstPerson20?'First person · V':v.street?'Third person · V':'Overhead · V'}
+ document.body.classList.toggle('street13',v.street);document.body.classList.toggle('firstPerson20',v.firstPerson20);
+ const lock=el('look20');if(lock)lock.hidden=!v.firstPerson20;if(!v.firstPerson20&&document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock();
+ lastDraw='';orient()
 }
+function cycleCamera20(){streetMode13(view3.firstPerson20?0:view3.street?2:1)}
 function vistaMode13(){
  if(exploring)endWalk();unpin3();view3.vista=!view3.vista;view3.street=false;
  tiltTo=view3.pitch=view3.vista?.35:.827;pitchIndex=0;
@@ -58,7 +61,7 @@ function nearDetail13(o,defaultDetail){
  return v.vista?(d<360?2:d<780?Math.min(1,defaultDetail):0):d<180?2:d<390?1:0
 }
 function camera3(dt){
- let v=view3;
+ let v=view3;v.cameraDt20=dt;
  v.yaw+=(turnTo-v.yaw)*(1-Math.exp(-dt*14));v.pitch+=(tiltTo-v.pitch)*(1-Math.exp(-dt*10));
  if(Math.abs(v.yaw-turnTo)<.0004)v.yaw=turnTo;
  if(Math.abs(v.pitch-tiltTo)<.0004)v.pitch=tiltTo;
@@ -71,7 +74,7 @@ function camera3(dt){
  confine();orient()
 }
 function begin3(){
- follow=prevFollow=null;view3.street=false;view3.vista=false;el('vista13')?.classList.remove('active');document.body.classList.remove('street13');const streetButton=el('street13');if(streetButton){streetButton.classList.remove('active');streetButton.textContent='Street · V'};turnTo=view3.yaw=-.29;tiltTo=view3.pitch=.827;pitchIndex=0;
+ follow=prevFollow=null;view3.street=false;view3.firstPerson20=false;view3.eyeReady20=false;view3.vista=false;el('vista13')?.classList.remove('active');document.body.classList.remove('street13');const streetButton=el('street13');if(streetButton){streetButton.classList.remove('active');streetButton.textContent='Overhead · V'};turnTo=view3.yaw=-.29;tiltTo=view3.pitch=.827;pitchIndex=0;
  s.hero.style=Number.isInteger(s.hero.style)&&s.hero.style>=0&&s.hero.style<4?s.hero.style:0;
  s.warSeed??=(Math.random()*4294967296)>>>0;
  if(!s.forts)s.forts=[];if(s.hero&&!s.hero.weapon)s.hero.weapon='sword';
@@ -86,8 +89,8 @@ function special3(cmd,arg){
  case 'multiPlot13':multiPlot13=!multiPlot13;if(panel==='build')refresh(true);note(multiPlot13?'Multi-build: drag a rectangle (up to 16 plots)':'Single building placement');break;
  case 'turnL':case 'turnR':turnTo+=(cmd==='turnL'?-1:1)*Math.PI/6;break;
  case 'vista13':vistaMode13();break;
- case 'street13':if(!exploring)startWalk();else streetMode13(!view3.street);break;
- case 'pitch':if(view3.vista){pitchIndex=(pitchIndex+1)%3;tiltTo=[.35,.55,.78][pitchIndex];break}if(exploring){streetMode13(!view3.street);break}pitchIndex=(pitchIndex+1)%3;tiltTo=[.827,.488,1.234][pitchIndex];break;
+ case 'street13':if(!exploring){startWalk();if(exploring)streetMode13(1)}else cycleCamera20();break;
+ case 'pitch':if(view3.vista){pitchIndex=(pitchIndex+1)%3;tiltTo=[.35,.55,.78][pitchIndex];break}if(exploring){cycleCamera20();break}pitchIndex=(pitchIndex+1)%3;tiltTo=[.827,.488,1.234][pitchIndex];break;
  case 'heraldry':{
   s.hero.style=((s.hero.style||0)+1)%heraldry.length;note('Heraldry · '+heraldry[s.hero.style]);if(!exploring)startWalk();else walkHint();break
  }
@@ -177,7 +180,7 @@ function pickFort3(o){
 function stain(x,y,r,color,height=.41){
  let z=groundZ(x,y)+height;M.base(x,y,z);M.rod([0,0,0],[0,0,.19],r,color,r,9)
 }
-function drawSoldiers3(){
+function drawSoldiers3(dt=0){
  const all=detached.slice();
  for(let [u,g] of squads){
   if(!onScene(u.x,u.y,165))continue;
@@ -228,11 +231,11 @@ function drawSoldiers3(){
  }
  const crowd=visible.length>90;
  if(crowd)visible.sort((a,b)=>b.rank-a.rank||a.f.unit.id-b.f.unit.id||a.f.index-b.f.index);
- const highBudget=view3.software?20:46,nearBudget=view3.software?46:108,fullBudget=view3.software?75:170,tinyBudget=view3.software?135:320;
+ const budget=view3.detailBudget20||1,highBudget=view3.software?20:Math.round(32*budget),nearBudget=view3.software?46:Math.round(92*budget),fullBudget=view3.software?75:Math.round(155*budget),tinyBudget=view3.software?135:320;
  for(let i=0;i<visible.length;i++){
   const {f,z:baseZ,size}=visible[i];
   const preferred=size>=88?2:size>=58?1:size>=30?0:size>=15?-1:-2;
-  const detail=f===follow?2:crowd?Math.min(preferred,i<highBudget?2:i<nearBudget?1:i<fullBudget?0:i<tinyBudget?-1:-2):preferred;
+  const detail=f===follow?3:crowd?Math.min(preferred,i<highBudget?2:i<nearBudget?1:i<fullBudget?0:i<tinyBudget?-1:-2):preferred;
   let elapsed=animClock-f.strike,stun=animClock-f.hit,fallen=animClock-f.fall;
   let angle=f.heading,clip=f.stepping?'walk':'idle',phase=f.stepping?f.phase:(animClock*.55+f.phase)%1;
   if(fallen>=0){clip='fall';phase=Math.min(1,fallen/.59)}
@@ -241,7 +244,8 @@ function drawSoldiers3(){
   let z=baseZ;
   if(fallen>4)z-=(fallen-4)*14;
   if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
-  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,detail,f.index+f.unit.id);
+  const pose=poseActor20(f,clip,phase,dt);
+  actor3D(f.kind,f.x,f.y,z,angle,f.size,pose.clip,pose.phase,detail,f.index+f.unit.id,'','sword',null,pose);
   if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
   f.lastPhase=f.phase
  }
@@ -258,17 +262,28 @@ function drawChest3(b){
  }
  if(!active)M.gem(0,0,20+1.3*Math.sin(3*animClock),2.2,2.2,4.5,0xffd24b,4)
 }
-function hero3(){
- let h=s.hero;if(!onScene(h.x,h.y))return;
+const poseMemory20=new WeakMap();
+function poseActor20(o,clip,phase,dt){
+ let p=poseMemory20.get(o);const move=['walk','run','carry'].includes(clip);
+ if(!p){p={blend:move?1:0,run:clip==='run'?1:0,phase,clip};poseMemory20.set(o,p)}
+ const k=1-Math.exp(-Math.max(0,dt)*11);
+ p.blend+=(Number(move)-p.blend)*k;p.run+=(Number(clip==='run')-p.run)*k;
+ if(move){p.phase=phase;p.clip=clip}
+ if(!move&&clip==='idle'&&p.blend>.025)return {clip:p.clip,phase:p.phase,blend:p.blend,run:p.run};
+ return {clip,phase,blend:move?p.blend:1,run:p.run}
+}
+function hero3(dt=0){
+ let h=s.hero;if(!onScene(h.x,h.y)||exploring&&view3.firstPerson20)return;
  let m=h.mounted,clip='idle',phase=(animClock*.56)%1;
  if(heroAct){clip=heroAct.kind;phase=heroAct.time/heroAct.duration}
  else if(typeof wildPose12==='function'&&h.wildAction){const a=wildPose12(h);if(a){clip=a.clip;phase=a.phase}}
  else if(h.hurtTime>.95){clip='stun';phase=clamp((1.25-h.hurtTime)/.29,0,1)}
  else if(h.z>0){clip='jump';phase=clamp(.5-.5*h.vz/(m?71:58),0,1)}
+ else if(typeof heroLanded20!=='undefined'&&now-heroLanded20>=0&&now-heroLanded20<.26&&!h.mounted){clip='land';phase=(now-heroLanded20)/.26}
  else if(h.guardUntil17>s.clock&&!h.stepping){clip='guard';phase=clamp((s.clock-h.guardStart17)/1.6,0,1)}
  else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase}
- let z=groundZ(h.x,h.y);
- actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword');
+ let z=groundZ(h.x,h.y),p=poseActor20(h,clip,phase,dt);
+ actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,16.5,p.clip,p.phase,typeof graphics20!=='undefined'&&graphics20.actors===0?2:3,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword',null,p);
  if(typeof drawWildAction12==='function'&&h.wildAction)drawWildAction12(h,2);
 }
 // Preserve medium-detail roofs and walls when their actual projected
@@ -325,13 +340,18 @@ function scene3(dt){
  M.begin();skyDome13();view3.shadowFirst15=M.count()*3;landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
  works3D(detail);if(typeof inventoryScene19==='function')inventoryScene19(s);if(typeof detailScene15==='function')detailScene15(s);
- for(let o of walkers){
+ let highNpc20=0;
+ const residents20=walkers.filter(o=>onScene(o.x,o.y,40));
+ if(residents20.length>24){const c=view3.street?{x:view3.eye[0],y:view3.eye[1]}:cam;residents20.sort((a,b)=>dist(a,c)-dist(b,c))}
+ for(let o of residents20){
   if(!onScene(o.x,o.y,40))continue;
   let z=groundZ(o.x,o.y),d=closeUp(o)?2:nearDetail13(o,detail);
   const px=o.size*1.7*(perspective13()?view3.focal/Math.max(20,Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2])):zoom);
   if(!view3.software&&px>35)d=Math.max(1,d);
+  if(closeUp(o))d=3;else if(d>1){if(px<68||highNpc20>=Math.round(24*(view3.detailBudget20||1)))d=1;else{highNpc20++;if(px>130&&highNpc20<=6&&(typeof graphics20==='undefined'||graphics20.actors>=2))d=3}}
   const pose=typeof wildPose12==='function'&&o.wildAction?wildPose12(o):null;
-  actor3D(o.kind,o.x,o.y,z,o.heading,o.size,pose?.clip||o.clip,pose?.phase??o.phase,d,o.i,o.trade,pose?.weapon||'sword');
+  const p=poseActor20(o,pose?.clip||o.clip,pose?.phase??o.phase,dt);
+  actor3D(o.kind,o.x,o.y,z,o.heading,o.size,p.clip,p.phase,d,o.i,o.trade,pose?.weapon||'sword',null,p);
   if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
  }
  if(typeof drawWildlife12==='function')drawWildlife12(s);
@@ -345,7 +365,7 @@ function scene3(dt){
    else{M.rod([-6,0,.7],[6,0,.7],.8,0x749ea2,.8,3,3)}
   }
  }
- drawSoldiers3();hero3();if(typeof netDraw==='function')netDraw();
+ drawSoldiers3(dt);hero3(dt);if(typeof netDraw==='function')netDraw();
  for(let e of effects)if(e.kind==='flight14'&&animClock>=e.t){
   const u=clamp((animClock-e.t)/e.flight,0,1),shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,e.z+(e.ez-e.z)*m+e.arc*4*m*(1-m)];
   M.base();const p=shot(u),q=shot(Math.max(0,u-(e.bolt?.07:.035)));
@@ -478,8 +498,8 @@ function worldHUD(){
  }
 }
 function paint(dt,elapsed){
- if(dirty||season(s)!==terrain)makeLayer();
- refreshLand();camera3(dt);
+ if(dirty||season(s)!==terrain){makeLayer();refreshLand()}
+ camera3(dt);
  for(let e of treeFalls)if(!e.landed&&animClock-e.t>=.96){e.landed=true;foley('wood',e.o.x,e.o.y);burst(e.o.x,e.o.y,'step')}
  treeFalls=treeFalls.filter(e=>animClock-e.t<3.3);
  let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,view3.street,view3.vista,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,typeof plotRot13==='undefined'?0:plotRot13,typeof multiPlot13==='undefined'?false:multiPlot13,typeof layoutMode14==='undefined'?'':layoutMode14,typeof layoutDraft14==='undefined'?'':JSON.stringify(layoutDraft14),typeof fortAngle14==='undefined'?0:fortAngle14,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
@@ -489,5 +509,5 @@ function paint(dt,elapsed){
  light(c,s.clock,terrain);
  if(typeof rainOverlay==='function')rainOverlay(c);
  if(!document.body.classList.contains('clean')&&!oldCam){worldHUD();if(typeof netHUD==='function')netHUD()}
- drawMini();updateSiegeHUD();updateInspector();updateRaidHUD()
+ if(!Number.isFinite(view3.hudAt20)||now-view3.hudAt20>=.125||view3.hudLand20!==landRevision){view3.hudAt20=now;view3.hudLand20=landRevision;drawMini();updateSiegeHUD();updateInspector();updateRaidHUD();if(typeof graphicsReadout20==='function')graphicsReadout20();const e=el('render20');if(e){const w=view3.renderWidth,h=view3.renderHeight,fps=Math.round(1000/(view3.frameMs20||16.7));e.textContent=w+' × '+h+' · '+fps+' FPS';e.title='Actual 3D render buffer · HUD at '+canvas.width+' × '+canvas.height}}
 }

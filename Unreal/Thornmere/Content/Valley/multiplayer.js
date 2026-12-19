@@ -34,7 +34,7 @@ async function netDecode(input,expected,mode='coop'){
  let str=String(input||'').trim();
  const found=str.match(/TM19([CP])-([zu])([A-Za-z0-9_-]+)/);
  const expectedMode=netMode14(mode);
- if(!found||found[0].length>60000)throw Error('Use a fresh V19 invitation from the same multiplayer lobby.');
+ if(!found||found[0].length>60000)throw Error('Use a fresh V20 invitation from the same multiplayer lobby.');
  if((found[1]==='P'?'duel':'coop')!==expectedMode)throw Error('This invitation is for '+netLabel14(found[1]==='P'?'duel':'coop')+'. Open its matching lobby.');
  let bytes=netUnbase64(found[3]);
  if(found[2]==='z'){
@@ -85,10 +85,10 @@ function netLobby(prefill='',mode=netState?.mode||netLobbyMode14){
  const r=netState;netLobbyMode14=netMode14(mode);
  if(r&&netMode14(r.mode)!==netLobbyMode14){netNotify('Leave '+netLabel14(r.mode)+' before opening '+netLabel14(netLobbyMode14)+'.');netLobbyMode14=netMode14(r.mode);return}
  const duel=netLobbyMode14==='duel';
- let body='<header style="position:static;height:auto;display:flex;justify-content:space-between"><small>THORNMERE • V19</small><button class="act" data-net="close">Close ×</button></header><h2 id="netTitle">'+netLabel14(netLobbyMode14)+'</h2>';
+ let body='<header style="position:static;height:auto;display:flex;justify-content:space-between"><small>THORNMERE • V20</small><button class="act" data-net="close">Close ×</button></header><h2 id="netTitle">'+netLabel14(netLobbyMode14)+'</h2>';
  if(!r&&duel&&typeof duelLocal12!=='undefined'&&duelLocal12){body+='<p>Your practice match is still active. Resume it or exit before starting an online match.</p><div class="actions"><button class="act active" data-net="duelOpen">Resume practice</button><button class="act" data-net="practiceExit14">Exit practice</button></div>'}
  else if(!r){
-  body+=(duel?'<p>Separate 1v1 seasonal strategy match. Two players start with six villagers and build rival estates, scout, raid and siege. Your co-op and campaign worlds are untouched.</p>':'<p>Share a live 3D campaign with up to three friends. The host owns the settlement, saves and permission settings. Every companion has their own lord.</p>')+'<label for="netName">Your player name</label><input id="netName" maxlength="20" value="Player"><div class="actions">'+(duel?'<button class="act active" data-net="duelHost">Host PvP match · Quick room</button><button class="act" data-net="duelPractice">Practice vs AI</button>':'<button class="act active" data-net="host">Host co-op campaign · Quick room</button>')+'</div><label for="netInput">Join '+(duel?'a rival match':'a co-op world')+'</label><textarea id="netInput" spellcheck="false" placeholder="Paste '+(duel?'TM19P':'TM19C')+' invitation here">'+netEsc(prefill)+'</textarea><div class="actions"><button class="act" data-net="join">Join '+(duel?'rival':'friend')+'</button></div><details><summary>Manual connection / optional TURN relay</summary><p>Quick room uses a public signalling service. Manual invitations work without that service. Both still require a compatible WebRTC network.</p><button class="act" data-net="'+(duel?'manualDuelHost':'manualHost')+'">Host with manual invite</button><p>Direct connections use STUN. Strict NAT or firewalls may require your own TURN service. Both players must use V19.</p><label for="turnURL14">TURN URL</label><input id="turnURL14" placeholder="turn:relay.example.com:3478"><label for="turnUser14">TURN username</label><input id="turnUser14" autocomplete="off"><label for="turnPass14">TURN credential</label><input id="turnPass14" type="password" autocomplete="off"><p>Relay credentials stay in this browser session; they are not copied into invites or saves.</p></details>';
+  body+=(duel?'<p>Separate 1v1 seasonal strategy match. Two players start with six villagers and build rival estates, scout, raid and siege. Your co-op and campaign worlds are untouched.</p>':'<p>Share a live 3D campaign with up to three friends. The host owns the settlement, saves and permission settings. Every companion has their own lord.</p>')+'<label for="netName">Your player name</label><input id="netName" maxlength="20" value="Player"><div class="actions">'+(duel?'<button class="act active" data-net="duelHost">Host PvP match · Quick room</button><button class="act" data-net="duelPractice">Practice vs AI</button>':'<button class="act active" data-net="host">Host co-op campaign · Quick room</button>')+'</div><label for="netInput">Join '+(duel?'a rival match':'a co-op world')+'</label><textarea id="netInput" spellcheck="false" placeholder="Paste '+(duel?'TM19P':'TM19C')+' invitation here">'+netEsc(prefill)+'</textarea><div class="actions"><button class="act" data-net="join">Join '+(duel?'rival':'friend')+'</button></div><details><summary>Manual connection / optional TURN relay</summary><p>Quick room uses a public signalling service. Manual invitations work without that service. Both still require a compatible WebRTC network.</p><button class="act" data-net="'+(duel?'manualDuelHost':'manualHost')+'">Host with manual invite</button><p>Direct connections use STUN. Strict NAT or firewalls may require your own TURN service. Both players must use V20.</p><label for="turnURL14">TURN URL</label><input id="turnURL14" placeholder="turn:relay.example.com:3478"><label for="turnUser14">TURN username</label><input id="turnUser14" autocomplete="off"><label for="turnPass14">TURN credential</label><input id="turnPass14" type="password" autocomplete="off"><p>Relay credentials stay in this browser session; they are not copied into invites or saves.</p></details>';
  }else if(r.role==='host'){
   const peers=[...r.peers.values()].filter(p=>p.open),pending=r.pending;
   body+='<div class="netPlayers"><span>'+netEsc(r.name)+' · Host</span>'+peers.map(p=>'<span>'+netEsc(p.name)+' · Connected</span>').join('')+'</div>'+(r.mode==='duel'?'<p>Rival Estates · one rival, private turn-based competition, separate economies and armies. Your campaign is paused.</p>':'<p>Friends share this world and resources. Guests begin as Adventurers. Assign building or army permission below. The host alone may dismantle, trade, release workers, recruit, spend council rewards or use destructive defences. Keep this game tab open.</p>');
@@ -122,7 +122,7 @@ function netRefreshLobby(){if(netDialog()?.open)netLobby();netSetButton()}
 function netClose(){const d=netDialog();if(d?.open)d.close()}
 function netInviteLink(code){
  if(typeof location==='undefined')return code;
- const u=new URL(location.href);u.searchParams.set('v','19');u.searchParams.set('online',netState?.mode==='duel'?'pvp':'coop');u.searchParams.delete('menu');u.hash='join='+code;return u.href
+ const u=new URL(location.href);u.searchParams.set('v','20');u.searchParams.set('online',netState?.mode==='duel'?'pvp':'coop');u.searchParams.delete('menu');u.hash='join='+code;return u.href
 }
 async function netCopy(value,field){
  try{if(navigator.clipboard){await navigator.clipboard.writeText(value);netShow('Copied. Send it privately in Discord.');return}}catch(_){}
@@ -330,7 +330,7 @@ function netReady(){
   const link=match[1],mode=match[2]==='P'?'duel':'coop';try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
   netLobby(link,mode);netShow('Invitation loaded. Enter your name and choose Join '+(mode==='duel'?'rival':'friend')+'.')
  }else if(online==='coop'||online==='pvp')netLobby('',online==='pvp'?'duel':'coop')
- else if((location.hash||'').includes('join=')){netLobby('','coop');netShow('This invitation was created with an older build. Ask your friend for a new V19 invite.')}
+ else if((location.hash||'').includes('join=')){netLobby('','coop');netShow('This invitation was created with an older build. Ask your friend for a new V20 invite.')}
 }
 function netHeroPose(h){
  return {x:h.x,y:h.y,z:h.z||0,vz:h.vz||0,vx:h.vx||0,vy:h.vy||0,heading:h.heading||0,energy:h.energy,vitality:h.vitality??100,hurtTime:h.hurtTime||0,safeTime:h.safeTime||0,wildAction:h.wildAction||null,wildCool:h.wildCool||0,phase:h.phase||0,
@@ -652,7 +652,7 @@ function netIssue(key){
   if(['load','start','long','resetRealm','dynasty','dynastyEstablished14','importNow','importFile'].includes(cmd)){netNotify('Close the co-op room before replacing the current world.');return true}
   return false
  }
- if(cmd==='street13'&&!exploring){if(r.ready){startWalk();paused=r.worldPaused;speed=r.worldSpeed}return true}
+ if(cmd==='street13'&&!exploring){if(r.ready){startWalk();paused=r.worldPaused;speed=r.worldSpeed;if(exploring)streetMode13(1)}return true}
  if(cmd==='resume'&&(s.over||s.realm?.ready||s.battle&&s.victory)){openModal('');return true}
  if(['inventory19','inv19locate','layoutMode14','main13','character13','identitySave13','palette13','vista13','street13','multiPlot13','skyToggle','skyZone','multiplayer','turnL','turnR','pitch','hud','home','alert','in','out','unpin','focusNpc','survey','goHall','back','menu','resume','sound','music','musicQuick','nature','realm','build','ledger','council','army','raids','chronicle','help','writ','tab','marker','select','find','sort','view','raidFocus','raidRegion','raidSelect','unitFocus','buildTab','contracts15','eventboard15','reliquary15','fortify','place','rotate','remove','npcTalk','npcAssign','roadFocus12','musterSeat12'].includes(cmd))return false;
  if(!r.ready){netNotify('Wait for the host connection.');return true}
@@ -754,7 +754,7 @@ function netDraw(){
   else if(h.hurtTime>.95){clip='stun';phase=clamp((1.25-h.hurtTime)/.29,0,1)}
   else if(h.z>0){clip='jump';phase=clamp(.5-.5*(h.vz||0)/(m?71:58),0,1)}
   else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase||0}
-  actor3D(m?'charger':'sovereign',h.x,h.y,groundZ(h.x,h.y)+(h.z||0),h.heading||0,19,clip,phase,2,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword');
+  actor3D(m?'charger':'sovereign',h.x,h.y,groundZ(h.x,h.y)+(h.z||0),h.heading||0,16.5,clip,phase,2,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword');
   if(typeof drawWildAction12==='function'&&h.wildAction)drawWildAction12(h,2);
  }
 }

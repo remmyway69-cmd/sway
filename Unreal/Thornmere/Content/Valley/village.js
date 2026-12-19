@@ -178,7 +178,7 @@ const villageLife=(()=>{
   o.where=w.where;o.wait=w.wildAction?Math.max(0,w.wildAction.duration-w.wildAction.time):w.wait||0;o.duration=w.wildAction?.duration||1;
   o.activity={site:{x:w.x,y:w.y},clip:w.clip,where:w.where};
   o.phase=w.wildAction?Math.min(1,w.wildAction.time/w.wildAction.duration):w.phase;
-  o.clip=w.wildAction?(w.wildAction.kind==='hunt'?'bowAttack':w.wildAction.kind==='harvest'?'loot':'fish'):w.clip
+  o.clip=w.wildAction?(w.wildAction.kind==='hunt'?'bowAttack':w.wildAction.kind==='harvest'?'butcher':'fish'):w.clip
  }
  function task(o,stop){
   const duty=o.job,home=o.home,sale=o.market||o.seat||town.hall;
@@ -277,8 +277,9 @@ const villageLife=(()=>{
    const next=o.path[0],dx=next.x-o.x,dy=next.y-o.y,d=Math.hypot(dx,dy);
    const angle=turn(o,Math.atan2(dy,dx),dt);
    const scale=s.weather==='Rain'||s.weather==='Snow'?.82:1;
-   const target=(o.flee?56:o.activity.loaded?18:23+o.i%8)*scale*(typeof npcRoadPace17==='function'?npcRoadPace17(s,o.x,o.y):1);
-   o.speed=Math.min(target,o.speed+dt*88);
+   let target=(o.flee?56:o.activity.loaded?18:23+o.i%8)*scale*(typeof npcRoadPace17==='function'?npcRoadPace17(s,o.x,o.y):1);
+   if(o.path.length===1)target=Math.min(target,Math.max(5,Math.sqrt(2*64*d)));
+   o.speed+=clamp(target-o.speed,-dt*95,dt*64);
    let advance=angle>1.22?0:Math.min(d,o.speed*dt*(angle>.46?.65:1));
    if(d>0){o.x+=dx*advance/d;o.y+=dy*advance/d}
    const stride=o.stride;o.stride=(stride+advance/(o.size*(o.flee?2.66:1.52)))%1;o.phase=o.stride;

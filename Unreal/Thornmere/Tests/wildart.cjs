@@ -33,6 +33,6 @@ for(let detail=0;detail<3;detail++)for(let phase of [0,.12,.31,.67,.91,1]){
  M.begin();drawWildAction12({x:0,y:0,size:19,heading:0,wildAction:{kind:'fish',time:phase,duration:1,target:{x:49,y:5}}},detail);validate()
 }
 M.begin();drawWildAction12({x:0,y:0,heading:.5,wildAction:{kind:'hunt',time:.75,duration:1,target:{x:100,y:70}}},2);validate();
-assert.equal(wildPose12({wildAction:{kind:'harvest',time:.65,duration:1}}).clip,'loot');
+assert.equal(wildPose12({wildAction:{kind:'harvest',time:.65,duration:1}}).clip,'butcher');
 console.log('PASS · '+count+' wildlife pose meshes; fish/rod/line/projectile; moving paws and grazing poses; '+near.join('; '));
 `,ctx)

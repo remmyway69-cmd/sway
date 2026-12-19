@@ -20,7 +20,7 @@ function verify(){
  wildHeroStep(g,hero,.5);assert(!hero.wildAction);
  wildHeroStep(g,hero,.5);hero.x=hare.x-10;
  assert.equal(wildHeroAction(g,hero,'harvest'),'');
- const food=g.inv.food;wildHeroStep(g,hero,1.34);
+ const food=g.inv.food;wildHeroStep(g,hero,2.41);
  assert(hare.spent&&w.totals.meat===3);assert.equal(g.inv.food,food+3);
  wildHeroStep(g,hero,.6);assert.notEqual(wildHeroAction(g,hero,'harvest'),'');
  const pool=w.fish[0];hero.x=pool.bankX;hero.y=pool.y;

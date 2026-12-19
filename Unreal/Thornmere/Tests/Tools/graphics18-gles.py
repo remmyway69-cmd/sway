@@ -128,7 +128,7 @@ def draw_groups(p):
   base_pointers(b);bind(0x8892,x);vattr(2,4,0x1406,0,24,None);vattr(3,2,0x1406,0,24,ptr(16));drawInst(4,0,v,n)
  divisor(2,0);divisor(3,0);disablea(2);disablea(3);unif(p,'grouped17',0)
 def settings(p):
- for name in ('center','camera','street','scale','lens','bounds','extent','sunLean','stamp','wetness','shadowPower','mist','daylight','atmosphere18','actualSun18','horizon18','zenith18','skyFill18'):
+ for name in ('center','camera','street','scale','lens','bounds','extent','sunLean','stamp','wetness','shadowPower','mist','daylight','atmosphere18','actualSun18','horizon18','zenith18','skyFill18','season20','textureQuality20'):
   if name not in meta:continue
   vals=meta[name];vals=tuple(float(v) for v in vals) if isinstance(vals,list) else (float(vals),)
   unif(p,name,*vals)

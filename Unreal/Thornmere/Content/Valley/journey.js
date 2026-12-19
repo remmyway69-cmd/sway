@@ -1,4 +1,5 @@
 'use strict';
+let heroLanded20=-Infinity;
 let exploring=false,travelTime=0,miniQ=-1,miniBase=off(720,462),lastHint='',lastStep=-1;
 const riders=[];
 function prepareJourney(){
@@ -17,7 +18,7 @@ function endWalk(){
 function startWalk(){
  if(!s.hero||s.realm?.finished||s.over||s.battle&&s.victory)return;
  unpin3();openPanel('');exploring=true;speed=1;paused=false;keys={};cursor=null;lastHint='';
- center(s.hero,4.3);if(typeof streetMode13==='function')streetMode13(true);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
+ center(s.hero,4.3);if(typeof streetMode13==='function')streetMode13(false);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
  el('time').querySelector('.pause').title='Pause / resume (P)';
  refresh(true);walkHint()
 }
@@ -52,6 +53,7 @@ function walkFrame(dt,x,y){
    if(heroAct){actionTick(PHYSICS_DT);travelTime-=PHYSICS_DT;continue}
    let event=travelTick(h,{x,y,fast:keys.shift},env);
    if(exploring&&event&&(h.running||h.mounted||event==='land')&&h.ground!=='Road')burst(h.x,h.y,'step');
+   if(event==='land')heroLanded20=now;
    if(exploring&&event&&now-lastStep>.065){footfall(event,h);lastStep=now}
    travelTime-=PHYSICS_DT
   }

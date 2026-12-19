@@ -8,7 +8,8 @@ const cutout=process.env.TEXTURED18!=='0',instances=process.env.INSTANCED18!=='0
 fs.mkdirSync(dir,{recursive:true});
 const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','architecture','detail15','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
 const src=files.map(k=>fs.readFileSync(path.join(root,k+'.js'),'utf8')).join('\n');
-const world=createCanvas(1920,1080);
+const width20=Number(process.env.WIDTH20)||1920,height20=Number(process.env.HEIGHT20)||1080;
+const world=createCanvas(width20,height20);
 function create(){const c=createCanvas(8,8);c.style={};return c}
 function capture(mode,data,groups,meta){
  assert.equal(data.length%12,0,'whole triangles');
@@ -53,7 +54,7 @@ function capture(mode,data,groups,meta){
  fs.writeFileSync(path.join(dir,mode+'.json'),JSON.stringify(record,null,2));
  console.log(mode+': '+tris.toLocaleString()+' rendered triangles, '+groupCount+' instanced groups, '+(dynamic/1048576).toFixed(2)+' MiB frame input, '+Math.round((1-dynamic/(vertices*16))*100)+'% dynamic upload reduction vs expanded geometry; materials: '+Object.keys(density).join(','))
 }
-const ctx={assert,console,s:null,muted:false,paused:false,follow:null,buildKey:'',cursor:null,innerWidth:1920,innerHeight:1080,devicePixelRatio:1,performance,
+const ctx={assert,console,s:null,muted:false,paused:false,follow:null,buildKey:'',cursor:null,innerWidth:width20,innerHeight:height20,devicePixelRatio:1,performance,
  Image,document:{getElementById:()=>world,createElement:create},note(){},refresh(){},save(){},chime(){},foley(){},
  write:(name,b)=>fs.writeFileSync(path.join(dir,name),Buffer.from(b.buffer,b.byteOffset,b.byteLength)),
  create,png:(name,c)=>fs.writeFileSync(path.join(dir,name),c.toBuffer('image/png')),capture,
@@ -79,8 +80,8 @@ function settings(mode){
   scale:[2*zoom/sx,2*zoom/sy],lens:[2*v.focal/sx,2*v.focal/sy],shadowFirst:v.shadowFirst15||0,
   bounds:[borderland.left,borderland.top,borderland.width,borderland.height],extent:shadowExtent(),
   sunLean:shadowVector(),stamp:sky.t,wetness:sky.wetness||sky.rain||0,shadowPower:shadowStrength(),mist:s.weather==='Mist'?1.44:.19+.5*(sky.wetness||sky.rain||0),
-  daylight:lightTint(),atmosphere18:[sky.cloud??.2,sky.fog??.08,sky.aerosol??.0001,sky.direct??.88],actualSun18:sky.actualSun||sky.sun,horizon18:sky.horizon||[.73,.79,.82],zenith18:sky.zenith||[.27,.48,.68],skyFill18:sky.skyFill??.43,sky:JSON.parse(JSON.stringify(sky)),cutout18:v.cutout18,textured:cutout,
-  width:1920,height:1080,mode}
+  daylight:lightTint(),atmosphere18:[sky.cloud??.2,sky.fog??.08,sky.aerosol??.0001,sky.direct??.88],actualSun18:sky.actualSun||sky.sun,horizon18:sky.horizon||[.73,.79,.82],zenith18:sky.zenith||[.27,.48,.68],skyFill18:sky.skyFill??.43,season20:sky.season20||[1,0,0,0],textureQuality20:1,sky:JSON.parse(JSON.stringify(sky)),cutout18:v.cutout18,textured:cutout,
+  width:sx,height:sy,mode}
 }
 function frame(name){let st=performance.now();render3=data=>capture(name,data,M.groups17(),settings(name));scene3(.05);console.log('generation '+name+': '+Math.round(performance.now()-st)+' ms (includes export)')}
 if(terrainScenes.includes('street')||terrainScenes.includes('rain')){

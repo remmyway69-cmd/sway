@@ -337,3 +337,16 @@ body.street13 #street13.active{color:#e8ca8b;background:#72482888}
 .stockCard19 button:disabled{opacity:.38;cursor:not-allowed}
 .stockCard19 p{font-size:12px;margin:6px 0}
 .stockCard19 .act i,.stockCard19 .act canvas{width:15px;height:15px;vertical-align:middle}
+
+#graphicsDialog20{position:fixed;width:min(700px,94vw);max-height:92vh;overflow:auto;margin:auto;padding:24px;border:1px solid #bca06f;border-radius:5px;color:var(--cream);background:linear-gradient(145deg,#26342f,#101d23);box-shadow:0 18px 80px #000b;font:14px var(--ui)}
+#graphicsDialog20::backdrop{background:#09131ac9}
+.graphicsHead20{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+.graphicsHead20 h2{font:29px var(--serif);margin:5px 0}.graphicsHead20 small{color:#c6ad76;letter-spacing:2px}
+.graphicsReadout20{padding:12px;border:1px solid #b9af7544;background:#080f14;color:#d9dfa9;margin-bottom:15px;font-variant-numeric:tabular-nums}
+.graphicsGrid20{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.graphicsRow20{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #d0b67b26}
+.graphicsRow20 select{min-width:100px;max-width:56%;padding:7px;color:#eee5d1;background:#111f24;border:1px solid #ac956c;border-radius:3px;font:inherit}
+.graphicsCheck20{display:flex;gap:9px;align-items:center;margin-top:20px}#graphicsDialog20 p{color:#bfc9c2;font-size:12px;line-height:1.45;margin-top:16px}
+@media(max-width:620px){.graphicsGrid20{grid-template-columns:1fr}#render20{display:none}}
+body.firstPerson20 #world{cursor:crosshair}
+body.firstPerson20 #shade:after{content:"";position:fixed;left:50%;top:50%;width:4px;height:4px;border:1px solid #eee4cd;border-radius:50%;box-shadow:0 0 3px #191c19;pointer-events:none;transform:translate(-50%,-50%)}
