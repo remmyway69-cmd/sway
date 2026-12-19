@@ -5,11 +5,12 @@ const riders=[];
 function prepareJourney(){
  exploring=false;travelTime=0;lastHint='';
  if(!s.hero)s.hero=newTraveller();
- if(!s.hero.visited)s.hero.visited=[];resetMotion();
+ if(!s.hero.visited)s.hero.visited=[];if(s.hero.room21&&typeof roomExit21==='function')roomExit21(s,s.hero);resetMotion();
  el('travel').hidden=true;el('trail').classList.remove('active');el('trail').textContent='Explore  ·  F'
 }
 function endWalk(){
  if(!exploring)return;
+ if(s.hero.room21&&typeof roomExit21==='function')roomExit21(s,s.hero);
  heroAct=null;if(s.hero)s.hero.wildAction=null;exploring=false;keys={};if(typeof streetMode13==='function')streetMode13(false);cam.z=1;confine();
  if(!s.hero.z){s.hero.vx=s.hero.vy=0}
  el('travel').hidden=true;el('trail').classList.remove('active');el('trail').textContent='Explore  ·  F';
@@ -30,6 +31,11 @@ function walkHint(){
  if(chest)label=chest.spoils?'E  ·  Loot fallen company':'E  ·  Open travel chest';
  if(field)label='E · Loot '+inventory19.describe(field.goods);
  if(heroAct)label=heroAct.kind!=='loot'?(typeof heroWeaponLabel==='function'?heroWeaponLabel(h):'Sword')+' attack':heroAct.post?'Opening the road':'Searching chest';
+ if(typeof roomNear21==='function'){
+  const room=roomFor21(s,h),near=roomAllowed21()&&!h.mounted&&!h.z&&roomNear21(s,h);
+  const enter=el('enter21');enter.hidden=!room&&!near;enter.textContent=room?'Enter · Leave '+room.name:near?'Enter · Visit '+near.name:'Enter building';
+  if(room)label='Inside '+room.name+' · Enter to exit';else if(near&&!chest&&!field&&!heroAct)label='Enter · Visit '+near.name
+ }
  if(paused)label='Paused · P to resume';
  if(label!==lastHint){el('bearing').textContent=label;lastHint=label}
  el('needle').hidden=!target||paused;
@@ -147,10 +153,11 @@ function travelAction(cmd){
   case 'goWalk':openModal('');startWalk();return true;
   case 'goHall':openModal('');endWalk();center(keep,1);return true;
   case 'wander':if(exploring)endWalk();else startWalk();return true;
-  case 'mount':if(exploring&&!h.z&&!h.vz&&!paused&&!heroAct&&!h.wildAction){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
-  case 'jump':if(exploring&&!paused&&!heroAct&&!h.wildAction)vault(h);return true;
-  case 'claim':startAction('loot');return true;
-  case 'strike':startAction('attack');return true
+  case 'interior21':if(exploring&&!paused&&!heroAct&&!h.wildAction){note(roomToggle21(s,h));view3.eyeReady20=false;walkHint()}return true;
+  case 'mount':if(!h.room21&&exploring&&!h.z&&!h.vz&&!paused&&!heroAct&&!h.wildAction){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
+  case 'jump':if(!h.room21&&exploring&&!paused&&!heroAct&&!h.wildAction)vault(h);return true;
+  case 'claim':if(h.room21){note('Leave the room to collect outdoor loot.');return true}startAction('loot');return true;
+  case 'strike':if(h.room21)return true;startAction('attack');return true
  }
  return false
 }

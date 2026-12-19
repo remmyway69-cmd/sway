@@ -518,7 +518,7 @@ const fieldSound=(()=>{
   // can restrict workers, so retain the single-cue idle queue there.
   if(typeof Worker!=='undefined'&&location.protocol!=='file:'){
    try{
-    const worker=new Worker('sound.js?v=20');
+    const worker=new Worker('sound.js?v=21');
     worker.onmessage=({data})=>{
      if(!data){worker.terminate();return}
      buffer(data.kind,data.take,data.samples)
@@ -608,7 +608,7 @@ const fieldSound=(()=>{
 })();
 function groundSound(h){
  if(typeof isBridgeLane==='function'&&isBridgeLane(h.x,h.y))return 'boards';
- return ({Road:'stone',Stone:'stone',Sand:'sand',Mud:'mud',Snow:'snow',Frost:'snow',Bridge:'boards'})[h.ground]||'grass'
+ return ({Road:'stone',Stone:'stone',Sand:'sand',Mud:'mud',Snow:'snow',Frost:'snow',Bridge:'boards',Boards:'boards'})[h.ground]||'grass'
 }
 function foley(kind,x,y,tx,ty){
  if(kind==='step'){

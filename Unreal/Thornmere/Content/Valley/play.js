@@ -81,6 +81,8 @@ function issue(key){
   return
  }
  if(key==='graphics20' &&typeof openGraphics20==='function'){openGraphics20();return}
+ if(['multiplayer','duelLobby12'].includes(key)&&s.hero?.room21&&typeof roomExit21==='function')roomExit21(s,s.hero);
+ if(key==='interior21'&&typeof roomAllowed21==='function'&&!roomAllowed21()){note('Interiors are currently available in solo play.');return}
  if(typeof netIssue==='function'&&netIssue(key))return;
  if(typeof inventoryIssue19==='function'&&inventoryIssue19(key))return;
  if(typeof combatIssue17==='function'&&combatIssue17(key))return;
@@ -261,14 +263,14 @@ canvas.onpointerup=e=>{
 };
 document.addEventListener('keydown',e=>{
  if(document.getElementById('graphicsDialog20')?.open||document.getElementById('netDialog')?.open||document.getElementById('duelDialog')?.open||(typeof duelActive12==='function'&&duelActive12())||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
- const k=e.key.toLowerCase();if(k===' '||k==='f5'||k==='tab'&&(!modal||modal==='survey'))e.preventDefault();if(e.repeat)return;audioStart();
+ const k=e.key.toLowerCase();if(k===' '||k==='f5'||k==='enter'&&exploring||k==='tab'&&(!modal||modal==='survey'))e.preventDefault();if(e.repeat)return;audioStart();
  if(oldCam){issue('skip');return}
  if(k==='tab'&&(!modal||modal==='survey')){issue('survey');return}
  if(k==='escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(k==='escape'&&exploring&&!modal){endWalk();return}
  if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
- if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',u:'vista13',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',l:'multiPlot13',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',o:'guard17',p:'pause',r:'realm',b:'build',i:exploring?'inventory19':'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+ if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',enter:exploring?'interior21':undefined,v:'pitch',u:'vista13',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',l:'multiPlot13',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',o:'guard17',p:'pause',r:'realm',b:'build',i:exploring?'inventory19':'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
  const cap20=typeof graphics20!=='undefined'?graphics20.fps:60;

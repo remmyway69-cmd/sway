@@ -102,7 +102,16 @@ function inventoryScene19(g){
  if(!g.inventory19)return;
  const draw=(p,goods,stock)=>{
   if(!inventory19.sum(goods)||!onScene(p.x,p.y,45))return;
-  const rich=zoom>1.3||view3.street,wood=goods.wood||0,food=(goods.food||0)+(goods.grain||0);
+  const rich=zoom>1.3||view3.street;
+  if(typeof stockSlots21==='function'){
+   for(const q of stockSlots21(goods,rich)){
+    const X=p.x+q.x,Y=p.y+q.y;
+    assetWorld21(q.name,X,Y,groundZ(X,Y),0,q.scale)
+   }
+   if(!stock){M.base(p.x,p.y,groundZ(p.x,p.y));M.gem(0,0,19+Math.sin(animClock*3)*1.3,2.6,2.6,4.6,0xeaca7b,4)}
+   return
+  }
+  const wood=goods.wood||0,food=(goods.food||0)+(goods.grain||0);
   M.base(p.x,p.y,groundZ(p.x,p.y));
   const rows=Math.min(rich?5:2,Math.ceil(wood/14));
   for(let i=0;i<rows;i++){const x=-9+(i%3)*8,z=3+Math.floor(i/3)*5;M.rod([x,-12,z],[x,12,z],3.4,0x785039,3.2,rich?7:4);if(rich)M.rod([x,11.8,z],[x,12.3,z],2.9,0xc4a47c,2.9,7)}
@@ -114,7 +123,11 @@ function inventoryScene19(g){
   }
   if(!stock)M.gem(0,0,19+Math.sin(animClock*3)*1.3,2.6,2.6,4.6,0xeaca7b,4)
  };
- for(const b of g.sites){const q=inventory19.store(g,b.id);if(q)draw({x:b.x+36,y:b.y+44},q.goods,true)}
+ for(const b of g.sites){const q=inventory19.store(g,b.id);if(q){
+  const d=typeof plotBounds13==='function'?plotBounds13(b):[39,18],turn=typeof plotTurn13==='function'?plotTurn13(b):0,depth=turn%2?d[0]:d[1];
+  const p=typeof plotOffset13==='function'?plotOffset13(b,0,depth+28):{x:b.x+36,y:b.y+44};
+  draw(p,q.goods,true)
+ }}
  for(const o of g.inventory19.loot)draw(o,o.goods,false)
 }
 function inventoryHUD19(g){
@@ -124,14 +137,15 @@ function inventoryHUD19(g){
   if(!onScene(p.x,p.y,85))return;
   const [x,y]=project(p.x,p.y,groundZ(p.x,p.y)+z);
   if(!Number.isFinite(x)||!Number.isFinite(y)||x<25||x>sx-25||y<20||y>sy-25)return;
-  if(positions.some(q=>Math.abs(x-q.x)<105&&Math.abs(y-q.y)<20))return;
-  positions.push({x,y});badge3(x,y,t,bg,fg,size)
+  const w=Math.min(sx-12,t.length*size*.58+17),px=Math.max(w/2+6,Math.min(sx-w/2-6,x));
+  if(positions.some(q=>Math.abs(px-q.x)<(w+q.w)/2+5&&Math.abs(y-q.y)<20))return;
+  positions.push({x:px,y,w});badge3(px,y,t,bg,fg,size)
  }
  for(const b of g.sites){
   const q=inventory19.store(g,b.id);if(!q)continue;
-  mark(b,b.k==='hall'||b.k==='towncentre'?93:67,'Wood '+invNum19(q.goods.wood)+' · Food '+invNum19(q.goods.food)+(q.hp<100?' · '+q.hp+'%':''),'#172e26ee','#f2e8cf',11)
+  mark(b,b.k==='hall'||b.k==='towncentre'?93:67,(inventory19.describe(q.goods)||'Empty storage')+(q.hp<100?' · '+q.hp+'%':''),'#172e26ee','#f2e8cf',11)
  }
- for(const p of g.inventory19.loot)mark(p,28,'LOOT · '+invNum19(inventory19.sum(p.goods))+' goods','#614021ed','#fff0ae',11);
+ for(const p of g.inventory19.loot)mark(p,28,'LOOT · '+inventory19.describe(p.goods),'#614021ed','#fff0ae',11);
  for(const a of [...g.army,...g.foes]){
   const n=inventory19.sum(inventory19.cargo(g,inventory19.armyKey(a)));if(n)mark(a,69,(a.red?'STOLEN ':'CARGO ')+invNum19(n),'#413327ed','#ffe5aa',10)
  }

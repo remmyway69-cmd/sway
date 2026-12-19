@@ -244,7 +244,7 @@ function drawSoldiers3(dt=0){
   let z=baseZ;
   if(fallen>4)z-=(fallen-4)*14;
   if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
-  const pose=poseActor20(f,clip,phase,dt);
+  const pose=poseActor20(f,clip,phase,dt,f.size,angle,detail>=1);
   actor3D(f.kind,f.x,f.y,z,angle,f.size,pose.clip,pose.phase,detail,f.index+f.unit.id,'','sword',null,pose);
   if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
   f.lastPhase=f.phase
@@ -263,14 +263,16 @@ function drawChest3(b){
  if(!active)M.gem(0,0,20+1.3*Math.sin(3*animClock),2.2,2.2,4.5,0xffd24b,4)
 }
 const poseMemory20=new WeakMap();
-function poseActor20(o,clip,phase,dt){
+function poseActor20(o,clip,phase,dt,scale=o.size||16.5,angle=o.heading??0,ik=true){
  let p=poseMemory20.get(o);const move=['walk','run','carry'].includes(clip);
  if(!p){p={blend:move?1:0,run:clip==='run'?1:0,phase,clip};poseMemory20.set(o,p)}
- const k=1-Math.exp(-Math.max(0,dt)*11);
- p.blend+=(Number(move)-p.blend)*k;p.run+=(Number(clip==='run')-p.run)*k;
+ const k=1-Math.exp(-Math.max(0,dt)*9),velocity=Number.isFinite(o.vx+o.vy)?Math.hypot(o.vx,o.vy):null;
+ const run=move&&velocity!==null&&scale===16.5&&!o.mounted?clamp((velocity-43)/32,0,1):Number(clip==='run');
+ p.blend+=(Number(move)-p.blend)*k;p.run+=(run-p.run)*k;
  if(move){p.phase=phase;p.clip=clip}
- if(!move&&clip==='idle'&&p.blend>.025)return {clip:p.clip,phase:p.phase,blend:p.blend,run:p.run};
- return {clip,phase,blend:move?p.blend:1,run:p.run}
+ const pose=!move&&clip==='idle'&&p.blend>.025?{clip:p.clip,phase:p.phase,blend:p.blend,run:p.run}:{clip,phase,blend:move?p.blend:1,run:p.run};
+ if(ik&&typeof footContacts21==='function')pose.feet21=footContacts21(o,p,pose,scale,angle,dt);
+ return pose
 }
 function hero3(dt=0){
  let h=s.hero;if(!onScene(h.x,h.y)||exploring&&view3.firstPerson20)return;
@@ -282,7 +284,7 @@ function hero3(dt=0){
  else if(typeof heroLanded20!=='undefined'&&now-heroLanded20>=0&&now-heroLanded20<.26&&!h.mounted){clip='land';phase=(now-heroLanded20)/.26}
  else if(h.guardUntil17>s.clock&&!h.stepping){clip='guard';phase=clamp((s.clock-h.guardStart17)/1.6,0,1)}
  else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase}
- let z=groundZ(h.x,h.y),p=poseActor20(h,clip,phase,dt);
+ let room=typeof roomFor21==='function'&&roomFor21(s,h),z=room?room.z+.15:groundZ(h.x,h.y),p=poseActor20(h,clip,phase,dt,16.5,h.heading??0);
  actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,16.5,p.clip,p.phase,typeof graphics20!=='undefined'&&graphics20.actors===0?2:3,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword',null,p);
  if(typeof drawWildAction12==='function'&&h.wildAction)drawWildAction12(h,2);
 }
@@ -295,7 +297,9 @@ function structureDetail16(o,defaultDetail){
  return pixels>130&&!view3.software?2:pixels>38?1:0
 }
 function works3D(detail){
+ const room=typeof roomFor21==='function'&&roomFor21(s);
  for(let b of s.sites){
+  if(room?.token==='site:'+b.id)continue;
   if(!onScene(b.x,b.y,177))continue;
   let z=groundZ(b.x,b.y),p=b.build?1-b.build/(b.k==='home'?3.2:b.k==='towncentre'?10:5.5):b.breaking?clamp((b.breaking-.19)/1.02,0,1):1;
   if(b.k!=='hall'||s.hall)building3D(b,z,p,structureDetail16(b,detail),animClock);
@@ -329,10 +333,11 @@ function works3D(detail){
   }
  }
  for(let b of raidCamps(s))if(onScene(b.x,b.y,180))camp3D(b,groundZ(b.x,b.y),nearDetail13(b,detail),animClock);
- for(let b of farPosts)if(b.id<12&&onScene(b.x,b.y,160)){
+ for(let b of farPosts)if(b.id<12&&room?.token!=='post:'+b.id&&onScene(b.x,b.y,160)){
   const k=['market','tower','shrine','mill'][b.id%4];
   building3D({...b,k,lv:1,open:true,wind:animClock*.48},groundZ(b.x,b.y),1,detail,animClock)
  }
+ if(room)roomDraw21(room);
  for(let b of s.caches)if(onScene(b.x,b.y,48))drawChest3(b);
  if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
 }
@@ -350,7 +355,7 @@ function scene3(dt){
   if(!view3.software&&px>35)d=Math.max(1,d);
   if(closeUp(o))d=3;else if(d>1){if(px<68||highNpc20>=Math.round(24*(view3.detailBudget20||1)))d=1;else{highNpc20++;if(px>130&&highNpc20<=6&&(typeof graphics20==='undefined'||graphics20.actors>=2))d=3}}
   const pose=typeof wildPose12==='function'&&o.wildAction?wildPose12(o):null;
-  const p=poseActor20(o,pose?.clip||o.clip,pose?.phase??o.phase,dt);
+  const p=poseActor20(o,pose?.clip||o.clip,pose?.phase??o.phase,dt,o.size,o.heading,d>=1);
   actor3D(o.kind,o.x,o.y,z,o.heading,o.size,p.clip,p.phase,d,o.i,o.trade,pose?.weapon||'sword',null,p);
   if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
  }

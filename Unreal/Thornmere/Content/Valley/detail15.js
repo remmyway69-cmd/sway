@@ -279,7 +279,7 @@ const detailArt15=(()=>{
  function candidates(g,eye,relevant,range){
   const result=[],r2=range*range;
   for(const o of g.sites||[]){
-   if(o.build||o.breaking||o.k==='hall'&&g.hall===0)continue;
+   if(g.hero?.room21==='site:'+o.id||o.build||o.breaking||o.k==='hall'&&g.hall===0)continue;
    const d=(o.x-eye[0])**2+(o.y-eye[1])**2;
    if(d<r2&&relevant(o.x,o.y,100))result.push({o,d})
   }

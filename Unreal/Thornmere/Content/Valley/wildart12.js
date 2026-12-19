@@ -60,6 +60,11 @@ const faunArt12=(()=>{
    }
    for(let k=0;k<sides;k++)skin(last[k],last[(k+1)%sides],right,tint(Math.cos((k+.5)*tau/sides)<-.38?belly:c,.98))
   }
+  function realHead21(name,head,tilt,coat,under){
+   if(detail<2||typeof assetLocal21!=='function')return false;
+   const C=Math.cos(tilt),S=Math.sin(tilt);
+   return assetLocal21(name,p=>pose(shift(head,p[0]*C-p[2]*S,p[1],p[0]*S+p[2]*C)),M.face,M.smoothFace,(ink)=>ink===0x9d8065?coat:ink===0xc7b69e?under:ink)
+  }
   function pupil(P,side,r=.043){
    gem(P,r,r*.44,r,0x1e1c18,detail?5:4);
    if(detail>=2)gem(shift(P,.009,.019*side,.012),r*.24,r*.13,r*.24,0xe1d7bd,4)
@@ -116,12 +121,13 @@ const faunArt12=(()=>{
    if(feed){neckTop=[.71,0,.86+.055*nod];head=[.99,.016*nod,.57+.053*nod];pitch=-.88}
    else{neckTop=[.64,0,body+.40+.035*nod];head=[.82,.021*nod,body+.56+.028*nod];pitch=run?-.18:.20}
    bone([.37,0,body+.11],neckTop,.21,warm,.109,detail?8:5);
-   shell(head,.249,.136,.169,tan,cream,pitch);
+   const detailed=realHead21('deerhead',head,pitch,tan,cream);
+   if(!detailed)shell(head,.249,.136,.169,tan,cream,pitch);
    const muzzle=[head[0]+.235*Math.cos(pitch),head[1],head[2]+.235*Math.sin(pitch)-.028];
-   shell(muzzle,.155,.094,.091,tint(tan,1.08),cream,pitch,detail?8:6);
-   gem(shift(muzzle,.12*Math.cos(pitch),0,.12*Math.sin(pitch)),.064,.074,.057,dark,5);
+   if(!detailed)shell(muzzle,.155,.094,.091,tint(tan,1.08),cream,pitch,detail?8:6);
+   if(!detailed)gem(shift(muzzle,.12*Math.cos(pitch),0,.12*Math.sin(pitch)),.064,.074,.057,dark,5);
    for(let side of [-1,1]){
-    pupil(shift(head,.073,.122*side,.044),side,.042);
+    if(!detailed)pupil(shift(head,.073,.122*side,.044),side,.042);
     ear(shift(head,-.13,side*.079,.105),shift(head,-.225+tailWave*.10,side*(.242+.02*nod),.30),side,.079,tan,0xb58d68);
     // About half the adult herd has branched antlers. The silhouette and
     // number of tines differ with the animal's fixed seed.
@@ -148,12 +154,13 @@ const faunArt12=(()=>{
    shell([-.40,0,body-.02],.37,.238,.254,coat);
    for(let side of [-1,1])for(let end of [-1,1])leg(end*.39,side*.182,body-.05,end>0,coat,tint(coat,.79),dark,.67,true);
    const head=[.65,0,body+(feed?-.19:.019)+.023*nod],snout=shift(head,.30,0,-.113);
-   shell(head,.32,.204,.243,coat,tint(coat,.91),-.30);
-   shell(snout,.245,.127,.117,tint(coat,.85),skin,-.14,detail?8:6);
-   gem(shift(snout,.204,0,-.027),.059,.132,.085,0x75564f,detail?7:5);
-   if(detail)for(let side of [-1,1])gem(shift(snout,.249,side*.055,-.024),.014,.025,.02,dark,4);
+   const detailed=realHead21('boarhead',head,0,coat,skin);
+   if(!detailed)shell(head,.32,.204,.243,coat,tint(coat,.91),-.30);
+   if(!detailed)shell(snout,.245,.127,.117,tint(coat,.85),skin,-.14,detail?8:6);
+   if(!detailed)gem(shift(snout,.204,0,-.027),.059,.132,.085,0x75564f,detail?7:5);
+   if(detail&&!detailed)for(let side of [-1,1])gem(shift(snout,.249,side*.055,-.024),.014,.025,.02,dark,4);
    for(let side of [-1,1]){
-    pupil(shift(head,.128,.17*side,.057),side,.043);
+    if(!detailed)pupil(shift(head,.128,.17*side,.057),side,.043);
     ear(shift(head,-.101,.103*side,.145),shift(head,-.19,side*.238,.333+.018*nod),side,.085,coat,0x9d745d);
     if(detail){const A=shift(snout,.01,.116*side,-.058),B=shift(snout,.111,.142*side,-.025),C=shift(snout,.135,.159*side,.091);bone(A,B,.035,0xe3d7b9,.025,5);bone(B,C,.026,0xf0dfbd,.004,5)}
    }
@@ -170,13 +177,14 @@ const faunArt12=(()=>{
    shell([-.04,0,body],.38,.163,.204,fur,belly,walk?-.12*Math.sin(t*tau):0);
    shell([-.24,0,body-.011],.22,.18,.218,fur);
    const head=[.26,0,body+.087-(feed?.07:0)],muzzle=shift(head,.15,0,-.035);
-   shell(head,.185,.133,.153,fur,tint(fur,1.10),.06);
-   shell(muzzle,.089,.086,.071,belly,belly);
-   gem(shift(muzzle,.076,0,.007),.035,.044,.028,0x6e5146,5);
+   const detailed=realHead21('harehead',head,.06,fur,belly);
+   if(!detailed)shell(head,.185,.133,.153,fur,tint(fur,1.10),.06);
+   if(!detailed)shell(muzzle,.089,.086,.071,belly,belly);
+   if(!detailed)gem(shift(muzzle,.076,0,.007),.035,.044,.028,0x6e5146,5);
    for(let side of [-1,1]){
     const root=shift(head,-.07,side*.066,.104),earEnd=shift(head,-.10-(run?.17:0)+.046*nod,side*.128,.46-(run?.065:0));
     ear(root,earEnd,side,.064,fur,0xbb9388);
-    pupil(shift(head,.064,side*.121,.028),side,.036);
+    if(!detailed)pupil(shift(head,.064,side*.121,.028),side,.036);
     const extension=walk?.18*Math.sin(t*tau+.3*side):0;
     const hock=[-.32-extension*.52,side*.125,.127+hop*.65],heel=[-.21+extension,side*.135,.051+hop*.28];
     gem([-.205,side*.12,body-.087],.185,.095,.159,fur,6);
@@ -199,12 +207,13 @@ const faunArt12=(()=>{
   const neckHead=[.63,0,body+(feed?-.15:.25)+.025*nod],head=shift(neckHead,.146,0,.072);
   bone([.34,0,body+.075],neckHead,.23,back,.166,6);
   shell(neckHead,.28,.226,.27,coat,belly,.3);
-  shell(head,.26,.16,.18,coat,belly,feed?-.23:.08);
+  const detailed=realHead21('wolfhead',head,feed?-.23:.08,coat,belly);
+  if(!detailed)shell(head,.26,.16,.18,coat,belly,feed?-.23:.08);
   const muzzle=shift(head,.23,0,-.048);
-  shell(muzzle,.202,.106,.101,belly,belly,-.08,detail?8:6);
-  gem(shift(muzzle,.158,0,-.016),.065,.079,.06,0x272723,5);
+  if(!detailed)shell(muzzle,.202,.106,.101,belly,belly,-.08,detail?8:6);
+  if(!detailed)gem(shift(muzzle,.158,0,-.016),.065,.079,.06,0x272723,5);
   for(let side of [-1,1]){
-   pupil(shift(head,.092,side*.145,.053),side,.04);
+   if(!detailed)pupil(shift(head,.092,side*.145,.053),side,.04);
    ear(shift(head,-.103,side*.088,.126),shift(head,-.124,side*.161,.344+.018*nod),side,.091,back,0x9a8276);
    if(detail>=2){face(shift(neckHead,-.23,side*.15,.058),shift(neckHead,.14,side*.23,.07),shift(neckHead,-.13,side*.26,-.19),tint(coat,.83));if(run)gem(shift(muzzle,.06,side*.054,-.092),.069,.035,.025,0xa85954,4)}
   }

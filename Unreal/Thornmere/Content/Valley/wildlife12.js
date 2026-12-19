@@ -402,6 +402,7 @@ function wildlifeIssue(key){
  }
  if(!['wildlife','wildlifeHunt','wildlifeFish','wildlifeHarvest'].includes(cmd))return false;
  if(!exploring){note('Press F to explore on foot first.');return true}
+ if(s.hero.room21){note('Leave the building to hunt or fish.');return true}
  if(paused||modal){note('Resume the world to hunt or fish.');return true}
  if(heroAct){note('Finish your current action.');return true}
  const kind=cmd==='wildlifeHunt'?'hunt':cmd==='wildlifeFish'?'fish':cmd==='wildlifeHarvest'?'harvest':'auto';

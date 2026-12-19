@@ -9,7 +9,14 @@ function orient(){
 // Street view uses a real perspective frustum, not a flattened zoom.
 function streetCamera13(){
  const v=view3,h=s.hero,sep=h.mounted?94:77,head=h.mounted?57:41;
- const dt=clamp(v.cameraDt20||0,0,.12);
+ const dt=clamp(v.cameraDt20||0,0,.12),room=typeof roomFor21==='function'&&roomFor21(s,h);
+ if(room){
+  const k=1-Math.exp(-dt*18),d=v.firstPerson20?0:18,local=roomLocal21(room,h.x+v.sin*d,h.y+v.cos*d);
+  const p=roomWorld21(room,clamp(local.x,-room.w/2+2,room.w/2-2),clamp(local.y,-room.l/2+2,room.l/2-2));
+  const z=room.z+(v.firstPerson20?29.5:38);
+  if(!v.eyeReady20)v.eye=[p.x,p.y,z];else{v.eye[0]+=(p.x-v.eye[0])*k;v.eye[1]+=(p.y-v.eye[1])*k;v.eye[2]+=(z-v.eye[2])*k}
+  v.eyeReady20=true;v.focal=sy*(v.firstPerson20?.72:.60);return
+ }
  if(v.firstPerson20){
   const height=h.mounted?44:29.5,x=h.x-v.sin*1.1,y=h.y-v.cos*1.1;
   // Eye follows the collision body, never the head mesh. Small, bounded

@@ -236,6 +236,7 @@ function debris3D(dt){fragments3.frame(dt);precipitation3D18()}
 // instead of painting the same 2D streaks over every camera angle. Local cells
 // keep their seeds through camera turns; no simulation or game RNG involved.
 function precipitation3D18(){
+ if(typeof roomFor21==='function'&&typeof s!=='undefined'&&typeof view3!=='undefined'&&view3.street&&roomFor21(s))return 0;
  if(typeof sky==='undefined'||typeof view3==='undefined'||view3.software)return 0;
  const rain=sky.rain||0,snow=sky.snow||0;
  if(rain+snow<.015||typeof cam==='undefined'||typeof M==='undefined')return 0;

@@ -199,7 +199,7 @@ function landmark3D(p,z,d,t,claimed=false){
 function points3D(){
  const posts=typeof farPosts!=='undefined'?farPosts:[];
  let detail=zoom<.82?0:zoom<2.05?1:2;
- for(let p of posts)if(p.id>=12&&onScene(p.x,p.y,p.kind==='cave'?230:105)){
+ for(let p of posts)if(p.id>=12&&s.hero?.room21!=='post:'+p.id&&onScene(p.x,p.y,p.kind==='cave'?230:105)){
   landmark3D(p,groundZ(p.x,p.y),detail,typeof sky!=='undefined'?sky.t:animClock,s.hero?.visited?.includes(p.id))
  }
 }

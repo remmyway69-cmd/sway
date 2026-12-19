@@ -76,19 +76,20 @@ function resolveContact(h,x,y,w,b,r){
 function isBridgeLane(x,y){return ford.some(z=>Math.abs(z-y)<18&&Math.abs(river(z)-x)<100)}
 // Use true ground distance, independent of camera angle.
 // Drive the very same stance lengths used by the skeletal bake, AFTER collisions.
-function plantFeet(o,dx,dy,scale,run=false,mount=false,dt=PHYSICS_DT){
+function plantFeet(o,dx,dy,scale,run=false,mount=false,dt=PHYSICS_DT,gaitMix=Number(run)){
  const metres=Math.hypot(dx,dy)/scale;
  if(metres<.000001){o.stepping=false;return false}
  const direction=Math.atan2(dy,dx),old=Number.isFinite(o.heading)?o.heading:direction;
  const delta=Math.atan2(Math.sin(direction-old),Math.cos(direction-old));
  const next=old+clamp(delta,-dt*(mount?8:13),dt*(mount?8:13));
  o.heading=Math.atan2(Math.sin(next),Math.cos(next));o.stepping=true;o.running=run;
- const cycle=mount?(run?4.35:2.52):(run?2.66:1.52);
+ const cycle=mount?(run?4.35:2.52):(1.52+1.14*clamp(gaitMix,0,1));
  const phase=o.phase||0,advance=metres/cycle;
  o.phase=(phase+advance)%1;
  return Math.floor(phase*2)!==Math.floor((phase+advance)*2)
 }
 function travelTick(h,controls,world,dt=PHYSICS_DT){
+ if(h.room21&&typeof roomMove21==='function'){const event=roomMove21(world,h,controls,dt);if(event!==null)return event}
  const {weather,sites,near,roads}=world;
  const mounted=h.mounted,rad=mounted?8:5;
  let oldX=h.x,oldY=h.y,wasUp=h.z>0;
@@ -151,7 +152,7 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  const deltaX=h.x-oldX,deltaY=h.y-oldY;
  if(h.z>0){h.stepping=false;return ''}
  const run=Math.hypot(h.vx,h.vy)>(mounted?166:62);
- const foot=plantFeet(h,deltaX,deltaY,16.5,run,mounted,dt);
+ const foot=plantFeet(h,deltaX,deltaY,16.5,run,mounted,dt,mounted?Number(run):clamp((Math.hypot(h.vx,h.vy)-43)/32,0,1));
  if(foot)h.stride++;
  return wasUp?'land':foot?'step':''
 }

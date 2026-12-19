@@ -5,16 +5,16 @@
 <script>
 { const q=new URLSearchParams(location.search);
   if(!location.hash.includes('join=')&&!q.has('online')&&(!q.has('mode')||q.get('menu')==='1'))
-   location.replace('menu.html?v=20');
+   location.replace('menu.html?v=21');
 }
 </script>
-<link rel="stylesheet" href="game.css?v=20"><link rel="stylesheet" href="front16.css?v=20"></head>
+<link rel="stylesheet" href="game.css?v=21"><link rel="stylesheet" href="front16.css?v=21"></head>
 <body>
 <section class="load16" id="loading16" aria-label="Loading game" role="status" aria-live="polite">
  <div class="loadCard16"><canvas class="loadCrest16" id="loadCrest16" width="144" height="172" aria-hidden="true"></canvas>
  <div class="loadChapter16">THE HUNDRED SHIRES</div><h1>Thornmere</h1>
  <progress id="loadProgress16" max="100" value="5" aria-label="World initialization progress"></progress><p id="loadText16">Loading game resources…</p>
- <a href="menu.html?v=20" id="loadBack16">Return to main menu</a>
+ <a href="menu.html?v=21" id="loadBack16">Return to main menu</a>
  </div>
 </section>
 <canvas id="world" aria-label="Thornmere in 3D"></canvas><div id="shade"></div>
@@ -49,7 +49,7 @@
     <p>WASD move · Shift sprint · Middle drag look · V view · P pause</p><button class="act" id="look20" data-cmd="look20" hidden>Enable mouse look</button>
     <div class="actions"><button class="act" data-cmd="strike"><kbd>X</kbd> Strike</button><button class="act" data-cmd="guard17"><kbd>O</kbd> Guard / parry</button><button class="act" data-cmd="claim"><kbd>E</kbd> Loot / claim</button></div>
     <div class="actions"><button class="act" data-cmd="inventory19">Inventory · I</button><button class="act" id="mount" data-cmd="mount">Q Mount</button><button class="act" data-cmd="jump"><kbd>Space</kbd> Jump</button></div>
-      <button class="act" id="weapon" data-cmd="weapon" title="Change weapon (T)">Weapon · T</button>
+      <button class="act" id="enter21" data-cmd="interior21" hidden>Enter building</button><button class="act" id="weapon" data-cmd="weapon" title="Change weapon (T)">Weapon · T</button>
     <div class="reportLine"><span id="wildHint12">Wildlife</span></div><div class="actions"><button class="act" data-cmd="wildlife"><kbd>K</kbd> Hunt / Fish</button></div><div class="actions"><button class="act" data-cmd="escortNear">Call guard</button><button class="act" data-cmd="escortDismiss">Dismiss</button></div><button class="act" id="armor" data-cmd="heraldry" title="Cycle four lord designs (Y)">Heraldry · Y</button>
   </section>
   <section id="mission" class="plate"></section>
@@ -81,52 +81,56 @@
 <dialog id="graphicsDialog20" aria-label="Graphics settings"></dialog>
 <dialog id="netDialog" aria-labelledby="netTitle"></dialog>
 <input type="file" id="backup" accept=".json,application/json" hidden>
-<script src="archive.js?v=20"></script>
-<script src="points.js?v=20"></script>
-<script src="upgrade12.js?v=20"></script>
-<script src="escort12.js?v=20"></script>
-<script src="roads12.js?v=20"></script>
-<script src="towncentres12.js?v=20"></script>
-<script src="terrain12.js?v=20"></script>
-<script src="relics15.js?v=20"></script>
-<script src="economy15.js?v=20"></script>
-<script src="events15.js?v=20"></script>
-<script src="combat17.js?v=20"></script>
-<script src="inventory19.js?v=20"></script>
-<script src="sim.js?v=20"></script>
-<script src="physics14.js?v=20"></script>
-<script src="traveller.js?v=20"></script>
-<script src="graphics20.js?v=20"></script>
-<script src="landscape.js?v=20"></script>
-<script src="atlas.js?v=20"></script>
-<script src="wilds.js?v=20"></script>
-<script src="journey.js?v=20"></script>
-<script src="wildlife12.js?v=20"></script>
-<script src="progression12.js?v=20"></script>
-<script src="sound.js?v=20"></script>
-<script src="interface.js?v=20"></script>
-<script src="weapons.js?v=20"></script>
-<script src="motion.js?v=20"></script>
-<script src="climate.js?v=20"></script>
-<script src="terrain3.js?v=20"></script>
-<script src="engine3.js?v=20"></script>
-<script src="architecture.js?v=20"></script>
-<script src="detail15.js?v=20"></script>
-<script src="actors3d.js?v=20"></script>
-<script src="npcorders.js?v=20"></script>
-<script src="village.js?v=20"></script>
-<script src="particles3.js?v=20"></script>
-<script src="forest3.js?v=20"></script>
-<script src="inspect3.js?v=20"></script>
-<script src="camps3.js?v=20"></script>
-<script src="wildart12.js?v=20"></script>
-<script src="world3.js?v=20"></script>
-<script src="identity13.js?v=20"></script>
-<script src="duel12.js?v=20"></script>
-<script src="quicknet17.js?v=20"></script>
-<script src="multiplayer.js?v=20"></script>
-<script src="layout14.js?v=20"></script>
-<script src="platform15.js?v=20"></script>
-<script src="inventory-ui19.js?v=20"></script>
-<script src="play.js?v=20"></script>
+<script src="archive.js?v=21"></script>
+<script src="points.js?v=21"></script>
+<script src="upgrade12.js?v=21"></script>
+<script src="escort12.js?v=21"></script>
+<script src="roads12.js?v=21"></script>
+<script src="towncentres12.js?v=21"></script>
+<script src="terrain12.js?v=21"></script>
+<script src="relics15.js?v=21"></script>
+<script src="economy15.js?v=21"></script>
+<script src="events15.js?v=21"></script>
+<script src="combat17.js?v=21"></script>
+<script src="inventory19.js?v=21"></script>
+<script src="sim.js?v=21"></script>
+<script src="physics14.js?v=21"></script>
+<script src="traveller.js?v=21"></script>
+<script src="graphics20.js?v=21"></script>
+<script src="landscape.js?v=21"></script>
+<script src="atlas.js?v=21"></script>
+<script src="wilds.js?v=21"></script>
+<script src="journey.js?v=21"></script>
+<script src="wildlife12.js?v=21"></script>
+<script src="progression12.js?v=21"></script>
+<script src="sound.js?v=21"></script>
+<script src="interface.js?v=21"></script>
+<script src="weapons.js?v=21"></script>
+<script src="motion.js?v=21"></script>
+<script src="climate.js?v=21"></script>
+<script src="terrain3.js?v=21"></script>
+<script src="engine3.js?v=21"></script>
+<script src="blenderAssets21.js?v=21"></script>
+<script src="assets21.js?v=21"></script>
+<script src="motion21.js?v=21"></script>
+<script src="interiors21.js?v=21"></script>
+<script src="architecture.js?v=21"></script>
+<script src="detail15.js?v=21"></script>
+<script src="actors3d.js?v=21"></script>
+<script src="npcorders.js?v=21"></script>
+<script src="village.js?v=21"></script>
+<script src="particles3.js?v=21"></script>
+<script src="forest3.js?v=21"></script>
+<script src="inspect3.js?v=21"></script>
+<script src="camps3.js?v=21"></script>
+<script src="wildart12.js?v=21"></script>
+<script src="world3.js?v=21"></script>
+<script src="identity13.js?v=21"></script>
+<script src="duel12.js?v=21"></script>
+<script src="quicknet17.js?v=21"></script>
+<script src="multiplayer.js?v=21"></script>
+<script src="layout14.js?v=21"></script>
+<script src="platform15.js?v=21"></script>
+<script src="inventory-ui19.js?v=21"></script>
+<script src="play.js?v=21"></script>
 </body></html>

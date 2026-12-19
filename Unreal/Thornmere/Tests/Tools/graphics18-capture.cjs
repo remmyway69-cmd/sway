@@ -6,7 +6,7 @@ const dir=process.env.CAPTURE_DIR||path.join(require('node:os').tmpdir(),'thornm
 const terrainScenes=(process.env.SCENE18||'street,vista,rain').split(',');
 const cutout=process.env.TEXTURED18!=='0',instances=process.env.INSTANCED18!=='0';
 fs.mkdirSync(dir,{recursive:true});
-const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','architecture','detail15','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
+const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','blenderAssets21','assets21','motion21','interiors21','architecture','detail15','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
 const src=files.map(k=>fs.readFileSync(path.join(root,k+'.js'),'utf8')).join('\n');
 const width20=Number(process.env.WIDTH20)||1920,height20=Number(process.env.HEIGHT20)||1080;
 const world=createCanvas(width20,height20);
@@ -46,7 +46,7 @@ function capture(mode,data,groups,meta){
  assert(groupCount===entries.length);
  if(instances&&mode==='vista')assert(groupCount>0,'vista uses instanced groups');
  assert(materials.has(1));
- if(cutout&&typeof meta.cutout18!=='undefined'&&meta.cutout18){
+ if(mode!=='interior'&&cutout&&typeof meta.cutout18!=='undefined'&&meta.cutout18){
   assert(materials.has(16)||materials.has(17),'actual scene includes cutout cards');
  }
  const density=Object.fromEntries(materials);
@@ -92,6 +92,18 @@ if(terrainScenes.includes('street')||terrainScenes.includes('rain')){
   s.weather='Rain';for(let j=0;j<90;j++)climateFrame(.1,Date.parse('2026-07-18T16:00:00Z')+j*100);
   frame('rain');s.weather='Clear';for(let j=0;j<90;j++)climateFrame(.1,Date.parse('2026-07-18T16:00:00Z')+j*100);
  }
+}
+if(terrainScenes.includes('portrait')){
+ cam.x=s.hero.x;cam.y=s.hero.y;cam.z=5.8;view3.street=true;view3.firstPerson20=false;view3.eyeReady20=false;view3.yaw=Math.PI*.5;view3.pitch=.16;confine();orient();exploring=true;
+ s.hero.heading=0;s.hero.stepping=false;s.hero.style=0;
+ // Actual live actors, facing the lens in the game's street camera.
+ walkers.push({kind:'porter',i:617,trade:'courier',x:s.hero.x-10,y:s.hero.y+22,heading:0,size:15.6,clip:'idle',phase:.15,path:[]});
+ frame('portrait')
+}
+if(terrainScenes.includes('interior')){
+ const hall=s.sites.find(b=>b.k==='hall'),r=roomSpec21(s,hall);Object.assign(s.hero,roomWorld21(r,r.door,r.out));roomToggle21(s,s.hero);
+ assert(s.hero.room21===r.token);cam.x=s.hero.x;cam.y=s.hero.y;cam.z=4.3;view3.street=false;view3.vista=false;view3.yaw=-.29;view3.pitch=.827;confine();orient();exploring=true;
+ frame('interior');roomExit21(s,s.hero)
 }
 if(terrainScenes.includes('vista')){
  view3.street=false;exploring=false;view3.vista=true;cam.x=1450;cam.y=914;cam.z=1.1;view3.yaw=-.29;view3.pitch=.35;confine();orient();

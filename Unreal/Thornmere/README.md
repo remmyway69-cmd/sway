@@ -1,6 +1,15 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=20) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=20) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=20) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=20)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=21) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=21) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=21) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=21)
+
+## V21 · Craft & Character
+
+- **42 original Blender mesh sets**, including sculpted head variants, hair, hand, three helmet styles, fitted boots, belt, purse, sword, spear, axe, shield and knife; four continuous animal skulls and seven individually shaped commodities. Editable source: [ThornmereAssets21.blend](Art/ThornmereAssets21.blend); deterministic exporter: [BlenderAssets21.py](Art/BlenderAssets21.py). All meshes are authored here, with no downloaded models. Browser geometry uses an indexed millimetre-scale binary packing, loaded once on demand and streamed through the original material shader.
+- Close-up characters use sculpted facial surfaces, seated eyes and ears, fitted armor, tighter shoulder drape, and animated leg clearance. World-space foot contact anchors follow turns and varying stride length, while distant formations retain their cheaper existing rigs. These are procedural animations, not motion capture or guaranteed photorealistic scans.
+- Physical resources (timber, provisions, grain, stone, iron, gear, crowns) occupy distinct non-overlapping stockpile slots, and loot labels show their contents. No balance or inventory rules changed.
+- **Solo interiors:** press F to explore; approach a completed building or supported monument's front entrance, then press Enter or the visit button. Walk inside furnished cutaway rooms and leave with Enter; V still changes perspective. Furniture has collision. Loading a save returns the player to the door. Interiors are offline-only in V21; multiplayer uses the existing world and V19 transport, with no client-authored teleport.
+- V20 graphics controls, real-world sky clock, save format, co-op/PvP links and campaign progression remain in place. Render detail is distance-bounded; performance depends on hardware.
+- Validation: original Blender source and runtime export, 111 integrated character/animal animation samples, commodity bounds and stance/room collision tests, plus existing gameplay regression tests and real 3440 × 1440 GLES rendering.
 
 ## V20 · Living World
 
@@ -67,7 +76,7 @@ Regression: `node Tests/living20.cjs`, `node Tests/actors12.cjs`, `node Tests/wi
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=20&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=20&online=pvp)
+[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=21&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=21&online=pvp)
 
 ## V14 · Foundations and Frontiers
 
