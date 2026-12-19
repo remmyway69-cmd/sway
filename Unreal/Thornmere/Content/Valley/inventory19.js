@@ -1,7 +1,7 @@
 // Physical stock, field loot and cargo. All mutations run on the simulation host.
 'use strict';
 const inventory19=(()=>{
- const keys=['wood','food','grain','stone','iron','gear','gold'],names={wood:'Timber',food:'Food',grain:'Grain',stone:'Stone',iron:'Iron',gear:'Arms',gold:'Crowns'};
+ const keys=['wood','food','grain','stone','iron','gear','gold','coal','goldore'],names={wood:'Timber',food:'Food',grain:'Grain',stone:'Stone',iron:'Iron',gear:'Arms',gold:'Crowns',coal:'Coal',goldore:'Gold ore'};
  const empty=()=>Object.fromEntries(keys.map(k=>[k,0]));
  const sum=b=>keys.reduce((n,k)=>n+(b?.[k]||0),0);
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -10,7 +10,14 @@ const inventory19=(()=>{
  const ready=b=>b && ['hall','store','towncentre'].includes(b.k)&&!b.build;
  const available=b=>ready(b)&&!b.breaking;
  const siteLimit=(g,b,k)=>k==='gold'?99999:b.k==='hall'?110+10*(g.realm?.ranks[0]||0):b.k==='store'?120*b.lv:60*b.lv;
- const total=(g,k)=>Object.values(g.inventory19.stores).reduce((v,b)=>v+b.goods[k],0);
+ const total=(g,k)=>Object.values(g.inventory19.stores).reduce((v,b)=>v+(b.goods[k]??0),0);
+ const extra=['coal','goldore'],upgraded=new WeakSet();
+ function upgrade(g){
+  for(const k of extra)if(g.inv[k]===undefined)g.inv[k]=0;
+  if(!g.inventory19)return;
+  for(const o of [...Object.values(g.inventory19.stores),...Object.values(g.inventory19.packs),...g.inventory19.loot])for(const k of extra)if(o.goods[k]===undefined)o.goods[k]=0;
+  upgraded.add(g.inventory19)
+ }
  const describe=b=>keys.filter(k=>b?.[k]>0).map(k=>Math.round(b[k]*10)/10+' '+names[k]).join(' · ')||'Empty';
  function pile(g,p,goods){
   if(!sum(goods))return null;
@@ -22,11 +29,13 @@ const inventory19=(()=>{
   for(const k of keys)o.goods[k]+=goods[k]||0;return o
  }
  function init(g){
+  if(!g.inventory19||!upgraded.has(g.inventory19))upgrade(g);
   if(!g.inventory19){g.inventory19={v:1,next:0,stores:{},packs:{},loot:[]};sync(g)}
   return g.inventory19
  }
  function sync(g){
   const q=g.inventory19;if(!q)return;
+  if(!upgraded.has(q))upgrade(g);
   const sites=g.sites.filter(ready),current=new Map(sites.map(b=>[String(b.id),b])),fresh=[];
   // Preserve location history even if a site is removed by another subsystem.
   for(const [id,o] of Object.entries(q.stores))if(!current.has(id)){
@@ -187,12 +196,12 @@ const inventory19=(()=>{
   const q=g.inventory19;if(q===undefined)return true;
   const num=n=>Number.isFinite(n)&&n>=0&&n<=1e8;
   const pos=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=bounds.left&&p.x<=bounds.right&&p.y>=bounds.top&&p.y<=bounds.bottom;
-  const bag=b=>b&&typeof b==='object'&&!Array.isArray(b)&&Object.keys(b).length===keys.length&&keys.every(k=>own(b,k)&&num(b[k]));
+  const bag=b=>b&&typeof b==='object'&&!Array.isArray(b)&&Object.keys(b).every(k=>keys.includes(k))&&keys.every(k=>own(b,k)?num(b[k]):extra.includes(k)&&(g.inv[k]===undefined||g.inv[k]===0));
   const obj=o=>o&&typeof o==='object'&&!Array.isArray(o);
   if(!obj(q)||q.v!==1||!Number.isSafeInteger(q.next)||q.next<0||!obj(q.stores)||!obj(q.packs)||!Array.isArray(q.loot)||q.loot.length>512||Object.keys(q.packs).length>220||Object.keys(q.stores).length>3000)return false;
   const sites=new Map(g.sites.filter(ready).map(b=>[String(b.id),b]));
   if(Object.keys(q.stores).length!==sites.size||!Object.entries(q.stores).every(([id,o])=>sites.has(id)&&pos(o)&&o.x===sites.get(id).x&&o.y===sites.get(id).y&&bag(o.goods)&&Number.isFinite(o.hp)&&o.hp>0&&o.hp<=100))return false;
-  if(!keys.every(k=>Math.abs(total(g,k)-g.inv[k])<1e-5))return false;
+  if(!keys.every(k=>Math.abs(total(g,k)-(g.inv[k]??0))<1e-5))return false;
   const ids=new Set();if(!q.loot.every(o=>pos(o)&&Number.isSafeInteger(o.id)&&o.id>0&&o.id<=q.next&&!ids.has(o.id)&&ids.add(o.id)&&bag(o.goods)&&sum(o.goods)>0))return false;
   if(!Object.entries(q.packs).every(([id,o])=>pos(o)&&bag(o.goods)&&sum(o.goods)>0&&((o.kind==='hero'&&(id==='host'||/^peer-[a-f0-9]{24}$/.test(id))&&sum(o.goods)<=36)||(o.kind==='army'&&/^army-[1-9]\d*$/.test(id)&&g.army.some(a=>armyKey(a)===id&&sum(o.goods)<=limit('army',a)))||(o.kind==='raider'&&/^red-[1-9]\d*$/.test(id)&&g.foes.some(a=>armyKey(a)===id&&sum(o.goods)<=limit('army',a))))))return false;
   return [...g.army,...g.foes].every(a=>(a.delivery19===undefined||Number.isSafeInteger(a.delivery19)&&a.delivery19>0)&&(a.pickup19===undefined||Number.isSafeInteger(a.pickup19)&&a.pickup19>0)&&(a.autoLoot19===undefined||typeof a.autoLoot19==='boolean')&&(a.escape19===undefined||a.red&&pos(a.escape19)))

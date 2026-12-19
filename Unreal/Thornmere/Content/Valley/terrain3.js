@@ -2,7 +2,7 @@
 // Terrain is a continuous, shaded height field. Roads, cropped ground, new
 // building pads and battle scars repaint the travelled land, not the HUD.
 let earth3,landRevision=0,landStamp='',levelSites=()=>[],paths3=[],treeFalls=[],landTiles=new Map();
-let baseEarth=null,baseKey='',terrainClears=()=>[],fieldQuery=()=>[],lastRuinCount=-1,lastRoad14='';
+let baseEarth=null,baseKey='',terrainClears=()=>[],fieldQuery=()=>[],lastRuinCount=-1,lastRoad14='',poolQuery22=()=>[];
 const terrainSmooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
 // The five-by-five relief table is blended between district centers to keep
 // terrain seamless at every border and navigable from every direction.
@@ -37,6 +37,7 @@ function terrainNoise18(x,y,seed=0){
  return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
 }
 function grassCommunity18(x,y){
+ const p=typeof mapProfile22==='function'&&typeof s!=='undefined'?mapProfile22(s):null;if(p){x+=p.dx;y+=p.dy}
  const warp=(terrainNoise18(x*.004,y*.004,91)-.5)*56;
  return terrainNoise18((x+warp)*.018,(y-warp)*.018,121)*.57+
   terrainNoise18(x*.0056,y*.0056,31)*.32+terrainNoise18(x*.055,y*.055,133)*.11
@@ -50,12 +51,22 @@ const climateChannels=[0,1,2].map(k=>climate3.map(c=>c[k]));
 // Low-frequency ridges interleaved with erosion gullies, biased away from
 // the floodplain. No discontinuities at zone borders or the old map edge.
 function regionalZ(x,y){
+ // Keep authored navigation anchors in real coordinates. Only the relief
+ // sampling space is warped, and the starter hall remains flat.
+ const profile=typeof mapProfile22==='function'&&typeof s!=='undefined'?mapProfile22(s):null;
+ const t=terrainSmooth((Math.hypot(x-keep.x,y-keep.y)-460)/440);
+ if(profile){
+  const X=x,Y=y;
+  x=X*profile.scaleX+profile.dx+130*Math.sin(Y*.0017+profile.a);
+  y=Y*profile.scaleY+profile.dy+100*Math.sin(X*.0014+profile.b)
+ }
  const a=.5+.5*Math.sin(.0028*x+.0021*y+1.8*Math.sin(.00153*y));
  const b=.5+.5*Math.sin(.0033*y-.00175*x+1.2*Math.sin(.002*x));
  const c=Math.sin(x*.011+y*.008)*Math.sin(y*.009-x*.006)*.027;
  const shape=.14+.50*a*a+.35*b*b+c+.065*Math.sin(.006*x-.002*y);
- const amp=regionBlend(x,y,relief3),t=terrainSmooth((Math.hypot(x-keep.x,y-keep.y)-460)/440);
- return typeof terrainRelief12==='function'?terrainRelief12(x,y,shape,amp,t):2+shape*(8+amp*t)
+ const amp=regionBlend(x,y,relief3);
+ const z=typeof terrainRelief12==='function'?terrainRelief12(x,y,shape,amp,t):2+shape*(8+amp*t);
+ return profile?2+(z-2)*profile.relief:z
 }
 function naturalZ(x,y){
  const d=Math.abs(x-river(y));
@@ -82,7 +93,7 @@ function groundZ(x,y){
 }
 function renderSeason20(){return typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:terrain}
 function createBaseEarth(){
- const key=[renderSeason20(),borderland.width,borderland.height,!!art.meadow].join('/');
+ const key=[renderSeason20(),borderland.width,borderland.height,!!art.meadow,typeof mapSeed22==='function'&&typeof s!=='undefined'?mapSeed22(s):0].join('/');
  if(baseEarth&&key===baseKey)return;
  baseKey=key;
  let width=Math.round(borderland.width*.30),height=Math.round(borderland.height*.30);
@@ -161,7 +172,7 @@ function createBaseEarth(){
 function refreshLand(){
  const camps=typeof raidCamps==='function'?raidCamps(s):[];
  const campStamp=camps.map(c=>c.id+':'+c.state).join(',');
- const stamp=[renderSeason20(),s.sites.map(b=>b.id).join(','),s.forts?.map(f=>f.id).join(','),
+ const stamp=[typeof mapSeed22==='function'?mapSeed22(s):0,renderSeason20(),s.sites.map(b=>b.id).join(','),s.forts?.map(f=>f.id).join(','),
   s.scars?.at(-1)?.x,s.scars?.at(-1)?.y,s.remains?.length,...(s.remains||[]).map(b=>Math.floor((s.clock-b.born)/20)),
   borderland.width,borderland.height,campStamp,!!art.meadow,typeof roadStamp12==='function'?roadStamp12(s):''].join('/');
  if(stamp===landStamp)return;
@@ -203,7 +214,7 @@ function refreshLand(){
  for(let b of s.sites){
   let p=b.k==='hall'||b.k==='towncentre'?136:b.k==='shrine'?116:95;
   if(b.k==='farm')p=117;
-  cleared.push({x:b.x,y:b.y,rad:p,z:naturalZ(b.x,b.y),factor:1})
+  cleared.push({x:b.x,y:b.y,rad:p,z:naturalZ(b.x,b.y),factor:1,owner:b.id})
  }
  for(let b of camps)cleared.push({x:b.x,y:b.y,rad:137,z:naturalZ(b.x,b.y),factor:1,ellipse:1,edge:37});
  // Frontier monuments sit on walkable, vegetation-free, weathered pads.
@@ -269,7 +280,8 @@ function refreshLand(){
   let g=c.createRadialGradient(p.x,p.y,7,p.x,p.y,84);
   g.addColorStop(0,'#271911');g.addColorStop(.55,'#482b1dd1');g.addColorStop(1,'#603c1a00');c.fillStyle=g;c.fillRect(p.x-85,p.y-85,170,170)
  }
- fieldQuery=spatial(plantations);
+ fieldQuery=spatial(typeof ecologyFarm22==='function'?plantations.concat(farmPlots22(s)):plantations);
+ poolQuery22=spatial(typeof ecologyPools22==='function'?ecologyPools22(s):[]);
  // Muted scattered soil grain independent of the repeating source imagery.
  for(let i=0;i<48000;i++){
   c.fillStyle=i%2?'#20180829':'#ffe8b424';
@@ -345,14 +357,46 @@ function landMesh(){
   }
  }
 }
-function pasture(x,y,k,j){
+function farmPlots22(g){
+ const result=[],turns=[[0,1],[0,-1],[1,0],[-1,0]];
+ for(const b of g.sites){
+  if(b.k!=='farm'||b.breaking)continue;
+  const rot=b.rot||0,co=Math.cos(rot*Math.PI/2),si=Math.sin(rot*Math.PI/2);
+  for(const size of [.48,.34]){
+   let chosen=null;
+   for(const [dx,dy] of turns){
+    const reach=dx?82:59,x=b.x+(dx*co-dy*si)*reach,y=b.y+(dx*si+dy*co)*reach,marg=size*54;
+    if(x<borderland.left+60||x>borderland.right-60||y<borderland.top+60||y>borderland.bottom-60||wet(x,y))continue;
+    if(typeof roadClear12==='function'&&roadClear12(g,x,y,marg))continue;
+    if(g.sites.some(o=>o.id!==b.id&&Math.hypot(x-o.x,y-o.y)<marg+(o.k==='hall'?78:40)))continue;
+    if((g.forts||[]).some(f=>typeof wallGap==='function'&&wallGap({x,y},f)<marg))continue;
+    chosen={x,y,z:size,i:b.id*17+1237,owner:b.id,yaw:rot*Math.PI/2+(dx?Math.PI/2:0)};break
+   }
+   if(chosen){result.push(chosen);break}
+  }
+ }
+ return result
+}
+function farmColor22(a,b,t){
+ const c=(shift)=>Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t);
+ return c(16)*65536+c(8)*256+c(0)
+}
+function pasture(x,y,k,j,plot=null){
  let z=groundZ(x,y);
  const cropScale=perspective13()?view3.focal/Math.max(10,Math.hypot(x-view3.eye[0],y-view3.eye[1],z-view3.eye[2])):zoom;
- if(!onScene(x,y,130,z)||terrainClears(x,y,135,115).some(b=>Math.hypot(x-b.x,y-b.y)<b.rad+60))return;
+ if(!onScene(x,y,130,z))return;
+ const farm=plot?.owner&&s.sites.find(b=>b.id===plot.owner);
+ if(plot?.owner&&(!farm||farm.build||farm.breaking))return;
+ if(!farm&&terrainClears(x,y,135,115).some(b=>Math.hypot(x-b.x,y-b.y)<b.rad+60))return;
  // Contour-following narrow furrows with individually rooted stalks. Shallow
  // bands are triangulated across the natural relief instead of raised boxes.
- const yaw=((j*.819)%6.283),co=Math.cos(yaw),si=Math.sin(yaw),r=rng(j*347+91),len=74*k;
- const soil=renderSeason20()===3?0xa4a393:0x756044,grain=renderSeason20()===3?0xd4d3c5:renderSeason20()===0?0x718e43:renderSeason20()===1?0xb5a058:0xba8d4c;
+ const yaw=plot?.yaw??((j*.819)%6.283),co=Math.cos(yaw),si=Math.sin(yaw),r=rng(j*347+91),len=74*k;
+ const q=typeof s.day==='number'?Math.floor((s.day-1)/10)%4:renderSeason20(),stats=farm&&typeof ecologyFarm22==='function'?ecologyFarm22(s,farm):typeof ecologySample22==='function'?ecologySample22(s,x,y):{moisture:55,water:58};
+ const m=stats.moisture,healthy=(stats.health??95)/100,growth=q===3?0:Math.max(.38,healthy*Math.max(.36,1-Math.max(0,32-m)*.014-Math.max(0,m-82)*.018))*[.55,.88,1,0][q];
+ const soil=q===3?0x99978a:farmColor22(0x8d7956,0x493c2b,Math.min(1,m/100)),baseGrain=[0x739349,0x91a156,0xc5a45d,0xa4a294][q];
+ const grain=farmColor22(baseGrain,m<32?0xa18b4e:0x778155,Math.min(.85,(1-healthy)*.9+Math.max(0,32-m)*.018));
+ const mud=m>82&&q!==3,crop=q!==3&&(!farm||farm.open&&farm.staff>0);
+
  function p(dx,dy,lift=.12){let a=x+dx*co-dy*si,b=y+dx*si+dy*co;return [a,b,groundZ(a,b)+lift]}
  M.base();
  let stride=cropScale>1.5?16:32;
@@ -361,25 +405,36 @@ function pasture(x,y,k,j){
   for(let a=-len;a<len;a+=stride){
    const b=Math.min(a+stride,len);
    let A=p(a,off-4*k),B=p(b,off-4*k),C=p(b,off+4*k),D=p(a,off+4*k);
-   const color=cropScale<.50&&renderSeason20()!==3?n%2?soil:grain:n%2?soil:0x695539;
+   if(mud&&n%3===0){const a1=p(a,off-1.1*k,.23),a2=p(b,off-1.1*k,.23),a3=p(b,off+1.1*k,.23),a4=p(a,off+1.1*k,.23);M.face(a1,a2,a3,0x637778,3);M.face(a1,a3,a4,0x637778,3)}
+   const color=cropScale<.50&&crop?n%2?soil:grain:n%2?soil:farmColor22(soil,0x42382a,.16);
    M.face(A,B,C,color);M.face(A,C,D,color);
-   if(renderSeason20()!==3&&cropScale>.50){
+   if(crop&&cropScale>.50){
     // Intermittent, tufted wheat rows have an uneven raised canopy and
     // rooted edges rather than long solid tubes. Individual stems resolve
     // on approach; the same rows persist at low zoom.
     const base=p(a,off-2.5*k,.15),other=p(b,off-2.5*k,.15),side=p(b,off+2.5*k,.15),end=p(a,off+2.5*k,.15);
-    const h=(2.3+r()*1.3)*k,P=p(a+r()*2,off, h),Q=p(b-r()*2,off,h*(.76+r()*.37));
+    const h=(2.3+r()*1.3)*k*growth,P=p(a+r()*2,off, h),Q=p(b-r()*2,off,h*(.76+r()*.37));
     M.face(base,other,Q,grain,6);M.face(base,Q,P,grain,6);M.face(P,Q,side,grain,6);M.face(P,side,end,grain,6);
-    if(cropScale>1.25){const T=p((a+b)*.5,off+r()*2-1,h+1.4*k);M.face(base,P,T,grain,6);M.face(T,Q,other,grain,6)}
+    if(cropScale>1.25){const T=p((a+b)*.5,off+r()*2-1,h+1.4*k*growth);M.face(base,P,T,grain,6);M.face(T,Q,other,grain,6)}
    }
   }
-  if(cropScale>1.75&&renderSeason20()!==3)for(let m=-len;m<len;m+=6.3*k){
-   let A=p(m+2*r(),off+r()*3-1.5),h=(3.2+r()*3.8)*k;
+  if(cropScale>1.75&&crop)for(let m=-len;m<len;m+=Math.max(5,9*k)){
+   let A=p(m+2*r(),off+r()*3-1.5),h=(3.2+r()*3.8)*k*growth;
    const w=typeof windAt==='function'?windAt(A[0],A[1]):Math.sin(animClock*2+m);
    const dx=w*.29*h*(typeof sky!=='undefined'?sky.dx:1),dy=w*.29*h*(typeof sky!=='undefined'?sky.dy:.22);
    const mid=[A[0]+dx*.3,A[1]+dy*.3,A[2]+h*.59],tip=[A[0]+dx,A[1]+dy,A[2]+h*(1-.07*w)];
-   M.rod(A,mid,.22*k,0x9c8841,.17*k,3,6);M.rod(mid,tip,.17*k,0x9c8841,.1*k,3,6);
-   M.gem(tip[0],tip[1],tip[2],.54*k,.50*k,1.32*k,grain,4,6)
+   if(cropScale>4.2&&farm&&(view3.loadBudget22??1)>.8){
+    M.rod(A,mid,.22*k,0x9c8841,.17*k,3,6);M.rod(mid,tip,.17*k,0x9c8841,.1*k,3,6);
+    M.gem(tip[0],tip[1],tip[2],.54*k,.50*k,1.32*k,grain,4,6)
+   }else{
+    // Crossed tapered stem and ear silhouettes preserve the shape under
+    // orbiting without allocating multiple tiny cylinders to every stalk.
+    const a=[A[0]-.22*k,A[1],A[2]],b=[A[0]+.22*k,A[1],A[2]],c=[mid[0]-.16*k,mid[1],mid[2]],d=[mid[0]+.16*k,mid[1],mid[2]];
+    M.face(a,b,c,0x9c8841,6);M.face(b,d,c,0x9c8841,6);M.face(c,d,tip,0x9c8841,6);
+    const T=[tip[0],tip[1],tip[2]+1.32*k],B=[tip[0],tip[1],tip[2]-.7*k];
+    const l=[tip[0]-.55*k,tip[1],tip[2]],r=[tip[0]+.55*k,tip[1],tip[2]],u=[tip[0],tip[1]-.50*k,tip[2]],v=[tip[0],tip[1]+.50*k,tip[2]];
+    M.face(B,l,T,grain,6);M.face(B,r,T,grain,6);M.face(B,u,T,grain,6);M.face(B,v,T,grain,6)
+   }
   }
  }
  if(cropScale>.75)for(let sign of [-1,1]){
@@ -434,9 +489,9 @@ let meadowRevision18=-2;
 function meadowCell18(x,y,step,clear){
  if(meadowRevision18!==landRevision||meadowCells18.size>48000){meadowCells18.clear();meadowRevision18=landRevision}
  const key=step+'/'+x+'/'+y;if(meadowCells18.has(key))return meadowCells18.get(key);
- const seed=(Math.imul(x|0,4973)+Math.imul(y|0,17971))|0,r=rng(seed),A=x+step*r(),B=y+step*r();
+ const seed=(Math.imul(x|0,4973)+Math.imul(y|0,17971)+(typeof mapProfile22==='function'&&mapProfile22(s)?mapSeed22(s):0))|0,r=rng(seed),A=x+step*r(),B=y+step*r();
  let out=null;
- const field=fieldQuery(A,B,100,95).some(p=>dist({x:A,y:B},p)<90*p.z);
+ const field=fieldQuery(A,B,100,95).some(p=>dist({x:A,y:B},p)<90*p.z)||poolQuery22(A,B,65,65).some(p=>Math.hypot(A-p.x,B-p.y)<p.radius);
  if(A>=borderland.left&&A<=borderland.right&&B>=borderland.top&&B<=borderland.bottom&&!wet(A,B)&&!clear(A,B,5)&&
     !(typeof roadClear12==='function'?roadClear12(s,A,B,14):onPath(A,B,paths3,12))&&!field){
   const z=groundZ(A,B),profile=typeof terrainWeights12==='function'?terrainWeights12(A,B):[0,0,0];
@@ -500,8 +555,8 @@ function grassPatch18(type,detail,variant,phase,tick){
 function drawMeadow18(R,clear){
  const v=view3,soft=!!v.software,quality=zoom,street=!!v.street;
  if(zoom<(soft?1.25:.45)&&!street)return;
- const foliage=typeof graphics20!=='undefined'?[.40,.73,1,1.30][graphics20.foliage]:1;
- const step=soft?38:foliage<.6?32:22,range=Math.min(R,street?(soft?280:645):v.vista?(soft?350:850):soft?570:950);
+ const foliage=(typeof graphics20!=='undefined'?[.40,.73,1,1.30][graphics20.foliage]:1)*(view3.loadBudget22??1);
+ const step=soft?38:foliage<.48?42:foliage<.75?32:22,range=Math.min(R,street?(soft?280:645):v.vista?(soft?350:850):soft?570:950);
  const X=Math.floor((cam.x-range)/step)*step,Y=Math.floor((cam.y-range)/step)*step,patches=[];
  for(let y=Y;y<cam.y+range;y+=step)for(let x=X;x<cam.x+range;x+=step){
   if(x<borderland.left-step||x>borderland.right||y<borderland.top-step||y>borderland.bottom||!onScene(x+step*.5,y+step*.5,45))continue;
@@ -537,12 +592,61 @@ function drawMeadow18(R,clear){
  }
  return {patches:patches.length,triBudget:used}
 }
+function drawEcoPools22(R,quality,clear){
+ for(const p of poolQuery22(cam.x,cam.y,R,R)){
+  if(!onScene(p.x,p.y,p.radius+18)||clear(p.x,p.y,p.radius)||wet(p.x,p.y)||Math.abs(p.x-river(p.y))<108)continue;
+  if(typeof roadClear12==='function'&&roadClear12(s,p.x,p.y,p.radius+10))continue;
+  if(fieldQuery(p.x,p.y,100,100).some(f=>Math.hypot(f.x-p.x,f.y-p.y)<p.radius+60*f.z))continue;
+  const water=ecologySample22(s,p.x,p.y),r=p.radius*Math.max(.20,Math.min(1.12,(water.water-30)/49+(s.weather==='Rain'?.22:0)));
+  if(r<8||water.water<40&&s.weather!=='Rain')continue;
+  const z=groundZ(p.x,p.y),n=quality?16:9,rim=[];
+  for(let i=0;i<n;i++){
+   const a=i/n*Math.PI*2,k=.85+.14*Math.sin(i*2.4+p.i),x=p.x+Math.cos(a)*r*k,y=p.y+Math.sin(a)*r*.73*k;
+   rim.push([x,y,groundZ(x,y)])
+  }
+  if(rim.some(a=>Math.abs(a[2]-z)>8))continue; // no water sheet on a hillside
+  const winter=ecoPhase22(s)===3,deep=winter?0x99babe:0x487e82,edge=winter?0xb7c7c2:0x65755c;
+  const center=[p.x,p.y,z+.16];M.base();
+  for(let i=0;i<n;i++){
+   const A=rim[i],B=rim[(i+1)%n],a=[A[0],A[1],A[2]+.17],b=[B[0],B[1],B[2]+.17];
+   const c=[p.x+(A[0]-p.x)*.76,p.y+(A[1]-p.y)*.76,groundZ(p.x+(A[0]-p.x)*.76,p.y+(A[1]-p.y)*.76)+.19];
+   const d=[p.x+(B[0]-p.x)*.76,p.y+(B[1]-p.y)*.76,groundZ(p.x+(B[0]-p.x)*.76,p.y+(B[1]-p.y)*.76)+.19];
+   M.face(a,b,c,edge,3);M.face(b,d,c,edge,3);M.face(c,d,center,deep,3);
+   if(quality&&!winter&&i%3===0){
+    const h=6+(i+p.i)%5,w=typeof windAt==='function'?windAt(A[0],A[1]):.3;
+    M.rod(a,[a[0]+w*2,a[1]+.6,a[2]+h],.40,0x718145,.12,3,6);
+    M.rod([a[0]+1,a[1]+2,a[2]],[a[0]+2+w*2,a[1]+3,a[2]+h*.78],.36,0x677c45,.09,3,6)
+   }
+  }
+ }
+}
+// An inspection overlay, not impassable pipes: only the currently
+// selected water-related structure shows its irrigation connections.
+function drawEcoNetwork22(){
+ if(typeof panel==='undefined'||panel!=='plot'||typeof plotID==='undefined')return;
+ const selected=s.sites.find(b=>b.id===plotID&&!b.build&&!b.breaking);
+ if(!selected||!['well','farm'].includes(selected.k))return;
+ const others=s.sites.filter(b=>!b.build&&!b.breaking&&b.open&&b.staff&&b.k===(selected.k==='well'?'farm':'well'));
+ for(const b of others){
+  const w=selected.k==='well'?selected:b,f=selected.k==='farm'?selected:b,d=Math.hypot(w.x-f.x,w.y-f.y);
+  if(d>380+60*(w.lv||1)||!onScene(f.x,f.y,150)&&!onScene(w.x,w.y,150))continue;
+  const data=ecologyWell22(s,w),color=data.water>20?0x71b8cb:0x8d7763,steps=Math.max(4,Math.ceil(d/19));
+  M.base();
+  for(let i=0;i<steps;i++){
+   if(i%2)continue;
+   const a=i/steps,c=(i+1)/steps,X=w.x+(f.x-w.x)*a,Y=w.y+(f.y-w.y)*a,U=w.x+(f.x-w.x)*c,V=w.y+(f.y-w.y)*c;
+   M.rod([X,Y,groundZ(X,Y)+1.6],[U,V,groundZ(U,V)+1.6],.9,color,.9,4,3)
+  }
+ }
+}
 function flora3D(){
  const R=view3.vista?streetRange13()+550:view3.street?streetRange13()+100:Math.min(10600,Math.hypot(sx,sy/view3.up)*.55/zoom+290);
  const quality=zoom<(view3.software?1.85:1.38)?0:zoom<(view3.software?3.5:2.62)?1:2;
  const clear=(x,y,r=0)=>terrainClears(x,y,146+r,146+r).some(b=>b.factor>.3&&Math.hypot(x-b.x,(y-b.y)*(b.ellipse||1.45))<b.rad+r);
  for(let y of ford)if(onScene(river(y),y,150))bridge3D(y,animClock);
- for(let o of fieldQuery(cam.x,cam.y,R,R))pasture(o.x,o.y,o.z,o.i);
+ for(let o of fieldQuery(cam.x,cam.y,R,R))pasture(o.x,o.y,o.z,o.i,o);
+ if(typeof ecologyPools22==='function')drawEcoPools22(R,quality,clear);
+ if(typeof ecologyFarm22==='function')drawEcoNetwork22();
  for(let r of rocks){
   if(!onScene(r.x,r.y,108,groundZ(r.x,r.y)))continue;
   const g=rng(Math.floor(r.x));
@@ -566,7 +670,7 @@ function flora3D(){
    if(!(typeof shrub18==='function'&&shrub18(o,z,quality,animClock)))shrubFallback18(o,z,quality)
   }
  }
- const treeBudget20=typeof graphics20!=='undefined'?[.40,.75,1,1.45][graphics20.foliage]:1;
+ const treeBudget20=(typeof graphics20!=='undefined'?[.40,.75,1,1.45][graphics20.foliage]:1)*(view3.loadBudget22??1);
  let detailTrees20=0;
  for(let o of treeQuery(cam.x,cam.y,R,R)){
   if(perspective13()&&!onScene(o.x,o.y,150))continue;
@@ -579,7 +683,7 @@ function flora3D(){
   const d=perspective13()?Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2]):Math.hypot(o.x-cam.x,o.y-cam.y);
   const pixels=o.s*.67*(perspective13()?view3.focal/Math.max(20,d):zoom);
   let level=pixels<12?-2:pixels<29?-1:pixels<66?0:pixels<140||view3.software?1:2;
-  if(level===2){if(detailTrees20++>=Math.round(24*treeBudget20*Math.min(1,view3.renderScale15||1))&&d>180)level=1}
+  if(level===2){if(detailTrees20++>=Math.round(16*treeBudget20*Math.min(1,view3.renderScale15||1))&&d>180)level=1}
   if(treeBudget20<.5&&d>260)level=Math.min(level,0);
   tree3D(o,z,level,animClock)
  }

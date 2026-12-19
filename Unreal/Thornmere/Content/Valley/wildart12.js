@@ -6,14 +6,14 @@ const faunArt12=(()=>{
  const tau=Math.PI*2,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=t=>{t=cl(t);return t*t*(3-2*t)};
  const shift=(p,x=0,y=0,z=0)=>[p[0]+x,p[1]+y,p[2]+z];
  const tint=(c,a)=>{const q=v=>Math.max(0,Math.min(255,Math.round(v*a)));return q(c>>16)*65536+q((c>>8)&255)*256+q(c&255)};
- function model(a,detail){
+ function model(a,detail,sim=null){
   const kind=a.kind==='rabbit'?'hare':a.kind,clip=a.clip||'idle',p=Number.isFinite(a.phase)?a.phase:0;
   const dead=clip==='fall',t=dead?cl(p):((p%1)+1)%1,run=clip==='run',walk=clip==='walk'||run,feed=clip==='feed';
   const id=Math.abs(a.id|0),seed=(Math.imul(id+71,2246822519)>>>0),u=(seed%121)/120,v=((seed>>>12)%111)/110;
   const scale=(Number.isFinite(a.size)&&a.size>0?a.size:19)*(kind==='hare'?.83:.88+u*.23);
   const z=groundZ(a.x,a.y),heading=a.heading||0;
   M.base(a.x,a.y,z,heading,scale);
-  const fallProgress=dead?smooth((t-.12)/.72):0;
+  const fallProgress=dead?(typeof hybridAction22==='function'?hybridAction22('fall',t).crash:smooth((t-.12)/.72)):0;
   const sideRoll=dead?fallProgress*1.56+.10*Math.sin(t*Math.PI*5)*(1-fallProgress):0,cs=Math.cos(sideRoll),sn=Math.sin(sideRoll);
   const noseDown=dead?.29*Math.sin(Math.PI*cl(t/.62))*(1-fallProgress):0;
   const baseLift=(kind==='hare'?.20:kind==='deer'?.33:.31)*sn;
@@ -84,7 +84,7 @@ const faunArt12=(()=>{
    const k=(q-duty)/(1-duty),v=-(1-duty)/duty;
    // Hermite recovery with constant stance velocity at either contact.
    const x=-.5+(3*k*k-2*k*k*k)+v*(k-3*k*k+2*k*k*k);
-   return [length*x,Math.sin(Math.PI*k)**2*lift]
+   return [length*x,(typeof hybridSwing22==='function'?hybridSwing22(q,duty):Math.sin(Math.PI*k)**2)*lift]
   }
   function hinge(A,B,len,dir){
    const dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],dis=dx*dx+dy*dy+dz*dz;
@@ -92,7 +92,7 @@ const faunArt12=(()=>{
    return [(A[0]+B[0])*.5-dz*k,(A[1]+B[1])*.5,(A[2]+B[2])*.5+dx*k]
   }
   const bob=walk?(run?.064:.025)*Math.sin(t*tau*2):.009*Math.sin(t*tau);
-  const nod=Math.sin(t*tau*.8+seed%7),tailWave=.16*Math.sin(t*tau*1.4+seed%11);
+  const nod=Math.sin(t*tau*.8+seed%7)+(sim?.leanX||0)*3,tailWave=.16*Math.sin(t*tau*1.4+seed%11)+(sim?.tail||0);
   function leg(x,y,Z,fore,coat,low,dark,h=1,boar=false){
    const q=t+(run?(fore?.13:.58)+(y>0?.13:0):(fore?(y>0?.44:0):(y>0?.66:.22)));
    const [dx,lift]=walk?stride(q,run?.43:.68,(run?1.08:.62)*h,(run?.25:.15)*h):[0,0];
@@ -222,7 +222,7 @@ const faunArt12=(()=>{
  }
  return model
 })();
-function animal3D12(animal,detail=1){faunArt12(animal,detail)}
+function animal3D12(animal,detail=1,sim=null){faunArt12(animal,detail,sim)}
 
 // Silver river fish. The mesh breaches the actual water plane only while
 // feeding/jumping, and small world-space wakes show movement in the river.
@@ -253,7 +253,7 @@ function ripple12(x,y,r,t,color=0xabc6bf,z=-3.68,steps=12){
  }
 }
 
-function drawWildlife12(g){
+function drawWildlife12(g,dt=0){
  if(typeof wildlife12!=='function'||!g)return;
  const data=wildlife12(g);if(!data)return;
  const lod=zoom<.78?0:zoom<2.25?1:2,activeHarvest=new Set();
@@ -262,7 +262,8 @@ function drawWildlife12(g){
   if(!a||a.spent===true&&!activeHarvest.has(a.id)||a.dead&&a.clip!=='fall'||!Number.isFinite(a.x+a.y)||!onScene(a.x,a.y,55))continue;
   if(zoom<.60&&(a.kind==='hare'||a.kind==='rabbit'))continue;
   const distance=typeof view3!=='undefined'&&view3.street?Math.hypot(a.x-view3.eye[0],a.y-view3.eye[1]):Infinity;
-  animal3D12(a,typeof graphics20!=='undefined'&&graphics20.actors===0?Math.min(1,lod):distance<85?3:distance<200?2:lod)
+  const d=typeof graphics20!=='undefined'&&graphics20.actors===0?Math.min(1,lod):distance<85?3:distance<200?2:Math.min(lod,(view3.loadBudget22??1)<.7?1:2);
+  animal3D12(a,d,d>=1&&typeof simAnimal22==='function'?simAnimal22(a,dt):null)
  }
  if(zoom<.79)return;
  for(let f of data.fish||[]){

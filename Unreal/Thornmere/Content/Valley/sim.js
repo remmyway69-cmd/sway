@@ -4,22 +4,22 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.
 const W=3040,H=1940,keep={x:1450,y:914},ford=[430,963,1490,-545,-1350,-1690,2140,2730,3480,-3250,-2550,4400,5320],river=y=>1980+95*Math.sin(y/139)-.19*(y-940),
  wet=(x,y)=>Math.abs(x-river(y))<59, bridge=y=>ford.some(v=>Math.abs(v-y)<29);
 const seasons=['Spring','Summer','Autumn','Winter'], difficulties=['Peaceful','Steward','Iron oath'];
-const resources={wood:'Timber',stone:'Stone',grain:'Grain',food:'Food',iron:'Iron',gear:'Arms',gold:'Crowns'};
+const resources={wood:'Timber',stone:'Stone',grain:'Grain',food:'Food',iron:'Iron',gear:'Arms',gold:'Crowns',coal:'Coal',goldore:'Gold ore'};
 const costs=c=>Object.entries(c).map(([k,n])=>n+' '+resources[k].toLowerCase()).join(' · ')||'Free';
 const town12=typeof module!=='undefined'?require('./towncentres12.js'):null;
 const plans={
  home:['Cottage',1,0,{wood:12},'Beds for 6 people. Upgrade for 6 more.'],
- wood:['Woodcutter',5,2,{wood:8},'6 timber daily, or 9 near woodland.'],
- farm:['Wheat farm',6,3,{wood:14},'Up to 12 grain per day. Dormant in winter.'],
+ wood:['Woodcutter',5,2,{wood:8},'Fells mature trees within 430 paces; up to 9 timber per tree. Trees regrow after 7–9 days.'],
+ farm:['Wheat farm',6,3,{wood:14},'Wheat changes with soil moisture, crop health, weather and season. Build wells to irrigate.'],
  mill:['Mill & oven',7,2,{wood:16,stone:4},'Turns up to 6 grain into 12 food each day.'],
- pit:['Quarry',18,2,{wood:12},'4 stone and 2 iron daily. More by outcrops.'],
- forge:['Smithy',8,2,{wood:18,stone:10},'2 iron and 2 timber make 3 arms daily.'],
+ pit:['Quarry',18,2,{wood:12},'4 stone and 2 iron daily. Mine finite coal or gold veins within 260 paces.'],
+ forge:['Smithy',8,2,{wood:18,stone:10},'2 iron and 1 coal or 2 timber make 3 arms; refines gold ore.'],
  store:['Granary',9,1,{wood:14,stone:4},'Adds 120 capacity to each store and cuts spoilage.'],
  market:['Market',10,2,{wood:16,stone:5},'Enables trade and earns 5 crowns daily.'],
  shrine:['Abbey',12,2,{wood:24,stone:15,gold:25},'Raises loyalty through alms and worship.'],
  tower:['Watchtower',11,2,{wood:10,stone:12},'Automatically fires on raiders within 285 paces.'],
  barracks:['Garrison',13,3,{wood:26,stone:14},'Unlocks archers and increases company capacity.'],
- well:['Stone well',19,1,{wood:10,stone:12},'Clean water saves up to 2 food from spoilage and raises loyalty.'],
+ well:['Stone well',19,1,{wood:10,stone:12},'Taps a shared aquifer. Waters nearby farmland, preserves food and raises loyalty.'],
  inn:['Wayfarer inn',20,2,{wood:22,stone:8,gold:12},'Serves 2 food for 8 crowns and +2 loyalty daily.'],
  workshop:['Fletcher workshop',21,2,{wood:16,stone:6},'Converts 2 timber into 1 arm and 3 crowns daily.'],
  towncentre:town12?town12.townCentrePlan12:typeof townCentrePlan12!=='undefined'?townCentrePlan12:['Town centre',22,4,{wood:90,stone:72,gold:150},'Additional seat: 9 companies, 216 soldiers, 36 beds, 60 stock capacity.'],
@@ -86,7 +86,7 @@ const petitions=[
  ['Brother Oswin','The people ask for a feast to honour those who kept the road open.',['Hold a feast',{gold:10,food:6},{mood:14}],['Keep the fast',{}, {food:10,mood:-3}]]
 ];
 function newGame(level=1){
- let s={schema:3,seed:97519,day:1,time:0,level,clock:0,weather:'Clear',pop:36,hall:100,mood:74,tax:1,ration:1,inv:{wood:86,stone:38,grain:30,food:70,iron:8,gear:14,gold:65},sites:[],army:[],foes:[],log:[],awards:[],stage:0,pet:0,reply:'',decree:0,loss:0,won:0,raid:0,serial:0,quote:'',victory:false,over:'',seen:false,book:{},delta:{},saved:0,estates:[74,74,74],battle:false};
+ let s={schema:3,seed:97519,day:1,time:0,level,clock:0,weather:'Clear',pop:36,hall:100,mood:74,tax:1,ration:1,inv:{wood:86,stone:38,grain:30,food:70,iron:8,gear:14,gold:65,coal:0,goldore:0},sites:[],army:[],foes:[],log:[],awards:[],stage:0,pet:0,reply:'',decree:0,loss:0,won:0,raid:0,serial:0,quote:'',victory:false,over:'',seen:false,book:{},delta:{},saved:0,estates:[74,74,74],battle:false};
  for(let [k,x,y] of village)s.sites.push(site(s,k,x,y,0));
  s.army.push(company(s,'Pikes',1750,1005,18,false));log(s,'The road to Thornmere is open. Build cottages before the first frost.');return s
 }
@@ -94,7 +94,7 @@ function newGame(level=1){
 // and the siege retain their original starts.
 function foundEstate14(g){
  g.sites=g.sites.filter((b,i)=>i===0||b.k==='wood'||b.k==='home'&&[1,4].includes(i));
- g.army=[];g.foes=[];g.pop=8;g.inv={wood:38,stone:10,grain:6,food:24,iron:0,gear:0,gold:18};g.mood=78;g.estates=[78,78,78];
+ g.army=[];g.foes=[];g.pop=8;g.inv={wood:38,stone:10,grain:6,food:24,iron:0,gear:0,gold:18,coal:0,goldore:0};g.mood=78;g.estates=[78,78,78];
  g.founding14={nextDay:4,arrived:0};g.log=[];g.stage=0;g.awards=[];
  if(g.realm)openYear(g);
  log(g,'A new fief · eight settlers, two cottages, a woodcutter and basic supplies. Prepare housing and food for the next family.');assign(g);return g
@@ -125,7 +125,7 @@ const workers=s=>Math.max(0,Math.floor(s.pop*.68)-s.army.reduce((v,m)=>v+Math.ce
  spare=s=>workers(s)-s.sites.reduce((v,b)=>v+(b.build?1:b.staff),0)-(typeof wildLabor==='function'?wildLabor(s):0);
 const can=(s,c)=>Object.entries(c).every(([k,v])=>s.inv[k]>=v);
 function change(s,c,f=1){for(let k in c){
- const ceiling=k==='gold'?99999:cap(s),old=s.inv[k],delta=c[k]*f;
+ const ceiling=k==='gold'?99999:cap(s),old=s.inv[k]??0,delta=c[k]*f;
  // Physical stocks survive staffing and capacity loss; only new gains are capped.
  s.inv[k]=Math.max(0,Math.min(s.inventory19?Math.max(old,ceiling):ceiling,old+delta))
 }}
@@ -210,8 +210,10 @@ function upgrade(s,b){
  if(!can(s,{wood:14,stone:8,gold:12}))return 'Need 14 timber, 8 stone and 12 crowns';
  change(s,{wood:14,stone:8,gold:12},-1);b.lv++;if(b.k==='home')b.skin=3;log(s,plans[b.k][0]+' upgraded.');return ''
 }
-function price(s,k){return ({wood:7,grain:5,food:10,stone:9,iron:15,gear:23})[k]+((s.day*3+k.length)%5)+(k==='food'&&season(s)===3?6:0)}
+function price(s,k){return ({wood:7,grain:5,food:10,stone:9,iron:15,gear:23,coal:12,goldore:18})[k]+((s.day*3+k.length)%5)+(k==='food'&&season(s)===3?6:0)}
 function trade(s,k,buy){
+ if(k==='gold'||!Object.prototype.hasOwnProperty.call(resources,k))return 'Invalid commodity';
+ if(s.inv[k]===undefined)s.inv[k]=0;
  if(!active(s,'market'))return 'Staff a market first';
  let p=price(s,k);
  if(buy){if(s.inv.gold<p||s.inv[k]+5>cap(s))return 'Insufficient crowns or storage';s.inv.gold-=p;s.inv[k]+=5}
@@ -224,18 +226,20 @@ function reply(s,choice){
  const group=[0,2,1,0][s.pet];s.estates[group]=clamp(s.estates[group]+(choice?-5:7),0,100);s.reply=name+' · '+action;log(s,s.reply);s.pet=-1;s.decree++;assign(s);return ''
 }
 function daily(s){
- const v=s.inv,before={...v},q=season(s);assign(s);
+ const v=s.inv;v.coal??=0;v.goldore??=0;const before={...v},q=season(s);assign(s);
  const weather=rand(s);s.weather=q===3?(weather<.6?'Snow':'Frost'):weather<.25?'Rain':weather<.37?'Mist':'Clear';
  const biome=s.realm?province(s.realm.i).biome:-1;
  if(q!==3&&biome===1&&weather>.76)s.weather='Mist';
  if(q!==3&&(biome===2||biome===0&&q===1)&&weather<.52)s.weather='Rain';
+ if(typeof ecologyDawn22==='function')ecologyDawn22(s);
  const near=(b,a,r)=>a.some(o=>dist(o,b)<r);
+ if(typeof forestryDawn22==='function')forestryDawn22(s);
  let gain={wood:2,stone:0,grain:0,iron:0,food:3,gold:0};
  for(let b of s.sites)if(!b.build&&b.staff&&b.open){
  let k=b.k,l=b.lv;
- if(k==='wood')gain.wood+=l*(near(b,woods,290)?9:6);
- if(k==='pit'){gain.stone+=l*(near(b,rocks,260)?6:4);gain.iron+=2*l}
- if(k==='farm')gain.grain+=l*([6,9,12,0][q]+(s.weather==='Rain'&&q!==2?1:0));
+ if(k==='wood')gain.wood+=typeof forestryYield22==='function'?forestryYield22(s,b):l*(near(b,woods,290)?9:6);
+ if(k==='pit'){gain.stone+=l*(near(b,rocks,260)?6:4);gain.iron+=2*l;if(typeof oreExtract22==='function')oreExtract22(s,b,gain,cap(s))}
+ if(k==='farm')gain.grain+=typeof ecologyYield22==='function'?ecologyYield22(s,b):l*([6,9,12,0][q]+(s.weather==='Rain'&&q!==2?1:0));
  if(k==='market')gain.gold+=5*l;
  }
  if(s.realm){
@@ -250,15 +254,16 @@ function daily(s){
  change(s,gain);
  let grain=Math.min(active(s,'mill')*6,v.grain,Math.floor((cap(s)-v.food)/2));
  if(grain>0){v.grain-=grain;change(s,{food:grain*2})}
- let batches=Math.min(active(s,'forge'),Math.floor(v.iron/2),Math.floor(v.wood/2),Math.floor((cap(s)-v.gear)/3));
- if(batches>0){v.iron-=batches*2;v.wood-=batches*2;change(s,{gear:batches*3})}
+ let batches=Math.min(active(s,'forge'),Math.floor(v.iron/2),Math.floor(v.wood/2)+v.coal,Math.max(0,Math.floor((cap(s)-v.gear)/3)));
+ if(batches>0){const coal=Math.min(v.coal,batches);v.iron-=batches*2;v.coal-=coal;v.wood-=(batches-coal)*2;change(s,{gear:batches*3})}
+ if(typeof oreSmelt22==='function')oreSmelt22(s,active(s,'forge'),cap(s));
  const craft=Math.min(active(s,'workshop'),Math.floor(v.wood/2),cap(s)-v.gear);
  if(craft>0){change(s,{wood:-2*craft,gear:craft,gold:3*craft})}
  const inns=Math.min(active(s,'inn'),Math.floor(v.food/2));
  if(inns>0){change(s,{food:-2*inns,gold:8*inns})}
- const cleanWater=active(s,'well');
- const need=Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length,fire=Math.ceil(s.pop/(q===3?7:30))+(q===3&&biome===4?3:0),hungry=v.food<need,cold=v.wood<fire;
- v.food=Math.max(0,v.food-need-(active(s,'store')?0:Math.max(0,Math.floor(v.food/40)-2*cleanWater)));v.wood=Math.max(0,v.wood-fire);
+ const cleanWater=typeof ecologyWell22==='function'?s.sites.filter(b=>b.k==='well'&&!b.build&&!b.breaking&&b.open&&b.staff&&ecologyWell22(s,b).delivered>0).reduce((n,b)=>n+b.lv,0):active(s,'well');
+ const need=Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length,fire=Math.ceil(s.pop/(q===3?7:30))+(q===3&&biome===4?3:0),hungry=v.food<need,heatCoal=Math.min(v.coal,Math.floor(fire/3)+(v.wood<fire%3?1:0)),fireWood=Math.max(0,fire-3*heatCoal),cold=v.wood<fireWood;
+ v.food=Math.max(0,v.food-need-(active(s,'store')?0:Math.max(0,Math.floor(v.food/40)-2*cleanWater)));v.wood=Math.max(0,v.wood-fireWood);v.coal-=heatCoal;
  if(active(s,'market')&&s.book.food&&v.food<45)trade(s,'food',true);
  if(active(s,'market')&&s.book.wood&&v.wood>75)trade(s,'wood',false);
  v.gold=Math.max(0,v.gold+Math.floor(s.pop*s.tax/8)-s.army.length*2);

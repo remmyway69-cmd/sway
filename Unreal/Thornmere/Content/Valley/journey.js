@@ -138,7 +138,7 @@ function openSurvey(){
  let o=farPosts[h.target];
  const kinds={orchard:'Orchard',circle:'Ancient monument',lodge:'Shelter',bazaar:'Trading post',well:'Water source',beacon:'Beacon tower',observatory:'Observatory',mill:'Windmill',chapel:'Sacred ruin',kiln:'Kiln yard',ferry:'Caravan landing',gatehouse:'Gatehouse',camp:'Waystation',ruin:'Ruins',watch:'Watchfire',quarry:'Quarry'};
  const chosen=o?'<section class="poiSelected" style="padding:9px 12px;margin:7px 0;border:1px solid #b1965c70;background:#142628;"><small>'+districts[district(o.x,o.y)]+' · '+(kinds[o.kind]||'Landmark')+'</small><h3>'+o.name+'</h3><p>'+o.story+'</p><p><strong>'+(h.visited.includes(o.id)?'Secured · Local expansion unlocked':'Reward · '+costs(o.reward))+'</strong> · '+Math.round(dist(h,o))+' paces away</p></section>':'';
- return '<button class="close" data-cmd="resume" title="Close map">×</button><small>25 districts · 40 outposts &nbsp; · &nbsp; '+h.visited.length+' / '+farPosts.length+' landmarks claimed</small><h2>Roads of Thornmere</h2><canvas id="chart" style="max-height:calc(92vh - 286px)" width="900" height="574"></canvas><p>Red circles show raider camps. Gold diamonds reveal landmarks; green diamonds are secured. Aqua marks stocked fishing pools and pale green dots mark wildlife. Walk or ride within 115 paces to claim their supplies. Click open land to move the camera.</p>'+chosen+'<div class="routeFoot">'+btn(o?'Travel toward '+o.name:'Explore on foot','goWalk',true)+btn('High hall','goHall')+btn('Close · Tab','resume')+'</div>'
+ return '<button class="close" data-cmd="resume" title="Close map">×</button><small>25 districts · 40 outposts &nbsp; · &nbsp; '+h.visited.length+' / '+farPosts.length+' landmarks claimed</small><h2>Roads of Thornmere</h2>'+(typeof mapSeedLabel22==='function'?'<small>World seed · '+mapSeedLabel22(s)+'</small>':'')+'<canvas id="chart" style="max-height:calc(92vh - 286px)" width="900" height="574"></canvas><p>Red circles show raider camps. Gold diamonds reveal landmarks; green diamonds are secured. Aqua marks stocked fishing pools and pale green dots mark wildlife. Walk or ride within 115 paces to claim their supplies. Click open land to move the camera.</p>'+chosen+'<div class="routeFoot">'+btn(o?'Travel toward '+o.name:'Explore on foot','goWalk',true)+btn('High hall','goHall')+btn('Close · Tab','resume')+'</div>'
 }
 function surveyClick(e){
  let point=mapPoint(e,el('chart')),c=campAt(s,point.x,point.y,135),o=farPosts.find(a=>dist(point,a)<152);
@@ -157,7 +157,7 @@ function travelAction(cmd){
   case 'mount':if(!h.room21&&exploring&&!h.z&&!h.vz&&!paused&&!heroAct&&!h.wildAction){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
   case 'jump':if(!h.room21&&exploring&&!paused&&!heroAct&&!h.wildAction)vault(h);return true;
   case 'claim':if(h.room21){note('Leave the room to collect outdoor loot.');return true}startAction('loot');return true;
-  case 'strike':if(h.room21)return true;startAction('attack');return true
+  case 'strike':if(h.room21)return true;if(typeof tryBowHunt22==='function'&&tryBowHunt22())return true;startAction('attack',typeof aimInfo22==='function'&&weaponSpec(h).id==='bow'?aimInfo22(s,h)?.p:undefined);return true
  }
  return false
 }

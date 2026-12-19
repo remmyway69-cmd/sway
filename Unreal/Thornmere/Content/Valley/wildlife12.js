@@ -80,9 +80,10 @@ function wildNearbyCarcass(g,h,range=36){
 function wildNearbyPrey(g,h,range=210){
  return wildlife12(g).animals.filter(a=>a.hp>0&&wildDist(a,h)<=range&&Math.sign(a.x-river(a.y))===Math.sign(h.x-river(h.y))).sort((a,b)=>wildDist(a,h)-wildDist(b,h))[0]||null
 }
-function wildHeroAction(g,h,kind='auto'){
+function wildHeroAction(g,h,kind='auto',targetId){
  if(!h||!Number.isFinite(h.x+h.y+h.energy)||h.vitality===0||g.over||g.realm?.finished||g.realm?.ready||g.battle&&g.victory)return 'Wildlife is not available now.';
  if(!WILD_ACTIONS.includes(kind))return 'Choose hunting, fishing or collecting.';
+ if(h.room21)return 'Leave the building to hunt or fish.';
  if(h.wildAction)return 'Finish your current action first.';
  if(h.wildCool>.001)return 'Rest a moment before the next action.';
  if(h.z>0||h.vz>0)return 'Land before gathering food.';
@@ -93,7 +94,10 @@ function wildHeroAction(g,h,kind='auto'){
   else if((target=wildNearbyPrey(g,h)))kind='hunt';
   else return 'Approach a fish pool, living animal within bow range, or a carcass.';
  }
- if(kind==='hunt')target??=wildNearbyPrey(g,h);
+ if(kind==='hunt'){
+  if(targetId!==undefined){if(!Number.isSafeInteger(targetId))return 'Invalid target.';target=wildlife12(g).animals.find(a=>a.id===targetId&&a.hp>0);if(!target||wildDist(target,h)>210||Math.sign(target.x-river(target.y))!==Math.sign(h.x-river(h.y)))return 'Target is out of hunting range or blocked by the river.'}
+  else target??=wildNearbyPrey(g,h)
+ }
  if(kind==='fish')target??=wildNearbyFish(g,h);
  if(kind==='harvest')target??=wildNearbyCarcass(g,h);
  if(!target)return kind==='hunt'?'No game in bow range. Search the woodland.':kind==='fish'?'Stand beside a stocked river pool.':'Move within 36 paces of an uncollected carcass.';
@@ -166,7 +170,7 @@ function wildlifeHint(g,h){
  const pool=wildNearbyFish(g,h);
  if(pool)return 'K · Fish ('+pool.stock+'/'+pool.max+' catches)';
  const a=wildNearbyPrey(g,h);
- if(a)return 'K · Hunt '+wildSpecies[a.kind].name.toLowerCase();
+ if(a)return 'K · Hunt '+wildSpecies[a.kind].name.toLowerCase()+' · '+Math.round(wildDist(a,h))+'/210 paces';
  return 'K · Hunt / fish near wildlife'
 }
 function wildChooseAnimalGoal(g,w,a,r=220){
@@ -406,7 +410,7 @@ function wildlifeIssue(key){
  if(paused||modal){note('Resume the world to hunt or fish.');return true}
  if(heroAct){note('Finish your current action.');return true}
  const kind=cmd==='wildlifeHunt'?'hunt':cmd==='wildlifeFish'?'fish':cmd==='wildlifeHarvest'?'harvest':'auto';
- const fail=wildHeroAction(s,s.hero,kind);
+ const fail=wildHeroAction(s,s.hero,kind,kind==='hunt'&&arg!==undefined?Number(arg):undefined);
  if(fail)note(fail);else note(kind==='fish'?'Casting a line':kind==='hunt'?'Drawing hunting bow':s.hero.wildAction.kind==='harvest'?'Collecting game':'Gathering food');
  if(typeof walkHint==='function')walkHint();return true
 }

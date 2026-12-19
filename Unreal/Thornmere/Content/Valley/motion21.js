@@ -12,7 +12,7 @@ function footContacts21(o,m,pose,scale,angle,dt){
  const ground=!o.room21&&typeof groundZ==='function'?groundZ(o.x,o.y):0;
  for(const side of [-1,1]){
   const q=(pose.phase+(side<0?.5:0))%1,stance=q<duty;
-  const [raw,lift]=strideContact18(q,duty,1.52+1.14*pose.run,.174+.186*pose.run);
+  const [raw,baseLift]=strideContact18(q,duty,1.52+1.14*pose.run,.174+.186*pose.run),lift=typeof hybridSwing22==='function'?hybridSwing22(q,duty)*(.174+.186*pose.run):baseLift;
   const f=.079*side+(raw-.079*side)*pose.blend,b=.12*side;
   const target=global(f,b);
   let p=mem.feet[side];

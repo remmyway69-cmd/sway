@@ -6,7 +6,7 @@ const dir=process.env.CAPTURE_DIR||path.join(require('node:os').tmpdir(),'thornm
 const terrainScenes=(process.env.SCENE18||'street,vista,rain').split(',');
 const cutout=process.env.TEXTURED18!=='0',instances=process.env.INSTANCED18!=='0';
 fs.mkdirSync(dir,{recursive:true});
-const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','blenderAssets21','assets21','motion21','interiors21','architecture','detail15','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
+const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','seed22','ecology22','ore22','forestry22','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','blenderAssets21','assets21','motion21','interiors21','architecture','detail15','animation22','armor22','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
 const src=files.map(k=>fs.readFileSync(path.join(root,k+'.js'),'utf8')).join('\n');
 const width20=Number(process.env.WIDTH20)||1920,height20=Number(process.env.HEIGHT20)||1080;
 const world=createCanvas(width20,height20);

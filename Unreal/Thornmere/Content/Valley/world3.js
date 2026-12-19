@@ -229,12 +229,12 @@ function drawSoldiers3(dt=0){
   const rank=size*(1-.45*Math.min(1,Math.hypot((px-halfX)/Math.max(1,halfX),(py-halfY)/Math.max(1,halfY))));
   visible.push({f,z,size,rank:f===follow?1e9:rank})
  }
- const crowd=visible.length>90;
+ const crowd=visible.length>8;
  if(crowd)visible.sort((a,b)=>b.rank-a.rank||a.f.unit.id-b.f.unit.id||a.f.index-b.f.index);
- const budget=view3.detailBudget20||1,highBudget=view3.software?20:Math.round(32*budget),nearBudget=view3.software?46:Math.round(92*budget),fullBudget=view3.software?75:Math.round(155*budget),tinyBudget=view3.software?135:320;
+ const budget=(view3.detailBudget20||1)*(view3.loadBudget22??1),highBudget=Math.max(2,Math.round(9*budget)),nearBudget=Math.max(7,Math.round(28*budget)),fullBudget=Math.max(20,Math.round(72*budget)),tinyBudget=Math.max(40,Math.round(140*budget));
  for(let i=0;i<visible.length;i++){
   const {f,z:baseZ,size}=visible[i];
-  const preferred=size>=88?2:size>=58?1:size>=30?0:size>=15?-1:-2;
+  const preferred=size>=124?2:size>=66?1:size>=33?0:size>=16?-1:-2;
   const detail=f===follow?3:crowd?Math.min(preferred,i<highBudget?2:i<nearBudget?1:i<fullBudget?0:i<tinyBudget?-1:-2):preferred;
   let elapsed=animClock-f.strike,stun=animClock-f.hit,fallen=animClock-f.fall;
   let angle=f.heading,clip=f.stepping?'walk':'idle',phase=f.stepping?f.phase:(animClock*.55+f.phase)%1;
@@ -244,7 +244,7 @@ function drawSoldiers3(dt=0){
   let z=baseZ;
   if(fallen>4)z-=(fallen-4)*14;
   if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
-  const pose=poseActor20(f,clip,phase,dt,f.size,angle,detail>=1);
+  const pose=detail>=0?poseActor20(f,clip,phase,dt,f.size,angle,detail>=1):{clip,phase};
   actor3D(f.kind,f.x,f.y,z,angle,f.size,pose.clip,pose.phase,detail,f.index+f.unit.id,'','sword',null,pose);
   if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
   f.lastPhase=f.phase
@@ -271,6 +271,7 @@ function poseActor20(o,clip,phase,dt,scale=o.size||16.5,angle=o.heading??0,ik=tr
  p.blend+=(Number(move)-p.blend)*k;p.run+=(run-p.run)*k;
  if(move){p.phase=phase;p.clip=clip}
  const pose=!move&&clip==='idle'&&p.blend>.025?{clip:p.clip,phase:p.phase,blend:p.blend,run:p.run}:{clip,phase,blend:move?p.blend:1,run:p.run};
+ if(ik&&typeof simPose22==='function')pose.sim22=simPose22(o,p,pose,scale,angle,dt);
  if(ik&&typeof footContacts21==='function')pose.feet21=footContacts21(o,p,pose,scale,angle,dt);
  return pose
 }
@@ -341,25 +342,26 @@ function works3D(detail){
  for(let b of s.caches)if(onScene(b.x,b.y,48))drawChest3(b);
  if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
 }
-function scene3(dt){
- M.begin();skyDome13();view3.shadowFirst15=M.count()*3;landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
+function scene3(dt,realDt=dt){
+ const begun22=performance.now();
+ M.begin();skyDome13();view3.shadowFirst15=M.count()*3;landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof forestryDraw22==='function')forestryDraw22();if(typeof oreScene22==='function')oreScene22(s);if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
  works3D(detail);if(typeof inventoryScene19==='function')inventoryScene19(s);if(typeof detailScene15==='function')detailScene15(s);
- let highNpc20=0;
+ let highNpc20=0,mediumNpc22=0;const budget22=(view3.detailBudget20||1)*(view3.loadBudget22??1);
  const residents20=walkers.filter(o=>onScene(o.x,o.y,40));
- if(residents20.length>24){const c=view3.street?{x:view3.eye[0],y:view3.eye[1]}:cam;residents20.sort((a,b)=>dist(a,c)-dist(b,c))}
+ if(residents20.length>8){const c=view3.street?{x:view3.eye[0],y:view3.eye[1]}:cam;residents20.sort((a,b)=>dist(a,c)-dist(b,c))}
  for(let o of residents20){
-  if(!onScene(o.x,o.y,40))continue;
   let z=groundZ(o.x,o.y),d=closeUp(o)?2:nearDetail13(o,detail);
   const px=o.size*1.7*(perspective13()?view3.focal/Math.max(20,Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2])):zoom);
   if(!view3.software&&px>35)d=Math.max(1,d);
-  if(closeUp(o))d=3;else if(d>1){if(px<68||highNpc20>=Math.round(24*(view3.detailBudget20||1)))d=1;else{highNpc20++;if(px>130&&highNpc20<=6&&(typeof graphics20==='undefined'||graphics20.actors>=2))d=3}}
+  if(closeUp(o))d=3;else if(d>1){if(px<90||highNpc20>=Math.max(2,Math.round(6*budget22)))d=1;else{highNpc20++;if(px>150&&highNpc20<=2&&budget22>.8)d=3}}
+  if(!closeUp(o)&&d===1&&mediumNpc22++>=Math.max(10,Math.round(28*budget22)))d=0;
   const pose=typeof wildPose12==='function'&&o.wildAction?wildPose12(o):null;
-  const p=poseActor20(o,pose?.clip||o.clip,pose?.phase??o.phase,dt,o.size,o.heading,d>=1);
+  const p=d>=1?poseActor20(o,pose?.clip||o.clip,pose?.phase??o.phase,realDt,o.size,o.heading,true):{clip:pose?.clip||o.clip,phase:pose?.phase??o.phase};
   actor3D(o.kind,o.x,o.y,z,o.heading,o.size,p.clip,p.phase,d,o.i,o.trade,pose?.weapon||'sword',null,p);
   if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
  }
- if(typeof drawWildlife12==='function')drawWildlife12(s);
+ if(typeof drawWildlife12==='function')drawWildlife12(s,realDt);
  if(s.combat17?.hazards)for(const hazard of s.combat17.hazards){
   if(hazard.until<=s.clock||!onScene(hazard.x,hazard.y,hazard.r+20))continue;
   const hot=hazard.kind==='fire';
@@ -370,7 +372,7 @@ function scene3(dt){
    else{M.rod([-6,0,.7],[6,0,.7],.8,0x749ea2,.8,3,3)}
   }
  }
- drawSoldiers3(dt);hero3(dt);if(typeof netDraw==='function')netDraw();
+ drawSoldiers3(realDt);hero3(realDt);if(typeof netDraw==='function')netDraw(realDt);
  for(let e of effects)if(e.kind==='flight14'&&animClock>=e.t){
   const u=clamp((animClock-e.t)/e.flight,0,1),shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,e.z+(e.ez-e.z)*m+e.arc*4*m*(1-m)];
   M.base();const p=shot(u),q=shot(Math.max(0,u-(e.bolt?.07:.035)));
@@ -394,7 +396,24 @@ function scene3(dt){
     building3D({...p,k:buildKey,id:s.serial+1,lv:1,wind:0},groundZ(p.x,p.y),1,0,animClock)
   }
  }
- render3(M.data(),earth3,landRevision)
+ const triangles22=M.count();
+ const geometry22=performance.now()-begun22;
+ render3(M.data(),earth3,landRevision);
+ view3.triangles22=triangles22;
+ view3.geometryMs22=(view3.geometryMs22??geometry22)*.9+geometry22*.1;
+ const total22=performance.now()-begun22;
+ view3.sceneMs22=(view3.sceneMs22??total22)*.9+total22*.1;
+ // Adjust CPU geometry independently of the GPU resolution scaler. Recover
+ // slowly to avoid alternating mesh quality every frame.
+ if(realDt>0&&typeof graphics20!=='undefined'){
+  const target=1000/Math.min(60,graphics20.fps),prev=view3.loadBudget22??1;
+  if(graphics20.adaptive&&now>(view3.budgetAt22??0)){
+   const heavy=view3.geometryMs22>target*.60||view3.sceneMs22>target*.92||view3.frameMs20>target*1.35;
+   const light=view3.geometryMs22<target*.38&&view3.sceneMs22<target*.7&&(view3.frameMs20||target)<target*1.12;
+   view3.loadBudget22=clamp(prev+(heavy?-.12:light?.035:0),.38,1);
+   view3.budgetAt22=now+(heavy?.35:1.25)
+  }else if(!graphics20.adaptive)view3.loadBudget22=1
+ }
 }
 function badge3(x,y,text,color='#14242a',ink='#fff0c8',size=12){
  ctx.font='bold '+size+'px Georgia';ctx.textAlign='center';
@@ -409,6 +428,7 @@ function ring3(o,r,color){
 function worldHUD(){
  const c=ctx;badges=[];
  if(typeof inventoryHUD19==='function')inventoryHUD19(s);
+ if(typeof wildHUD22==='function')wildHUD22(s);if(typeof bowHUD22==='function')bowHUD22(s);if(typeof oreHUD22==='function')oreHUD22(s);
  if(view3.street){
   for(const o of walkers){
    if(!onScene(o.x,o.y,20)||Math.hypot(o.x-s.hero.x,o.y-s.hero.y)>110)continue;
@@ -508,11 +528,11 @@ function paint(dt,elapsed){
  for(let e of treeFalls)if(!e.landed&&animClock-e.t>=.96){e.landed=true;foley('wood',e.o.x,e.o.y);burst(e.o.x,e.o.y,'step')}
  treeFalls=treeFalls.filter(e=>animClock-e.t<3.3);
  let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,view3.street,view3.vista,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,typeof plotRot13==='undefined'?0:plotRot13,typeof multiPlot13==='undefined'?false:multiPlot13,typeof layoutMode14==='undefined'?'':layoutMode14,typeof layoutDraft14==='undefined'?'':JSON.stringify(layoutDraft14),typeof fortAngle14==='undefined'?0:fortAngle14,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
- if(signature!==lastDraw||elapsed){scene3(elapsed);lastDraw=signature}
+ if(signature!==lastDraw||elapsed){scene3(elapsed,dt);lastDraw=signature}
  const c=ctx;
  c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,sx,sy);
  light(c,s.clock,terrain);
  if(typeof rainOverlay==='function')rainOverlay(c);
  if(!document.body.classList.contains('clean')&&!oldCam){worldHUD();if(typeof netHUD==='function')netHUD()}
- if(!Number.isFinite(view3.hudAt20)||now-view3.hudAt20>=.125||view3.hudLand20!==landRevision){view3.hudAt20=now;view3.hudLand20=landRevision;drawMini();updateSiegeHUD();updateInspector();updateRaidHUD();if(typeof graphicsReadout20==='function')graphicsReadout20();const e=el('render20');if(e){const w=view3.renderWidth,h=view3.renderHeight,fps=Math.round(1000/(view3.frameMs20||16.7));e.textContent=w+' × '+h+' · '+fps+' FPS';e.title='Actual 3D render buffer · HUD at '+canvas.width+' × '+canvas.height}}
+ if(!Number.isFinite(view3.hudAt20)||now-view3.hudAt20>=((view3.loadBudget22??1)<.7?.25:.15)||view3.hudLand20!==landRevision){view3.hudAt20=now;view3.hudLand20=landRevision;drawMini();updateSiegeHUD();updateInspector();updateRaidHUD();if(typeof updateHUD22==='function')updateHUD22();if(typeof updateBow22==='function')updateBow22();if(typeof graphicsReadout20==='function')graphicsReadout20();const e=el('render20');if(e){const w=view3.renderWidth,h=view3.renderHeight,fps=Math.round(1000/(view3.frameMs20||16.7));e.textContent=w+' × '+h+' · '+fps+' FPS';e.title='Actual 3D render buffer · HUD at '+canvas.width+' × '+canvas.height}}
 }

@@ -1,6 +1,18 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=21) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=21) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=21) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=21)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=22) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=22) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=22) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=22)
+
+## V22 · Living Realms
+
+- New games roll a reproducible 32-bit world seed; enter your own or roll again from the main menu. Seed changes terrain relief, biome composition, vegetation and geological deposits. River, crossings, major landmarks and starter settlement layout remain fixed for navigation. Existing worlds without a seed retain their original terrain.
+- Weather and seasons drive soil moisture, crop condition and harvest. The underground aquifer grid exchanges water between neighboring cells; staffed wells withdraw groundwater for local drinking and irrigation. Rain replenishes it, dry weather depletes it, and seasonal shallow ponds are visible. Select farms and wells to inspect the network.
+- Staffed woodcutters now harvest actual nearby trees; stumps and saplings grow back after seven to nine game days. Coal and gold ore are finite extractable deposits, physical cargo, trade goods and smelting inputs. Quarry/forge reports and world markers show reserves.
+- Original eight-family medieval armor, articulated shoulder plates, fitted limb armor and five helmet styles. Authored movement and action keys blend with procedural foot contact and lightweight fixed-step inertial springs for near characters and animals; distant troops retain cheaper geometry. This is not motion capture, full cloth/ragdoll physics or photorealistic scanning.
+- Exploration hotbar: **1–4** select weapons, **X** attack, **O** guard, **E** loot, **K** hunt/fish, **I** pack. Click a living animal with a bow selected to hunt it. Animal health bars and bow distance display use in-game paces. The existing host validates hunting target, stamina and range.
+- CPU-aware actor and vegetation detail budgets complement adaptive render resolution. Visible army counts stay intact, and the graphics panel reports geometry build time and detail budget. Actual FPS depends on device, view and settings.
+- V22 co-op and PvP invitations are incompatible with older versions. Both friends must open V22 and create a fresh invitation. PvP remains its independent turn-based strategy mode.
+
+Tests: animation22, armor22, ecology22, forestry22, ore22, seeds22, hud22, inventory19, network, quicknet17 and index script-order smoke. All assets in this upgrade are original code-generated geometry; no new paid assets.
 
 ## V21 · Craft & Character
 
@@ -76,7 +88,7 @@ Regression: `node Tests/living20.cjs`, `node Tests/actors12.cjs`, `node Tests/wi
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=21&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=21&online=pvp)
+[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=22&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=22&online=pvp)
 
 ## V14 · Foundations and Frontiers
 

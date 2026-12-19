@@ -8,7 +8,7 @@ const villageLife=(()=>{
  const blocked=new Uint8Array(n),closed=new Int32Array(n),seen=new Int32Array(n),
    previous=new Int32Array(n),cost=new Float32Array(n);
  const roadMask17=new Uint8Array(n);let hasRoads17=false;
- let generation=0,version='',layoutVersion='',terrainIndex=null,owner=null,town=null,hours=0,routeBudget15=12;
+ let generation=0,version='',layoutVersion='',terrainIndex=null,forestRevision=-1,owner=null,town=null,hours=0,routeBudget15=12;
  const directions=[1,-1,nx,-nx,nx+1,nx-1,1-nx,-nx-1];
  const family=['Weaver','Fletcher','Nash','Reeve','Mason','Ward','Wells','Baker','Marsh','Ford','Pike','Hill'];
  const width=b=>({hall:78,tower:30,shrine:61,mill:34}[b.k]||39)*(b.lv>1?1.14:1);
@@ -187,8 +187,9 @@ const villageLife=(()=>{
   if(stop===0){
    if(duty){
     [,clip,where,sound]=roles[base]||roles.hall;prop=base==='workshop'?'frame':base==='well'||base==='inn'?'store':base;
+    if(base==='wood'&&typeof forestryCandidates22==='function'){const candidates=forestryCandidates22(s,duty);if(candidates.length){site=candidates[o.slot%candidates.length];where='Felling timber';prop='';}else where='Collecting fallen branches'}
     if(base==='farm'&&season(s)===3){clip='loot';where='Storing winter seed';prop='store'}
-    going='Walking to '+plans[duty.k][0].toLowerCase()
+    going=site.tree?'Walking to the woodland':'Walking to '+plans[duty.k][0].toLowerCase()
    }else{
     clip=['loot','chop','wave','harvest'][o.i%4];prop=['store','wood','','herbs'][o.i%4];
     where=['Preparing bread','Cutting firewood','Greeting neighbours','Gathering herbs'][o.i%4];
@@ -212,6 +213,7 @@ const villageLife=(()=>{
   return {site,clip,where,going,sound,prop,loaded}
  }
  function station(o,b){
+  if(b.tree){const a=Math.atan2(o.job.y-b.y,o.job.x-b.x)+(o.slot%3-1)*.8,r=14+b.s*.036;return {x:b.x+Math.cos(a)*r,y:b.y+Math.sin(a)*r}}
   if(typeof plotRoadPorts17==='function'){
    const attached=plotRoadPorts17(b).filter(p=>roadSurface12(s,p.x,p.y));
    if(attached.length){attached.sort((a,c)=>dist(a,o)-dist(c,o));return attached[0]}
@@ -284,7 +286,7 @@ const villageLife=(()=>{
    if(d>0){o.x+=dx*advance/d;o.y+=dy*advance/d}
    const stride=o.stride;o.stride=(stride+advance/(o.size*(o.flee?2.66:1.52)))%1;o.phase=o.stride;
    if(advance>0&&typeof foley==='function'&&typeof cam!=='undefined'&&dist(o,cam)<190&&(o.stride<stride||stride<.5&&o.stride>=.5))foley('step',o.x,o.y);
-   if(d<=advance+.001){o.path.shift();if(!o.path.length)arrival(o)}
+   if(d<=advance+.001){o.path.shift();if(!o.path.length)arrival(o);else if(!sight(o,o.path[0]))journey(o,o.activity)}
    return
   }
   turn(o,o.aim,dt);
@@ -301,19 +303,22 @@ const villageLife=(()=>{
   routeBudget15=walkers.length>180?8:walkers.length>70?12:30;
   if(owner!==s){owner=s;version='';layoutVersion='';hours=0;walkers.length=0}
   const index=typeof allTerrain==='function'?allTerrain:null;
+  const cutRev=typeof forestryState22==='function'?forestryState22(s)?.revision||0:0;
   const layout=(typeof roadStamp12==='function'?roadStamp12(s):'')+'|'+s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+(b.rot||0)+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open+':'+!!f.build+':'+(f.yaw14||0)).join();
-  const mapChanged=layoutVersion!==layout||terrainIndex!==index;
+  const mapChanged=layoutVersion!==layout||terrainIndex!==index,forestChanged=cutRev!==forestRevision;
   const revision=layout+'|'+s.sites.map(b=>b.staff).join()+'|'+(typeof npcOrderStamp==='function'?npcOrderStamp(s):'');
-  if(version!==revision||mapChanged){
+  if(version!==revision||mapChanged||forestChanged){
    version=revision;
-   if(mapChanged){layoutVersion=layout;terrainIndex=index;survey()}
+   if(mapChanged||forestChanged){layoutVersion=layout;terrainIndex=index;forestRevision=cutRev;survey()}
    household();
    for(let o of walkers){
     const old=o.job,slot=o.slot,oldWild=o.wildRole;register(o);
     const wild=typeof wildWorkerFor==='function'&&wildWorkerFor(s,o.i);
     if(wild){mirrorWild(o,wild);continue}
     const reassigned=old!==o.job||slot!==o.slot||oldWild!==o.wildRole;
-    if(reassigned||mapChanged&&(o.path.length||blocked[cell(o.x,o.y)])){
+    const lostTree=forestChanged&&o.activity?.site?.tree&&typeof forestryAlive22==='function'&&!forestryAlive22(s,o.activity.site);
+    const blockedRoute=forestChanged&&(blocked[cell(o.x,o.y)]||o.path.length>0&&!sight(o,o.path[0]));
+    if(reassigned||lostTree||blockedRoute||mapChanged&&(o.path.length||blocked[cell(o.x,o.y)])){
      o.flee=false;if(reassigned)o.stop=0;
      journey(o,task(o,o.stop))
     }

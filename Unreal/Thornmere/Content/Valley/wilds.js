@@ -24,7 +24,8 @@ function roadNear(x,y,d=18){return onPath(x,y,roadIndex.get(Math.floor(x/240)+Ma
 function buildFrontierRoads(camps){roads.length=0;segments.length=0;buildRoadIndex()}
 function lotLanes(){return []}
 function seedWilds(){
- let R=rng(s.realm?province(s.realm.i).seed+401:8821);
+ const map=typeof mapProfile22==='function'&&mapProfile22(s);
+ let R=rng(map?map.seed+401:s.realm?province(s.realm.i).seed+401:8821);
  features=[];plantations=[];
  const camps=typeof raidCamps==='function'?raidCamps(s):[];
  buildFrontierRoads(camps);
@@ -35,7 +36,7 @@ function seedWilds(){
  // Peripheral shelterbelts and woodland clusters belong to the same
  // physical tree index as existing forests. Leave the settlement and
  // approach corridors clear; built plots and roads clear them as usual.
- const groveR=rng((s.realm?province(s.realm.i).seed:8821)+1616);
+ const groveR=rng((map?map.seed:s.realm?province(s.realm.i).seed:8821)+1616);
  for(let k=0;k<34;k++){
   const cx=170+groveR()*(W-340),cy=160+groveR()*(H-320);
   if(Math.hypot(cx-keep.x,cy-keep.y)<735)continue;
@@ -120,5 +121,8 @@ function indexWilds(){
  }
  const visible=[...kept];
  const props=features.filter(o=>o.post||!hidden(o));
- treeQuery=spatial(visible);propQuery=spatial(props);const nearTerrain=spatial([...visible,...props]);allTerrain=(x,y,w,h)=>nearTerrain(x,y,w,h).filter(o=>!(typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,o.tree?7:3)))
+ const raw=spatial(visible);
+ if(typeof forestryRaw22!=='undefined')forestryRaw22=raw;
+ treeQuery=(x,y,w,h)=>{const items=raw(x,y,w,h),f=typeof forestryState22==='function'&&forestryState22(s);return f?items.filter(o=>forestryAlive22(s,o,f)):items};
+ propQuery=spatial(props);const nearTerrain=spatial([...visible,...props]);allTerrain=(x,y,w,h)=>{const f=typeof forestryState22==='function'&&forestryState22(s);return nearTerrain(x,y,w,h).filter(o=>(!o.tree||!f||forestryAlive22(s,o,f))&&!(typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,o.tree?7:3)))}
 }

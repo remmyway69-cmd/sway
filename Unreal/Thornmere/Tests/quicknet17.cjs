@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{EventEmitter}=require('node:events')
 const code='C-12345678901234567890',pvp='P-ABCDEF12345678901234';
 assert.equal(q.quickRoom17(code).mode,'coop');assert.equal(q.quickRoom17(pvp).mode,'duel');assert(!q.quickRoom17('X-123'));
 const link=q.quickLink17(pvp,'duel','https://example.net/game/?menu=1&v=16');
-assert.equal(q.quickRoom17('<'+link+'>').code,pvp);assert(link.includes('online=pvp')&&link.includes('v=21')&&!link.includes('menu='));
+assert.equal(q.quickRoom17('<'+link+'>').code,pvp);assert(link.includes('online=pvp')&&link.includes('v=22')&&!link.includes('menu='));
 const conn=new EventEmitter();conn.open=true;conn.dataChannel={bufferedAmount:0};conn.send=x=>conn.sent=x;conn.close=()=>conn.emit('close');
 const a=q.quickAdapter17(conn),msgs=[];let opens=0,closes=0;
 conn.emit('data','early');a.onopen=()=>opens++;a.onmessage=e=>msgs.push(e.data);a.onclose=()=>closes++;

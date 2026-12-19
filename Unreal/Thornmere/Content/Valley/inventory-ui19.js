@@ -2,13 +2,23 @@
 const invHeroId19=()=>inventory19.heroKey(typeof netGuest==='function'&&netGuest()?netState.id:'host');
 const invBtn19=(label,key,disabled=false)=>'<button class="act" data-cmd="'+key+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
 const invNum19=n=>Math.round(n*10)/10;
-const invGoods19=b=>'<div class="stockGrid19">'+inventory19.keys.map(k=>'<span title="'+inventory19.names[k]+'">'+icon(k)+' <b>'+invNum19(b?.[k]||0)+'</b></span>').join('')+'</div>';
+// Compartment labels stay legible even at small resolutions. The pack shows
+// empty slots, while overview cards omit them to avoid needless canvas icons.
+const invGoods19=(b,compact=false)=>{
+ const keys=inventory19.keys.filter(k=>!compact||b?.[k]>0);
+ return keys.length?'<div class="stockGrid19">'+keys.map(k=>{
+  const n=invNum19(b?.[k]||0),name=inventory19.names[k];
+  return '<span class="invTile22 '+(!n?'empty22':'')+'" aria-label="'+name+' '+n+'" title="'+name+' · '+n+'">'+icon(k)+'<b>'+n+'</b><em>'+name+'</em></span>'
+ }).join('')+'</div>':'<p>Empty stockpile</p>'
+};
+const invCapacity22=(amount,max)=>'<div class="invCapacity22 '+(amount>=max?'full22':'')+'" role="meter" aria-label="Cargo load" aria-valuemin="0" aria-valuemax="'+max+'" aria-valuenow="'+invNum19(amount)+'"><div style="width:'+Math.min(100,Math.max(0,amount/Math.max(1,max)*100))+'%"></div></div>';
 const invStoreLabel19=b=>plans[b.k][0]+(b.k==='hall'?'':' #'+b.id);
 function inventoryHeroPanel19(g){
  const id=invHeroId19(),h=g.hero,bag=inventory19.cargo(g,id),near=inventory19.nearby(g,h,62),b=inventory19.findStore(g,h,115),guest=typeof netGuest==='function'&&netGuest();
- let html='<div class="stockCard19"><div class="reportLine"><b>Lord’s pack</b><span>'+invNum19(inventory19.sum(bag))+' / 36</span></div>'+invGoods19(bag);
- html+='<div class="actions">'+invBtn19('Collect nearby','inv19hero:collect',!near)+invBtn19('Store here','inv19hero:deposit',!b||!inventory19.sum(bag))+invBtn19('Drop cargo','inv19hero:drop',!inventory19.sum(bag))+'</div>';
- html+='<p>'+(near?'Nearby drop · '+inventory19.describe(near.goods):'Move within 62 paces of loot to collect it.')+(b?' · At '+invStoreLabel19(b):' · No storage in reach.')+'</p>';
+ const load=inventory19.sum(bag);
+ let html='<div class="stockCard19"><div class="reportLine"><b>Lord’s pack</b><span>'+invNum19(load)+' / 36</span></div>'+invCapacity22(load,36)+invGoods19(bag);
+ html+='<div class="actions">'+invBtn19('Collect nearby','inv19hero:collect',!near||load>=36)+invBtn19('Store here','inv19hero:deposit',!b||!inventory19.sum(bag))+invBtn19('Drop all cargo','inv19hero:drop',!load)+'</div>';
+ html+='<p>'+(near?'Nearby drop · '+Math.round(dist(h,near))+' paces · '+inventory19.describe(near.goods):'Move within 62 paces of loot to collect it.')+(b?' · '+invStoreLabel19(b)+' · '+Math.round(dist(h,b))+' paces':' · No storage in reach.')+'</p>';
  if(b&&!guest){html+='<small>Withdraw 10 units</small><div class="actions">'+inventory19.keys.map(k=>invBtn19(icon(k)+' '+inventory19.names[k],'inv19hero:withdraw:'+b.id+':'+k,!inventory19.store(g,b.id)?.goods[k]||inventory19.sum(bag)>=36)).join('')+'</div>'}
  return html+'</div>'
 }
@@ -24,8 +34,8 @@ function inventoryArmyPanel19(g,a){
  if(!a)return '';
  const guest=typeof netGuest==='function'&&netGuest();
  const key=inventory19.armyKey(a),bag=inventory19.cargo(g,key),load=inventory19.sum(bag),max=inventory19.limit('army',a),piles=(g.inventory19?.loot||[]).slice().sort((x,y)=>dist(a,x)-dist(a,y)),near=piles[0];
- let html='<div class="stockCard19"><div class="reportLine"><b>Company cargo</b><span>'+invNum19(load)+' / '+max+'</span></div>'+invGoods19(bag);
- html+='<div class="actions">'+invBtn19('Collect nearest','inv19army:collect:'+a.id,!near||dist(a,near)>105)+invBtn19('Drop cargo','inv19army:drop:'+a.id,!load||guest)+btn(a.autoLoot19?'Auto-loot ON':'Auto-loot OFF','inv19army:auto:'+a.id,!!a.autoLoot19)+'</div>';
+ let html='<div class="stockCard19"><div class="reportLine"><b>Company cargo</b><span>'+invNum19(load)+' / '+max+'</span></div>'+invCapacity22(load,max)+invGoods19(bag);
+ html+='<div class="actions">'+invBtn19('Collect nearest','inv19army:collect:'+a.id,!near||dist(a,near)>105||load>=max)+invBtn19('Drop all cargo','inv19army:drop:'+a.id,!load||guest)+btn(a.autoLoot19?'Auto-loot ON':'Auto-loot OFF','inv19army:auto:'+a.id,!!a.autoLoot19)+'</div>';
  if(a.pickup19||a.delivery19)html+='<p class="goal">'+(a.pickup19?'Marching to recover loot':'Delivering cargo to storage')+'</p>'+invBtn19('Cancel cargo order','inv19army:cancel:'+a.id);
  if(near)html+='<p>Nearest loot · '+Math.round(dist(a,near))+' paces · '+inventory19.describe(near.goods)+'</p>'+invBtn19('March to loot','inv19army:pickup:'+a.id+':'+near.id,load>=max);
  if(load){
@@ -38,9 +48,9 @@ function inventoryArmyPanel19(g,a){
 function inventoryLedger19(g){
  if(!g.inventory19)return '';
  const stores=g.sites.filter(inventory19.ready),piles=g.inventory19.loot.slice().sort((a,b)=>dist(a,g.hero)-dist(b,g.hero));
- let html='<p>Only stored resources fund construction, trade and food. Collect field loot into your own pack or a company, then deliver it to the stores you choose.</p>'+inventoryHeroPanel19(g);
- html+=section('Storage locations · '+stores.length)+stores.map(b=>'<div class="stockCard19"><div class="reportLine"><b>'+invStoreLabel19(b)+'</b>'+invBtn19('Locate','find:'+b.id)+'</div>'+invGoods19(inventory19.store(g,b.id)?.goods)+'</div>').join('');
- html+=section('Dropped supplies · '+piles.length)+(piles.length?piles.slice(0,40).map(o=>'<div class="stockCard19"><div class="reportLine"><b>'+Math.round(dist(g.hero,o))+' paces away</b>'+invBtn19('Locate','inv19locate:'+o.id)+'</div>'+invGoods19(o.goods)+invBtn19('Collect into lord’s pack','inv19hero:collect:'+o.id,dist(g.hero,o)>62)+'</div>').join(''):'<p>No supplies on the ground.</p>');
+ let html='<p>Stored goods fund the town. Your pack and army cargo must be delivered to storage before their contents can be spent.</p>'+inventoryHeroPanel19(g);
+ html+=section('Storage locations · '+stores.length)+stores.map(b=>'<div class="stockCard19"><div class="reportLine"><b>'+invStoreLabel19(b)+'</b>'+invBtn19('Locate','find:'+b.id)+'</div>'+invGoods19(inventory19.store(g,b.id)?.goods,true)+'</div>').join('');
+ html+=section('Dropped supplies · '+piles.length)+(piles.length?piles.slice(0,40).map(o=>'<div class="stockCard19"><div class="reportLine"><b>'+Math.round(dist(g.hero,o))+' paces away</b>'+invBtn19('Locate','inv19locate:'+o.id)+'</div>'+invGoods19(o.goods,true)+invBtn19('Collect into lord’s pack','inv19hero:collect:'+o.id,dist(g.hero,o)>62)+'</div>').join(''):'<p>No supplies on the ground.</p>');
  html+=section('Army logistics')+'<p>Choose a company in Muster to collect, auto-loot, transfer cargo or deliver to a storage building.</p>'+btn('Go to Muster','army',false,'primary');
  return html
 }

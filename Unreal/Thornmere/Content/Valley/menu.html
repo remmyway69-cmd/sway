@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Thornmere | Main menu</title><link rel="stylesheet" href="front16.css?v=21"></head>
+<title>Thornmere | Main menu</title><link rel="stylesheet" href="front16.css?v=22"></head>
 <body class="front16">
 <main class="frontShell16">
  <section class="frontBrand16" aria-label="Thornmere">
@@ -10,18 +10,19 @@
   <p class="frontSub16">Forge a house. Raise a kingdom.</p>
  </section>
  <section class="frontPanel16" id="homeMenu" aria-label="Main menu">
-  <a class="frontPrimary16" id="continueLink" href="./?mode=realm&v=21">Enter the realm <span>→</span></a>
+  <a class="frontPrimary16" id="continueLink" href="./?mode=realm&v=22">Enter the realm <span>→</span></a>
   <button id="newButton">New campaign <span>→</span></button>
-  <a href="./?mode=battle&v=21">The Bell Siege <span>→</span></a>
+  <a href="./?mode=battle&v=22">The Bell Siege <span>→</span></a>
   <div class="frontDivider16">MULTIPLAYER</div>
-  <a href="./?mode=realm&v=21&online=coop">Co-op campaign <span>→</span></a>
-  <a href="./?mode=realm&v=21&online=pvp">Rival estates · PvP <span>→</span></a>
+  <a href="./?mode=realm&v=22&online=coop">Co-op campaign <span>→</span></a>
+  <a href="./?mode=realm&v=22&online=pvp">Rival estates · PvP <span>→</span></a>
   <div class="frontDivider16">YOUR HOUSE</div>
   <button id="identityButton">Create lord &amp; army <span>→</span></button>
   <button id="settingsButton">Settings <span>→</span></button>
  </section>
  <section class="frontPanel16" id="newMenu" hidden>
   <h2>Begin a dynasty</h2><p>Build from a handful of settlers. Select a difficulty.</p>
+  <label for="mapSeedInput22">World seed (optional)</label><div class="frontPair16"><input id="mapSeedInput22" type="text" inputmode="numeric" pattern="[0-9]{1,10}" maxlength="10" placeholder="Random map"><button type="button" id="rollSeed22">Roll seed</button></div><p>Leave blank for a different map on each new campaign, or repeat a seed to revisit the same landscape.</p>
   <button data-start="0">Peaceful <small>No scheduled raids</small></button>
   <button data-start="1">Steward <small>Measured progression and raids</small></button>
   <button data-start="2">Iron oath <small>Harsher survival and raids</small></button>
@@ -48,8 +49,9 @@
   <button class="frontPrimary16" type="submit">Save settings</button></form>
   <button class="back16" data-back>← Back</button>
  </section>
- <footer class="frontFooter16"><span>V21 · CRAFT & CHARACTER</span><span>Browser edition</span></footer>
+ <footer class="frontFooter16"><span>V22 · LIVING REALMS</span><span>Browser edition</span></footer>
 </main>
-<script src="identity13.js?v=21"></script>
-<script src="front16.js?v=21"></script>
+<script src="identity13.js?v=22"></script>
+<script src="seed22.js?v=22"></script>
+<script src="front16.js?v=22"></script>
 </body></html>

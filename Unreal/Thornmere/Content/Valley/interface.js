@@ -22,6 +22,8 @@ const icons={
  food:'M3 17Q4 7 18 6Q28 5 29 15Q31 23 17 26Q4 29 3 17Z M10 9L15 15 M16 7L21 12 M22 7L26 11 M4 21Q18 25 29 15',
  iron:'M3 19L8 12L21 6L28 11L29 20L11 28L3 25Z M8 12L15 16L28 11 M15 16L11 28 M4 19L13 22',
  gear:'M6 26L23 9 M19 6L28 3L25 12L19 13L18 9Z M5 18L14 27 M5 4L12 8L25 26 M7 11L13 5 M18 26L26 18',
+ coal:'M3 20L8 7L18 4L29 13L27 25L13 29L3 25ZM8 7L13 17L29 13M13 17L13 29',
+ goldore:'M3 21L8 8L21 4L30 16L25 27L12 28ZM8 8L16 17L30 16M16 17L12 28M15 8L19 12L24 9M20 20L24 23L26 18',
  gold:'M4 12Q4 6 15 6Q25 6 25 12Q25 18 15 18Q4 18 4 12 M4 12L4 22Q10 29 24 24L25 12 M4 17Q10 24 25 18 M11 12L15 9L18 12L15 15Z',
  folk:'M6 27Q5 18 15 17Q25 17 24 27Z M15 15A5 5 0 1 0 14.9 15 M3 22Q1 16 7 15 M25 14Q31 16 29 23 M6 12Q1 9 7 6 M24 5Q30 7 25 12',
  mood:'M16 28L5 17Q-2 8 7 5Q12 3 16 9Q20 3 26 5Q34 9 27 17Z M6 11Q7 8 10 9',
@@ -39,9 +41,9 @@ const icons={
 function ink(root=document){
  root.querySelectorAll('i[data-icon]:empty').forEach(i=>{
  const k=i.dataset.icon,c=off(96,96),g=c.getContext('2d');g.scale(3,3);g.lineWidth=1.65;g.lineJoin='round';g.lineCap='round';
- let p=new Path2D(icons[k]);if(['wood','stone','food','iron','gold','mood','army','ledger','snow','rain'].includes(k)){
- g.fillStyle=({wood:'#925832',stone:'#98978c',food:'#b27535',iron:'#75858b',gold:'#bb8325',mood:'#a74e38',army:'#7c3022',ledger:'#795835',snow:'#d9e0e5',rain:'#44667a'})[k];g.fill(p)}
- g.strokeStyle=({wood:'#efbc83',stone:'#d0cbb8',iron:'#bdc7cc',grain:'#dec354',mood:'#ea9073',rain:'#b6cddd',snow:'#dfebf5'})[k]||'#eac57b';g.stroke(p);i.append(c)
+ let p=new Path2D(icons[k]);if(['wood','stone','food','iron','gold','coal','goldore','mood','army','ledger','snow','rain'].includes(k)){
+ g.fillStyle=({wood:'#925832',stone:'#98978c',food:'#b27535',iron:'#75858b',gold:'#bb8325',coal:'#353e40',goldore:'#81704a',mood:'#a74e38',army:'#7c3022',ledger:'#795835',snow:'#d9e0e5',rain:'#44667a'})[k];g.fill(p)}
+ g.strokeStyle=({wood:'#efbc83',stone:'#d0cbb8',iron:'#bdc7cc',coal:'#bac5c1',goldore:'#e9c46c',grain:'#dec354',mood:'#ea9073',rain:'#b6cddd',snow:'#dfebf5'})[k]||'#eac57b';g.stroke(p);i.append(c)
  })
 }
 function crest(){
@@ -76,7 +78,7 @@ function showStock(k){
 }
 function refresh(force=false){
  if(s.inventory19&&typeof inventory19!=='undefined'&&(typeof netGuest!=='function'||!netGuest()))inventory19.sync(s);
- for(let k in resources)el('v'+k).textContent=s.inv[k];el('vfolk').textContent=s.pop;el('vmood').textContent=s.mood+'%';
+ for(let k in resources)el('v'+k).textContent=s.inv[k]??0;el('vfolk').textContent=s.pop;el('vmood').textContent=s.mood+'%';
  el('rank').textContent=s.pop>=60?'Chartered town':s.pop>=45?'Market borough':'Village of the ford';
  el('when').innerHTML=seasons[season(s)]+' · Day '+((s.day-1)%10+1)+'<small>Year '+year(s)+' &nbsp; '+s.weather+'</small>';
  let ic=s.weather==='Clear'?'sun':season(s)===3?'snow':'rain',i=el('calendar').querySelector('i');if(i.dataset.icon!==ic){i.dataset.icon=ic;i.innerHTML='';ink(el('calendar'))}
@@ -165,6 +167,10 @@ function drawPanel(){
  else if(b.breaking)html+='<p>Dismantling · '+b.breaking.toFixed(1)+' s remaining</p>';
  else if(!b.build){if(w)html+=btn(b.open?'Release staff':'Resume work','toggle:'+b.id,false,'primary');if(typeof buildingUpgradeQuote==='function'){const q=buildingUpgradeQuote(s,b);html+=section(buildingTierName(b.k,b.lv))+'<p>'+buildingTierBenefit(b)+'</p>';if(q.price)html+=btn('Upgrade to '+q.name+' · '+costs(q.price),'upgrade',false,'primary')+'<p>'+q.benefit+(q.error?'<br><span class="bad">'+q.error+'</span>':'')+'</p>'}else if(b.lv<2)html+=btn('Upgrade · 14 wood, 8 stone, 12 crowns','upgrade',false,'primary');
  if(b.k==='towncentre'&&s.army.some(a=>a.centre===b.id))html+='<p>Companies remain pledged here; this seat cannot be dismantled.</p>';else html+=btn('Dismantle · recover half the timber','remove',false,'primary')}
+ if(typeof orePanel22==='function')html+=orePanel22(s,b);
+ if(b.k==='wood'&&typeof forestryPanel22==='function')html+=forestryPanel22(s,b);
+ if(typeof ecologyFarm22==='function'&&b.k==='farm'&&!b.build){const f=ecologyFarm22(s,b);html+=section('Crop & soil')+row('Soil moisture',f.moisture+'% · '+(f.moisture<32?'dry':f.moisture>84?'waterlogged':'healthy'))+row('Crop health',f.health+'%')+row('Groundwater',f.water+'% · cell '+(f.cell+1))+row('Last harvest',f.yield+' grain')+row('Irrigation',f.irrigation+' water yesterday')+'<p class="desc">'+(f.season===3?'Winter dormancy. Snowmelt recharges the soil.':f.irrigation?'Linked wells supplied this farm.':'Place a staffed well within 440 paces to irrigate during dry weather.')+'</p>'}
+ if(typeof ecologyWell22==='function'&&b.k==='well'&&!b.build){const f=ecologyWell22(s,b);html+=section('Underground network')+row('Shared aquifer',f.water+'% · cell '+(f.cell+1))+row('Daily pump',f.supply+' available · '+f.delivered+' delivered')+'<p class="desc">Connected aquifer cells exchange water each day. Nearby farms share finite well capacity; excess pumping lowers the water table. Blue lines mark possible irrigation links.</p>'}
  if(typeof inventoryStorePanel19==='function')html+=inventoryStorePanel19(s,b);
  if(!b.staff&&(b.open&&w||b.build))html+='<p>Needs labour. Release workers in Stores.</p>'
  }

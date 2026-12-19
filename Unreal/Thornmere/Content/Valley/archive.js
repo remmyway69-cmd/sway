@@ -19,6 +19,7 @@ function unpack(data){
   if(typeof v==='number'&&!Number.isFinite(v))reject();
   return v
  });
+ if(g.mapSeed22!==undefined&&(!Number.isInteger(g.mapSeed22)||g.mapSeed22<0||g.mapSeed22>0xffffffff))reject();
  let r=g.realm;
  const valid=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
  const list=(items,n)=>Array.isArray(items)&&items.length===n;
@@ -34,10 +35,13 @@ function unpack(data){
  if(typeof relicValid15==='function'&&!relicValid15(g)||typeof module!=='undefined'&&!require('./relics15.js').relicValid15(g))reject();
  if(typeof economyValid15==='function'&&!economyValid15(g)||typeof module!=='undefined'&&!require('./economy15.js').economyValid15(g))reject();
  if(typeof eventsValid15==='function'&&!eventsValid15(g)||typeof module!=='undefined'&&!require('./events15.js').eventsValid15(g))reject();
+ if(typeof validEcology22==='function'&&!validEcology22(g)||typeof module!=='undefined'&&!require('./ecology22.js').validEcology22(g))reject();
  if(typeof validFounding14==='function'&&!validFounding14(g)||typeof module!=='undefined'&&!require('./sim.js').validFounding14(g))reject();
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
- if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8)))reject();
+ if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8))||['coal','goldore'].some(k=>g.inv[k]!==undefined&&!valid(g.inv[k],0,1e8)))reject();
+ if(typeof oreValid22==='function'&&!oreValid22(g))reject();
+ if(typeof forestryValid22==='function'&&!forestryValid22(g)||typeof module!=='undefined'&&!require('./forestry22.js').forestryValid22(g))reject();
  if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>68||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
  if(g.inventory19&&!(typeof inventory19!=='undefined'?inventory19:require('./inventory19.js')).valid(g,border))reject();
  const ids=new Set();

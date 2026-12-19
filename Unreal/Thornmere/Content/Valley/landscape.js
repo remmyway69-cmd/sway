@@ -69,7 +69,7 @@ function crop(c,x,y,q,z,i){
 }
 function scenery(){
  grove.length=reed.length=stones.length=0;miniQ=-1;
- let p=s.realm?province(s.realm.i):null,R=rng(p?p.seed:986);
+ let p=s.realm?province(s.realm.i):null,mp=typeof mapProfile22==='function'?mapProfile22(s):null,R=rng(mp?mp.seed:p?p.seed:986);
  const density=p?[132,209,123,115,156][p.biome]:155;
  for(let j=0;j<density;j++){
  let [x,y]=j<originalWoods?[woods[j].x,woods[j].y]:[W*R(),H*R()];

@@ -1,0 +1,76 @@
+/* Iron-bound leather field equipment against a quieter campaign command HUD. */
+.plate,#note,#tip {
+ background:linear-gradient(145deg,#292820f7,#191c18f8 45%,#101712f7);
+ border-color:#aa8e59b8;
+ box-shadow:0 3px 8px #080c0d83,inset 0 0 0 2px #080a0870,inset 0 1px #f3dbad14
+}
+#res{grid-template-columns:repeat(11,minmax(0,1fr));max-width:1170px;padding:5px 4px}
+#res button{font-size:clamp(13px,1.08vw,20px);gap:0 2px}
+#res small{font-size:8.5px;letter-spacing:.45px}
+#res i canvas{width:21px;height:21px}
+#dock{border-radius:5px}
+#dock button{background:linear-gradient(150deg,#91714610,#030b091d);border-right-color:#c5ab6c25}
+#dock button.on,#dock button:hover{background:linear-gradient(#cbb47728,#44351f80)}
+#dock button.on:after{bottom:1px;height:2px;background:#d6bd77}
+#journeys{padding:4px}
+#journeys button{font-size:12px}
+#combatHUD22{position:relative;min-width:0;width:max-content;max-width:100%;pointer-events:none;display:grid;gap:5px;justify-items:center}
+body.exploreHUD22 #dock{display:none}
+body.exploreHUD22 #bottom{align-items:flex-end;gap:8px}
+#statusHUD22{display:flex;width:100%;gap:12px;padding:8px 10px;align-items:center;border-radius:4px}
+.vitals22{flex:1;min-width:0}
+#statusHUD22 .reportLine{font:600 11px var(--ui);color:#f9e5be;letter-spacing:.25px}
+.vitalTracks22{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#statusHUD22 .meter{height:7px;margin:5px 0 0;background:#080b0a;outline:1px solid #af916647;box-shadow:inset 0 1px 3px #000}
+#statusHUD22 #vital12{background:linear-gradient(90deg,#7f3026,#df7957)}
+#statusHUD22 #fatigue{background:linear-gradient(90deg,#5b7940,#bcd596)}
+#carry22{display:flex;align-items:center;gap:5px;white-space:nowrap;color:#d6c3a1;font:600 12px var(--ui);border-left:1px solid #ad965e44;padding-left:10px;font-variant-numeric:tabular-nums}
+#carry22 i canvas{width:21px;height:21px}
+#carry22.full22{color:#ffad77}
+#hotbar22{display:flex;gap:4px;padding:5px;width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.slot22{position:relative;min-width:58px;flex:1 0 58px;min-height:65px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:8px 4px 5px;border:1px solid #9177469e;border-radius:3px;background:linear-gradient(145deg,#38372a,#1a211c 75%);box-shadow:inset 0 1px #e7c78a17,inset 0 -2px #02070780;color:#e0d4bd;font:12px var(--serif)}
+.slot22>kbd{position:absolute;left:3px;top:3px;font-size:9px;line-height:1;padding:2px 4px;background:#171b17bb}
+.slot22 i canvas{width:31px;height:31px}
+.slot22.equipped22{background:radial-gradient(ellipse at 50% 40%,#a4793b80,#2c291c 72%);border-color:#e9ce8c;box-shadow:inset 0 0 0 1px #d5ad6877,0 0 5px #e3b86d66;color:#ffe7a8}
+.slot22.equipped22::after{content:'';height:2px;position:absolute;bottom:0;left:16%;width:68%;background:#e2bd6c}
+.slot22:hover:not(:disabled){border-color:#fff1bd;color:#fff0c2;background:linear-gradient(130deg,#715735,#262b22)}
+.slot22.actionSlot22{background:linear-gradient(150deg,#34392d,#19221b)}
+.slot22:nth-child(5){margin-left:3px}
+.slot22:disabled{opacity:.46}
+#actionHUD22{width:78%;color:#f0d4a1;background:#151a14eb;padding:3px 10px 4px;border:1px solid #b89a5e88;text-align:center;font-size:12px}
+#actionHUD22 .meter{height:4px;margin:3px 0}
+body.exploreHUD22:not(.touch15) #travel{width:260px;padding:12px}
+body.exploreHUD22 #travel .actions{flex-wrap:wrap;gap:4px}
+body.exploreHUD22 #travel .act{min-height:28px;font-size:12px;padding:5px 8px}
+#travel .travelHelp22{font:11px/1.4 var(--ui);color:#aaa898;border-top:1px solid #a6935d35;padding-top:8px;margin-top:9px}
+#travel #bowRange22{font:600 12px/1.35 var(--ui);color:#e8d4a5;margin-top:5px}
+body.exploreHUD22:not(.touch15) #note{bottom:149px;pointer-events:none}
+body.exploreHUD22 #panel{z-index:4}
+body.exploreHUD22 #travel:has(~#panel:not([hidden])){visibility:hidden}
+.stockCard19{border:1px solid #aa8c585c;box-shadow:inset 0 0 0 2px #080c0866;background:linear-gradient(145deg,#292d22e8,#191d18f4);padding:10px}
+.stockCard19 .reportLine>b{font:600 14px var(--serif);color:#f5ddae}
+.stockGrid19{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.stockGrid19 .invTile22{height:57px;display:grid;align-items:center;justify-items:center;grid-template-columns:1fr auto;grid-template-rows:1fr 16px;gap:1px 2px;position:relative;padding:5px 5px 3px;background:linear-gradient(135deg,#383321,#151b15);border-color:#907b504d}
+.invTile22 i,.invTile22 i canvas{width:25px;height:25px}
+.stockGrid19 .invTile22 b{color:#f9e7bc;font:600 13px var(--ui);align-self:center;font-variant-numeric:tabular-nums}
+.invTile22 em{font:10px/1.2 var(--ui);font-style:normal;color:#c7bda2;grid-column:1/-1;white-space:nowrap}
+.stockGrid19 .invTile22.empty22{opacity:.46;background:#141b16}
+.invCapacity22{height:6px;margin:8px 0 4px;border:1px solid #987b524c;background:#0e140e;overflow:hidden;border-radius:1px}
+.invCapacity22>div{height:100%;background:linear-gradient(90deg,#74894b,#cfba7e)}
+.invCapacity22.full22>div{background:linear-gradient(90deg,#a05a33,#dba05f)}
+.stockCard19 .actions .act{flex:1 0 auto;min-height:30px;font-size:12px;background:linear-gradient(#4a4431,#282b22);border-color:#9983518a}
+.stockCard19 .actions .act:disabled{opacity:.37}
+.invAction22{margin-top:5px}
+body.touch15 #combatHUD22{width:100%;gap:3px}
+body.touch15 #hotbar22{max-width:100%;gap:3px;padding:2px;touch-action:pan-x}
+body.touch15 #hotbar22 .slot22{flex:0 0 49px;min-width:49px;min-height:48px;font-size:10px;padding:2px}
+body.touch15 #hotbar22 .slot22 i canvas{width:24px;height:24px}
+body.touch15 #hotbar22 .slot22 kbd{display:none}
+body.touch15 #statusHUD22{padding:4px 7px}
+body.touch15.exploreHUD22 #time{display:none}
+body.touch15.exploreHUD22 #travel .travelHelp22{display:none}
+body.touch15.exploreHUD22 #note{bottom:135px}
+@media(orientation:landscape) and (max-height:510px) {
+ body.touch15.exploreHUD22 #combatHUD22{width:min(100%,620px);margin:auto}
+ body.touch15.exploreHUD22 #statusHUD22{position:absolute;bottom:100%;margin-bottom:3px}
+}

@@ -23,7 +23,7 @@ function restore(key){
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
 function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null;if(typeof layoutReset14==='function')layoutReset14()}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
-function enter(game){simTime=0;outcomeCue12='';battleHorn12=false;musterSeat12=0;s=game;stored=prefix(game);prepareJourney();if(typeof inventory19!=='undefined'){
+function enter(game){simTime=0;outcomeCue12='';battleHorn12=false;musterSeat12=0;s=game;if(typeof validMapSeed22==='function'&&!validMapSeed22(s))throw Error('Invalid map seed');stored=prefix(game);prepareJourney();if(typeof inventory19!=='undefined'){
  if(s.inventory19&&!inventory19.valid(s,borderland))throw Error('Invalid saved inventory');
  inventory19.init(s);
  if(typeof netGuest!=='function'||!netGuest())for(const [id,o] of Object.entries(s.inventory19.packs))if(id.startsWith('peer-'))inventory19.drop(s,id,o)
@@ -45,7 +45,7 @@ function openModal(k){
  html+=btn('Established village (original start)','dynastyEstablished14:1',false,'primary')+btn('Back','new',false,'primary')
  }
  else if(k==='menu'){
-  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'The Bell Siege':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
+  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'The Bell Siege':difficulties[s.level])+' · Year '+year(s)+ ' · '+seasons[season(s)]+'</p>'+(typeof mapSeedLabel22==='function'?'<p>World seed: '+mapSeedLabel22(s)+'</p>':'');
   for(let [a,b] of [['Return to valley','resume'],['Main menu','main13'],['Create lord & army','character13'],...(!s.realm?[['The Hundred Shires · Long campaign','long']]:[]),['Save campaign','save'],...(s.realm&&has('spring')?[['Restart this year','load:spring']]:[]),...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
   html+='<div class="actions">'+(s.realm?btn('Export backup','export'):'')+btn('Import dynasty','importFile')+'</div>';
   html+='<div class="actions">'+btn(music?'Music on':'Music off','music',music)+btn(nature?'Nature on':'Nature off','nature',nature)+btn(muted?'Muted':'Sound on','sound',!muted)+'</div><small id="playing"></small><label for="loudness">Volume</label><input type="range" id="loudness" min="0" max="100" value="'+Math.round(volume*100)+'"><p>Manual saves stay in this browser or game profile. Dawn saves update each day.</p>'
@@ -122,7 +122,7 @@ function issue(key){
  case 'milestone':save();return;
  case 'review':paused=true;openModal('');realmView='map';panel='realm';refresh(true);return;
  case 'advance':{
-   let old=s.realm.i,tempo=speed,g=nextYear(s);
+   let old=s.realm.i,tempo=speed,seed=s.mapSeed22,g=nextYear(s);if(seed!==undefined)g.mapSeed22=seed;
    if(old!==g.realm.i)enter(g);else{openModal('');openPanel('');realmView='writ';paused=false;speed=tempo}
    save('spring');save('auto');chime();refresh(true);return
  }
@@ -144,7 +144,7 @@ function issue(key){
  case 'skip':if(oldCam)cam=oldCam;oldCam=null;el('intro').hidden=true;confine();break;
  case 'save':save();openModal('');break;
  case 'load':restore(arg);return;
- case 'start':enter(n===3?pitchedBattle((Math.random()*4294967296)>>>0):foundEstate14(newGame(n)));if(s.battle){center(keep,1.0);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
+ case 'start':{let game=n===3?pitchedBattle((Math.random()*4294967296)>>>0):foundEstate14(newGame(n));enter(typeof newMapSeed22==='function'?newMapSeed22(game):game);if(s.battle){center(keep,1.0);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return}
  case 'home':unpin3();center({x:1450,y:934},1);break;
  case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
  case 'alert':unpin3();if(s.foes.length)center(s.foes[0],.82);break;
@@ -178,9 +178,10 @@ function layout(){
 }
 const hitPlot=pickPlot3;
 const hitUnit=o=>bannerAt(o)||s.army.slice().sort((a,b)=>dist(o,a)-dist(o,b)).find(b=>dist(b,o)<43);
-function interact(o,right,repeat,individual=false){
+function interact(o,right,repeat,individual=false,screen=null){
  if(exploring&&individual&&!right){const person=pickPerson(o,true);if(person&&!person.unit){pin3(person);return}}
  if(!buildKey&&typeof inventoryClick19==='function'&&inventoryClick19(o,right))return;
+ if(exploring&&!right&&typeof tryBowHunt22==='function'&&tryBowHunt22(screen||undefined))return;
  if(typeof layoutInput14==='function'&&layoutInput14(o,right,repeat))return;
  if(typeof netInteract==='function'&&netInteract(o,right,repeat,individual))return;
  if(exploring){
@@ -233,13 +234,14 @@ el('res').onmouseleave=()=>el('tip').textContent='';
 el('mini').onclick=e=>{endWalk();unpin3();center(mapPoint(e,el('mini')))};
 canvas.onwheel=e=>{e.preventDefault();updateZoom(e.deltaY>0?.87:1/.87,e.clientX,e.clientY)};
 canvas.onpointerdown=e=>{
- if(document.pointerLockElement===canvas){if(e.button===0&&!modal)interact(point(sx*.5,sy*.5),false,false);return}
+ if(document.pointerLockElement===canvas){if(e.button===0&&!modal)interact(point(sx*.5,sy*.5),false,false,false,[sx*.5,sy*.5]);return}
  if(e.button===1)e.preventDefault();
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
   turn:e.button===1||view3.street&&e.button===0&&e.altKey,angle:turnTo,tilt:tiltTo,lay:(['wall','stonewall','stakes','gate','track','paved'].includes(buildKey)||multiPlot13&&Object.hasOwn(plans,buildKey))&&e.button===0?point(e.clientX,e.clientY):null}
 };
 canvas.onpointermove=e=>{
+ if(typeof aimScreen22!=='undefined')aimScreen22=[e.clientX,e.clientY];
  if(document.pointerLockElement===canvas&&view3.firstPerson20){turnTo+=(e.movementX||0)*.0026;tiltTo=clamp(tiltTo-(e.movementY||0)*.0026,-.68,.78);return}
  if(drag?.turn&&e.buttons){
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
@@ -256,9 +258,9 @@ canvas.onpointermove=e=>{
  cursor=point(e.clientX,e.clientY);hover=buildKey?0:hitPlot(cursor)?.id||0;
  canvas.style.cursor=buildKey?'crosshair':hover||hitUnit(cursor)?'pointer':drag?'grabbing':'grab'
 };
-canvas.onpointerleave=()=>{cursor=null;hover=0};canvas.onpointercancel=()=>drag=null;
+canvas.onpointerleave=()=>{cursor=null;hover=0;if(typeof aimScreen22!=='undefined')aimScreen22=null};canvas.onpointercancel=()=>drag=null;
 canvas.onpointerup=e=>{
- if(drag&&!drag.turn&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2||(unitID&&e.shiftKey&&!buildKey),e.shiftKey,e.altKey);
+ if(drag&&!drag.turn&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2||(unitID&&e.shiftKey&&!buildKey),e.shiftKey,e.altKey,[e.clientX,e.clientY]);
  drag=null
 };
 document.addEventListener('keydown',e=>{
@@ -342,11 +344,11 @@ atlas.onload=async()=>{
   layout();initRenderer();initUI();if(typeof platformInit15==='function')platformInit15();loadPreferences();loadArt();
   await loadStage16(45,'Preparing terrain, settlements and villagers…');
   const launch=new URLSearchParams(location.search),start=launch.get('start');
-  if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
+  if(battleLink){const game=pitchedBattle((Math.random()*4294967296)>>>0);enter(typeof newMapSeed22==='function'?newMapSeed22(game,launch.get('seed')):game);note('Battle paused · Space starts the advance')}
   else if(realmLink==='realm'&&['0','1','2'].includes(start)){
-   beginShire(Number(start));launch.delete('start');history.replaceState(null,'',location.pathname+'?'+launch+location.hash);
+   beginShire(Number(start),true,launch.get('seed'));launch.delete('start');launch.delete('seed');history.replaceState(null,'',location.pathname+'?'+launch+location.hash);
   }else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
-  else {enter(foundEstate14(newGame()));if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
+  else {const game=foundEstate14(newGame());enter(typeof newMapSeed22==='function'?newMapSeed22(game,launch.get('seed')):game);if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
   // A house edited on the standalone menu can also update the resumed save.
   try{const pending=JSON.parse(localStorage.getItem('thornmere.identityPending16'));
    if(pending){s.identity13=identityClean13(pending);s.hero.style=s.identity13.outfit;identityHeader13();localStorage.removeItem('thornmere.identityPending16')}
@@ -368,8 +370,8 @@ function restoreRealm(){
  }catch(_){}
  beginShire(1)
 }
-function beginShire(level,founding=true){
- const g=startShire(0,level);enter(founding?foundEstate14(g):g);save('auto');save('spring');note(founding?'Found a fief · build homes and secure food before the next arrivals.':'Build a cottage, then sign your writ in Realm.')
+function beginShire(level,founding=true,requestedSeed){
+ const g=startShire(0,level);if(typeof newMapSeed22==='function')newMapSeed22(g,requestedSeed);enter(founding?foundEstate14(g):g);save('auto');save('spring');note(founding?'Found a fief · build homes and secure food before the next arrivals.':'Build a cottage, then sign your writ in Realm.')
 }
 function assizeModal(){
  let r=s.realm,p=province(r.i),final=r.finished,depart=r.seals===9;

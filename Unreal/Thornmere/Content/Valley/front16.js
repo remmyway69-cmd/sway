@@ -15,8 +15,13 @@ $('settingsButton').onclick=()=>show16('settingsMenu');
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{show16('homeMenu');drawCrest13($('menuCrest'),house16)});
 document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{
  if(saved16?.realm&&!confirm('Begin a fresh dynasty? The current autosave and spring checkpoint will be replaced.'))return;
- location.href='./?mode=realm&v=21&start='+b.dataset.start
+ const field=$('mapSeedInput22'),value=field.value.trim(),seed=typeof parseMapSeed22==='function'?parseMapSeed22(value):null;
+ if(value&&seed===null){field.setCustomValidity('Enter a whole number from 0 to 4294967295.');field.reportValidity();return}
+ field.setCustomValidity('');
+ location.href='./?mode=realm&v=22&start='+b.dataset.start+(seed===null?'':'&seed='+seed)
 });
+$('mapSeedInput22').oninput=()=> $('mapSeedInput22').setCustomValidity('');
+$('rollSeed22').onclick=()=>{$('mapSeedInput22').value=String(randomMapSeed22());$('mapSeedInput22').setCustomValidity('')};
 const form16=$('identityForm');
 for(const [key,options] of Object.entries({crest:crestIcons13,outfit:lordOutfits13,skin:skinTones13,hair:['Brown','Black','Fair','Red','Grey','White','Shaved']})){
  options.forEach((option,i)=>form16.elements[key].add(new Option(option,i)));

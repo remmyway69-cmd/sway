@@ -18,11 +18,15 @@ const terrainRng12=seed=>()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294
 const alpine12=[1,.91,.78,.83,.94,.69,.55,.29,.55,.72,.38,.23,.04,.26,.49,.31,.11,.025,.17,.38,.46,.24,.12,.27,.47];
 const arid12=[.02,.02,.04,.11,.22,.02,.02,.04,.26,.84,.03,.02,.03,.52,1,.05,.06,.13,.56,.89,.09,.08,.12,.42,.72];
 const fen12=[.01,.01,.01,.01,.01,.04,.07,.08,.05,.01,.14,.26,.08,.17,.025,.43,.66,.37,.26,.02,.75,.92,.52,.28,.02];
-function terrainWeights12(x,y){
+function terrainWeights12(x,y,warp=true){
+ // Match terrain paint, vegetation and named biome to the seeded relief
+ // space. The relief generator already received transformed coordinates.
+ const p=warp&&typeof mapProfile22==='function'&&typeof s!=='undefined'?mapProfile22(s):null;
+ if(p){const X=x,Y=y;x=X*p.scaleX+p.dx+130*Math.sin(Y*.0017+p.a);y=Y*p.scaleY+p.dy+100*Math.sin(X*.0014+p.b)}
  return [regionBlend(x,y,alpine12),regionBlend(x,y,arid12),regionBlend(x,y,fen12)]
 }
 function terrainRelief12(x,y,oldShape,oldAmplitude,settled){
- const [alpine,arid,fen]=terrainWeights12(x,y);
+ const [alpine,arid,fen]=terrainWeights12(x,y,false);
  // Two broad crossing ridgelines break into summits with smooth, passable
  // shoulders; small erosion bands follow their transverse valleys.
  const u=.00149*x+.00205*y+1.1*Math.sin(.00114*y);

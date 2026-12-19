@@ -518,7 +518,7 @@ const fieldSound=(()=>{
   // can restrict workers, so retain the single-cue idle queue there.
   if(typeof Worker!=='undefined'&&location.protocol!=='file:'){
    try{
-    const worker=new Worker('sound.js?v=21');
+    const worker=new Worker('sound.js?v=22');
     worker.onmessage=({data})=>{
      if(!data){worker.terminate();return}
      buffer(data.kind,data.take,data.samples)

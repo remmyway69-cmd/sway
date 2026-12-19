@@ -39,6 +39,15 @@ function assetLocal21(name,transform,flat,smooth,col=x=>x){
  return true
 }
 function assetWorld21(name,x,y,z,yaw=0,scale=1){
+ if(name==='coal'||name==='goldore'){
+  M.base(x,y,z,yaw,scale);
+  const gold=name==='goldore',stone=gold?0x756a54:0x333838,slug=gold?0xb99b57:0x161a1a;
+  M.gem(0,0,.14,.22,.20,.16,stone,5);
+  M.gem(.16,.1,.1,.14,.13,.13,slug,5);
+  M.gem(-.14,-.04,.11,.15,.13,.12,stone,5);
+  for(let j=0;j<3;j++)M.gem(Math.sin(j*2.3)*.15,Math.cos(j*2.3)*.13,.19,.055,.05,.05,slug,4);
+  return true
+ }
  if(!modelAsset21(name))return false;
  if(typeof M.template15==='function'&&typeof M.instance15==='function'){
   const key=name+':'+Number(view3.directLighting15);let mesh=worldAssetCache21.get(key);
@@ -55,7 +64,7 @@ function assetTint21(c,master,tint){
 // Give each resource its own bounded slot. Distinct food, grain, iron,
 // equipment, and coin models do not share the same crate or mesh.
 function stockSlots21(goods,rich=true){
- const names=['wood','food','grain','stone','iron','gear','gold'].filter(k=>goods[k]>0),rows=Math.ceil(names.length/3);
+ const names=['wood','food','grain','stone','iron','gear','gold','coal','goldore'].filter(k=>goods[k]>0),rows=Math.ceil(names.length/3);
  return names.map((name,i)=>{
   const row=Math.floor(i/3),n=Math.min(3,names.length-row*3),scale=rich?11+Math.min(3,Math.log2(1+goods[name]/10)):10;
   return {name,x:(i%3-(n-1)/2)*15,y:(row-(rows-1)/2)*15,scale:name==='gold'?scale*1.22:scale,quantity:goods[name]}
