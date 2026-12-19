@@ -8,6 +8,7 @@
 #include "TMNativeSettings.h"
 #include "TMNativeMeadow.h"
 #include "TMCharterRules.h"
+#include "TMDaylight.h"
 #include "TMNativeSound.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -21,6 +22,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "InputCoreTypes.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
@@ -92,6 +94,17 @@ AThornmereNativeCamera::AThornmereNativeCamera()
     PlanMesh->SetVisibility(false);
 }
 
+void AThornmereNativeCamera::RefreshLightingMethod()
+{
+    const bool bUseLumen = TMLumenRequested();
+    FPostProcessSettings& Effects = Camera->PostProcessSettings;
+    Effects.bOverride_DynamicGlobalIlluminationMethod = true;
+    Effects.DynamicGlobalIlluminationMethod = bUseLumen ?
+        EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
+    Effects.bOverride_ReflectionMethod = true;
+    Effects.ReflectionMethod = bUseLumen ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
+}
+
 void AThornmereNativeCamera::HidePlan()
 {
     if (PlanMesh->IsVisible()) PlanMesh->SetVisibility(false);
@@ -131,9 +144,13 @@ void AThornmereNativeCamera::ShowPlan(FName Kind, const FVector& Point, int32 Tu
 void AThornmereNativeCamera::SetCamera(float InYaw, float InPitch, float InDistance, bool bThirdPerson, float DeltaSeconds)
 {
     Boom->bDoCollisionTest = bThirdPerson;
-    Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, InDistance, DeltaSeconds, 9.f);
-    Boom->SetWorldRotation(FMath::RInterpTo(Boom->GetComponentRotation(), FRotator(InPitch,InYaw,0), DeltaSeconds, 11.f));
-    Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,bThirdPerson ? 75.f : 58.f,DeltaSeconds,10.f));
+    // Exponential zoom/rotation feel the same when the render budget changes.
+    const float Ease = 1.f - FMath::Exp(-10.f * DeltaSeconds);
+    Boom->TargetArmLength = FMath::Lerp(Boom->TargetArmLength, InDistance, Ease);
+    const FRotator Current = Boom->GetComponentRotation();
+    const FRotator ShortArc = (FRotator(InPitch, InYaw, 0) - Current).GetNormalized();
+    Boom->SetWorldRotation((Current + ShortArc * Ease).GetNormalized());
+    Camera->SetFieldOfView(FMath::Lerp(Camera->FieldOfView,bThirdPerson ? 75.f : 58.f,Ease));
 }
 AThornmereNativeController::AThornmereNativeController()
 {
@@ -157,7 +174,11 @@ void AThornmereNativeController::ToggleThirdPerson()
     Game->bBuildMode = false;
     Game->bPinnedSite = false;
     Game->Lord->bManual = bThirdPerson;
-    if (bThirdPerson) Game->Lord->bHasOrder = false;
+    if (bThirdPerson)
+    {
+        Game->Lord->bHasOrder = false;
+        Game->Lord->SetManualInput(FVector::ZeroVector, false);
+    }
     if (!bThirdPerson) CameraPivot = Game->Lord->GetActorLocation();
 }
 FVector AThornmereNativeController::CursorGround(bool& bValid) const
@@ -205,15 +226,33 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
     auto Down = [this](const FKey& Key) { return IsInputKeyDown(Key); };
     auto Press = [this](const FKey& Key) { return WasInputKeyJustPressed(Key); };
     Game->bHasPreview=false;
-    if (Press(EKeys::F1)) TMApplyGraphicsPreset(1);
-    if (Press(EKeys::F2)) TMApplyGraphicsPreset(2);
-    if (Press(EKeys::F3)) TMApplyGraphicsPreset(3);
+    const int32 Preset = Press(EKeys::F1) ? 1 : Press(EKeys::F2) ? 2 : Press(EKeys::F3) ? 3 : 0;
+    const bool bLightingKey = Press(EKeys::F4) && !Down(EKeys::LeftAlt) && !Down(EKeys::RightAlt);
+    if (Preset || bLightingKey)
+    {
+        if (Preset) TMApplyGraphicsPreset(Preset);
+        else TMConfigureLighting(!TMLumenRequested(), true);
+        ViewPawn->RefreshLightingMethod();
+        Game->Status = TMLumenRequested() ? TEXT("Lumen lighting and reflections on  /  F4 to compare")
+                                         : TEXT("Standard lighting  /  F4 for Lumen");
+    }
     if (ProcessMenu(Game))
     {
+        if (bThirdPerson && IsValid(Game->Lord.Get()))
+            Game->Lord->SetManualInput(FVector::ZeroVector, false);
         ViewPawn->HidePlan();
         return;
     }
     AThornmereNativeHUD* Interface = Cast<AThornmereNativeHUD>(GetHUD());
+    if (Interface && Press(EKeys::F10))
+    {
+        Interface->bHideHUD = !Interface->bHideHUD;
+        if (Interface->bHideHUD)
+        {
+            Game->bBuildMode = Game->bPinnedSite = false;
+            ViewPawn->HidePlan();
+        }
+    }
     const bool bOverHUD = Interface && Interface->IsCursorOverHUD();
     const bool bLeftPressed = Press(EKeys::LeftMouseButton);
     const bool bRightPressed = Press(EKeys::RightMouseButton);
@@ -221,10 +260,12 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
     const FKey KeyList[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
     int32 PlanIndex = !bThirdPerson && bLeftPressed && Interface ? Interface->BuildSlotAtCursor() : INDEX_NONE;
     for (int32 Index=0; Index<6; ++Index) if (Press(KeyList[Index])) PlanIndex=Index;
-    const bool bRequestPlan = PlanIndex >= 0 && PlanIndex < 6;
-    const bool bBuildKey = Press(EKeys::B) || LordButton == 2;
+    const bool bRequestPlan = !Game->bSparring && PlanIndex >= 0 && PlanIndex < 6;
+    const bool bBuildKey = !Game->bSparring && (Press(EKeys::B) || LordButton == 2);
+    if (Interface && (bRequestPlan || bBuildKey)) Interface->bHideHUD = false;
     if (bThirdPerson && (bBuildKey || bRequestPlan)) ToggleThirdPerson();
-    else if (Press(EKeys::F) || LordButton == 3) ToggleThirdPerson();
+    else if (!Game->bSparring && (Press(EKeys::F) || LordButton == 3 ||
+        (bLeftPressed && Interface && Interface->ModeSwitchAtCursor()))) ToggleThirdPerson();
     if (!IsValid(Game->Lord) || !Game->Lord->IsAliveUnit()) bThirdPerson=false;
     if (!bThirdPerson && (bRequestPlan || bBuildKey))
     {
@@ -263,7 +304,7 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
         CameraPivot=Game->Lord->GetActorLocation()+FVector(0,0,32);
         ViewPawn->SetCamera(CameraYaw,LordPitch,LordDistance,true,Dt);
         if ((bLeftPressed && !bOverHUD) || LordButton == 0 || Press(EKeys::X)) Game->PlayerAttack();
-        if (LordButton == 1 || Press(EKeys::K)) Game->PlayerHarvest();
+        if (!Game->bSparring && (LordButton == 1 || Press(EKeys::K))) Game->PlayerHarvest();
     }
     else
     {
@@ -325,24 +366,30 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
                 }
             }
         }
-        else if (bLeftPressed && !bOverHUD)
+        else if (!Game->bSparring && bLeftPressed && !bOverHUD)
         {
             FHitResult Hit;
             GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
             Game->SelectCitizen(Cast<ATMNativeCitizen>(Hit.GetActor()),bFast);
         }
-        if (bRightPressed && !bCancel && bValidPoint && !bOverHUD)
+        if (!Game->bSparring && bRightPressed && !bCancel && bValidPoint && !bOverHUD)
         {
             FHitResult Hit;
             GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
-            Game->OrderSelected(Point,Cast<ATMNativeCitizen>(Hit.GetActor()));
+            ATMNativeBuilding* Work = Cast<ATMNativeBuilding>(Hit.GetActor());
+            if (!Work || !Game->AssignSelectedWorkers(Work))
+                Game->OrderSelected(Point,Cast<ATMNativeCitizen>(Hit.GetActor()));
         }
     }
     if (!Game->bHasPreview) ViewPawn->HidePlan();
     ViewPawn->SetActorLocation(CameraPivot);
-    if (Press(EKeys::M)) Game->MusterGuard(bFast);
-    if (Press(EKeys::T)) Game->ToggleEscort();
-    if (Press(EKeys::SpaceBar)) Game->SetSimulationSpeed(Game->Speed>0.f?0.f:1.f);
+    if (!Game->bSparring && Press(EKeys::M)) Game->MusterGuard(bFast);
+    if (!Game->bSparring && Press(EKeys::T)) Game->ToggleEscort();
+    if (Press(EKeys::SpaceBar))
+    {
+        if (Game->Speed > 0.f) { Game->ReturnSpeed = Game->Speed; Game->SetSimulationSpeed(0.f); }
+        else Game->SetSimulationSpeed(Game->ReturnSpeed > 0.f ? Game->ReturnSpeed : 1.f);
+    }
     if (Press(EKeys::Equals)) Game->SetSimulationSpeed(Game->Speed<1.f?1.f:FMath::Min(4.f,Game->Speed*2.f));
     if (Press(EKeys::Hyphen)) Game->SetSimulationSpeed(FMath::Max(.5f,Game->Speed*.5f));
 }
@@ -377,6 +424,10 @@ void AThornmereNativeMode::StartPlay()
             if (AThornmereNativeCamera* View = GetWorld()->SpawnActor<AThornmereNativeCamera>()) PC->Possess(View);
         }
     }
+    TMConfigureLighting(TMLumenRequested(), false);
+    if (APlayerController* Controller = GetWorld()->GetFirstPlayerController())
+        if (AThornmereNativeCamera* View = Cast<AThornmereNativeCamera>(Controller->GetPawn()))
+            View->RefreshLightingMethod();
     UpdateLighting();
     if (FParse::Param(FCommandLine::Get(),TEXT("ThornmereSmoke")) && GetWorld()->WorldType == EWorldType::Game)
     {
@@ -387,6 +438,38 @@ void AThornmereNativeMode::StartPlay()
     TMPlaySound(GetWorld(),TEXT("Ambience"));
     OpenRealmMenu(1);
 }
+void AThornmereNativeMode::StartSparring()
+{
+    if (Menu != 1 && !(bSparring && Menu == 0)) return;
+    // Always enter from an unopened realm, never discard an active campaign.
+    // F6 during a drill replaces just the two combatants.
+    Strikes.Reset();
+    Selected.Reset();
+    for (ATMNativeCitizen* Unit : Citizens) if (IsValid(Unit)) Unit->Destroy();
+    Citizens.Reset();
+    bSparring = true;
+    Speed = ReturnSpeed = 1.f;
+    Menu = 0;
+    SimTime = DecisionAccumulator = CombatSoundCooldown = 0.f;
+    bBuildMode = bHasPreview = bPinnedSite = false;
+    Clock = .60f;
+    UpdateLighting();
+    Lord = SpawnCitizen(TEXT("Lord"), FVector(-320.,2220.,0.), false, TEXT("Lord"));
+    ATMNativeCitizen* Rival = SpawnCitizen(TEXT("Guard"), FVector(285.,2120.,0.), true, TEXT("Drill"));
+    if (IsValid(Rival) && IsValid(Lord.Get()))
+    {
+        Rival->SetActorRotation(FRotator(0,170,0));
+        Rival->NextAttack = 2.3f;
+        Rival->SetOrder(Lord->GetActorLocation());
+        Status = TEXT("Close the distance. Click or press X to strike.");
+    }
+    else
+    {
+        Status = TEXT("Could not prepare the duel. Press F6 to retry.");
+    }
+    Recount();
+}
+
 void AThornmereNativeMode::RefreshMeadow()
 {
     if (!Meadow) return;
@@ -405,7 +488,20 @@ void AThornmereNativeMode::SpawnLighting()
     Lighting->SetRootComponent(Anchor); Anchor->RegisterComponent();
     Sun=NewObject<UDirectionalLightComponent>(Lighting,TEXT("Sun"));
     Sun->SetupAttachment(Anchor); Sun->SetMobility(EComponentMobility::Movable);
-    Sun->SetAtmosphereSunLightIndex(0); Sun->SetIntensity(8.f); Sun->SetWorldRotation(FRotator(-43,-29,0)); Sun->RegisterComponent();
+    Sun->SetAtmosphereSunLight(true); Sun->SetAtmosphereSunLightIndex(0); Sun->SetIntensity(8.f); Sun->SetWorldRotation(FRotator(-43,-29,0)); Sun->RegisterComponent();
+    // Ambient moonlight is shadowless. Only the sun renders shadow maps.
+    Moon = NewObject<UDirectionalLightComponent>(Lighting, TEXT("Moon"));
+    Moon->SetupAttachment(Anchor);
+    Moon->SetMobility(EComponentMobility::Movable);
+    Moon->SetCastShadows(false);
+    Moon->SetAtmosphereSunLight(false);
+    Moon->SetLightColor(FLinearColor(.51f, .69f, 1.f));
+    Moon->SetWorldRotation(FRotator(-45.f, 131.f, 0.f));
+    Moon->SetIntensity(0.f);
+    Moon->RegisterComponent();
+    LanternMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Native/Lighting27/HearthLantern.HearthLantern"), nullptr, LOAD_NoWarn);
+    if (LanternMesh && LanternMesh->GetMaterial(0))
+        LanternDye = UMaterialInstanceDynamic::Create(LanternMesh->GetMaterial(0), this);
     USkyAtmosphereComponent* Atmosphere=NewObject<USkyAtmosphereComponent>(Lighting,TEXT("SkyAtmosphere"));
     Atmosphere->SetupAttachment(Anchor); Atmosphere->RegisterComponent();
     SkyFill=NewObject<USkyLightComponent>(Lighting,TEXT("SkyFill"));
@@ -416,17 +512,23 @@ void AThornmereNativeMode::SpawnLighting()
 }
 void AThornmereNativeMode::UpdateLighting()
 {
-    const float SunArc=FMath::Sin((Clock-.22f)*2.f*PI);
-    const float Daylight=FMath::Clamp(SunArc*1.4f+.18f,.025f,1.f);
-    const float Blend = .19f;
+    const TMDaylight::FPalette Light = TMDaylight::At(Clock, RainBlend);
     if (Sun)
     {
-        Sun->SetWorldRotation(FRotator(-FMath::Max(4.f,SunArc*60.f),Clock*360.f-120.f,0));
-        Sun->SetIntensity(FMath::Lerp(Sun->Intensity,(Weather==TEXT("Rain")?3.6f:6.f)*Daylight+.06f,Blend));
-        Sun->SetLightColor(FLinearColor(1.f,.85f+.12f*Daylight,.68f+.3f*Daylight));
+        const float Elevation = 61.f*FMath::Sin((Clock-.25f)*2.f*PI) + 7.7f;
+        Sun->SetWorldRotation(FRotator(-Elevation, Clock*360.f-120.f, 0));
+        Sun->SetIntensity(Light.Sun);
+        Sun->SetLightColor(FLinearColor(1.f, .965f-.30f*Light.Gold, .90f-.56f*Light.Gold));
     }
-    if (SkyFill) SkyFill->SetIntensity(FMath::Lerp(SkyFill->Intensity,.20f+.85f*Daylight,Blend));
-    if (HeightFog) HeightFog->SetFogDensity(Weather==TEXT("Rain")?.028f:Weather==TEXT("Mist")?.045f:.009f);
+    if (Moon) Moon->SetIntensity(Light.Moon);
+    if (SkyFill) SkyFill->SetIntensity(Light.Sky);
+    if (HeightFog)
+    {
+        HeightFog->SetFogDensity(.009f+.019f*RainBlend+.036f*MistBlend+.003f*Light.Gold);
+        HeightFog->SetFogInscatteringColor(FLinearColor(.085f+.28f*Light.Day+.25f*Light.Gold,
+            .13f+.34f*Light.Day+.08f*Light.Gold, .22f+.37f*Light.Day-.08f*Light.Gold));
+    }
+    UpdateLanterns(Light.Lamps);
 }
 ATMNativeBuilding* AThornmereNativeMode::SpawnBuilding(FName KindName, FVector Position,int32 QuarterTurn,float Progress)
 {
@@ -655,6 +757,7 @@ void AThornmereNativeMode::OrderSelected(FVector Position,ATMNativeCitizen* Targ
         ATMNativeCitizen* Unit=Selected[I];
         if(!IsValid(Unit)||!Unit->IsAliveUnit())continue;
         Unit->bEscort=false;
+        Unit->AssignedSite.Reset();
         Unit->JobTimer=12.f;
         FVector Destination=IsValid(TargetEnemy)&&TargetEnemy->bHostile?TargetEnemy->GetActorLocation():Position;
         const float Angle=I*2.399963f;
@@ -749,6 +852,7 @@ void AThornmereNativeMode::DailyEconomy()
     const int32 WeatherRoll=Random.RandRange(0,9);
     Weather=WeatherRoll<2?TEXT("Rain"):WeatherRoll==2?TEXT("Mist"):TEXT("Clear");
     Timber+=6*WoodSites;
+    ApplyWorkBonus();
     Food+=Farms*(Phase==3?3:Weather==TEXT("Rain")?10:8)+2;
     Food=FMath::Max(0,Food-FMath::Max(2,(Population+3)/4));
     Gold+=FMath::Max(1,Population/5);
@@ -767,7 +871,8 @@ void AThornmereNativeMode::DailyEconomy()
     }
     if (TMCharter::RaidDue(Day) && RaidersAlive==0 && !bRaidActive) SpawnRaid();
     else TMPlaySound(GetWorld(),TEXT("Day"));
-    Recount();UpdateLighting();
+    for (ATMNativeBuilding* Site : Buildings) if (IsValid(Site)) Site->UpdateCrops();
+    Recount();
 }
 void AThornmereNativeMode::SpawnRaid()
 {
@@ -819,6 +924,11 @@ void AThornmereNativeMode::StepDecisions(float StepTime)
                 else if(Unit->NextAttack<=SimTime)
                     Unit->SetOrder(ToGround(this,Foe->GetActorLocation()));
             }
+            else if(bSparring && Unit->bHostile)
+            {
+                if (IsValid(Lord.Get()) && Lord->IsAliveUnit()) Unit->SetOrder(Lord->GetActorLocation());
+                else Unit->bHasOrder = false;
+            }
             else if(Unit->bHostile)
             {
                 if(!Buildings.Num())continue;
@@ -859,15 +969,24 @@ void AThornmereNativeMode::StepDecisions(float StepTime)
         }
         else if(Unit->JobTimer<=0.f&&Unit->IsAtOrder())
         {
-            if(Random.FRand()<.50f){Unit->BeginAction(TEXT("Work"),2.8f);Unit->JobTimer=3.1f;}
+            if (Unit->AssignedSite.IsValid())
+            {
+                if (FVector::Dist2D(Unit->GetActorLocation(),Unit->JobHome)>100.)
+                    Unit->SetOrder(Unit->JobHome);
+                else Unit->BeginAction(Unit->Job==TEXT("Farm") ? TEXT("Harvest") : TEXT("Work"),2.8f);
+                Unit->JobTimer=3.1f;
+            }
+            else if(Random.FRand()<.50f){Unit->BeginAction(TEXT("Work"),2.8f);Unit->JobTimer=3.1f;}
             else {AssignJob(Unit);Unit->JobTimer=3.f;}
         }
     }
+    if (bSparring) { Recount(); return; }
     // Completed watchtowers quietly defend their immediate neighborhood.
-    if(FMath::FloorToInt(SimTime*2.f)!=FMath::FloorToInt((SimTime-StepTime)*2.f))
+    const float DecisionTime = SimTime - DecisionAccumulator;
+    if(FMath::FloorToInt(DecisionTime*2.f)!=FMath::FloorToInt((DecisionTime-StepTime)*2.f))
     for(ATMNativeBuilding* Tower:Buildings)if(IsValid(Tower)&&Tower->Kind==TEXT("Tower")&&Tower->Progress>=.999f)
     {
-        for(ATMNativeCitizen* Raider:Citizens)if(IsValid(Raider)&&Raider->bHostile&&Raider->IsAliveUnit()&&FVector::Dist2D(Tower->GetActorLocation(),Raider->GetActorLocation())<1300.f){Raider->DamageUnit(8.f);break;}
+        for(ATMNativeCitizen* Raider:Citizens)if(IsValid(Raider)&&Raider->bHostile&&Raider->IsAliveUnit()&&FVector::Dist2D(Tower->GetActorLocation(),Raider->GetActorLocation())<1300.f){Raider->DamageUnit(8.f,Tower->GetActorLocation(),true);break;}
     }
     Recount();
 }
@@ -885,7 +1004,7 @@ void AThornmereNativeMode::Tick(float DeltaSeconds)
     const float Dt=FMath::Min(.1f,DeltaSeconds)*Speed;
     if(Dt<=0.f)return;
     SimTime+=Dt;
-    Clock+=Dt/DayDuration;
+    if (!bSparring) Clock+=Dt/DayDuration;
     if(Clock>=1.f){Clock-=1.f;++Day;DailyEconomy();}
     DecisionAccumulator+=Dt;LightAccumulator+=Dt;
     StepConstruction(Dt);
@@ -894,10 +1013,19 @@ void AThornmereNativeMode::Tick(float DeltaSeconds)
     {
         DecisionAccumulator-=.18f;
         StepDecisions(.18f);
-        ResolveWave();
-        AdvanceCharter();
+        if (!bSparring) { ResolveWave(); AdvanceCharter(); }
     }
-    if(LightAccumulator>=.8f){LightAccumulator=0.f;RemoveDead();UpdateLighting();}
+    if (LightAccumulator >= .8f) { LightAccumulator = 0.f; RemoveDead(); }
+    // Bound visual updates in real time even at 4x simulation speed.
+    LampAccumulator += DeltaSeconds;
+    if (LampAccumulator >= .125f)
+    {
+        const float Ease = 1.f - FMath::Exp(-LampAccumulator * .36f);
+        RainBlend = FMath::Lerp(RainBlend, Weather == TEXT("Rain") ? 1.f : 0.f, Ease);
+        MistBlend = FMath::Lerp(MistBlend, Weather == TEXT("Mist") ? 1.f : 0.f, Ease);
+        UpdateLighting();
+        LampAccumulator = 0.f;
+    }
 }
 
 void AThornmereNativeMode::QueueStrike(ATMNativeCitizen* Attacker,ATMNativeCitizen* Target,float Power,bool bRanged,float Duration)
@@ -929,7 +1057,8 @@ void AThornmereNativeMode::ApplyStrikes()
             TMPlaySound(GetWorld(),Strike.bRanged ? TEXT("Bow") : TEXT("Sword"));
             CombatSoundCooldown = SimTime + .14f;
         }
-        Victim->DamageUnit(Strike.Strength);
+        if (Victim->bHostile == Attacker->bHostile) continue;
+        Victim->DamageUnit(Strike.Strength, Attacker->GetActorLocation(), Strike.bRanged);
         Attacker->Merit+=.25f;
         if (Attacker==Lord) Status=TEXT("Sword hit   /   32 damage");
         if (!Victim->IsAliveUnit() && !Attacker->bHostile)

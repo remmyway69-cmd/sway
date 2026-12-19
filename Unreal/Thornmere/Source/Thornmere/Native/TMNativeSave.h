@@ -27,6 +27,7 @@ struct FTMStoredUnit
 
     UPROPERTY(SaveGame) FName Kind;
     UPROPERTY(SaveGame) FName Job;
+    UPROPERTY(SaveGame) int32 Workplace = INDEX_NONE;
     UPROPERTY(SaveGame) FName Action;
     UPROPERTY(SaveGame) FVector Position = FVector::ZeroVector;
     UPROPERTY(SaveGame) FVector Order = FVector::ZeroVector;

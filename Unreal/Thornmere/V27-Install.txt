@@ -1,0 +1,52 @@
+THORNMERE V27  |  Windows 64-bit  |  Unreal Engine 5.9
+=======================================================
+This patch upgrades a working native V26 installation.
+
+INSTALL
+1. Save your realm with F5. Close the game, Unreal Editor and Live Coding.
+   Back up the working project, including Saved and Content.
+2. Extract the CONTENTS of Thornmere-V27-Patch.zip into the existing
+   Unreal\Thornmere folder. Replace matching files. Keep Content and Saved.
+   Update-and-Play-V27.cmd must be beside Thornmere.uproject.
+3. Double-click Update-and-Play-V27.cmd. Leave the console open. The editor
+   may open and close. The launcher builds the code, imports assets, runs
+   the gameplay checks in a temporary world and launches after a PASS.
+   If prompted for Unreal, select the UE_5.9 directory containing Engine.
+   Unchanged successful imports and checks can be reused on later starts.
+
+For a clean repository download, finish Build-and-Play.cmd first, then
+Update-and-Play-V25.cmd, Update-and-Play-V26.cmd and finally V27.
+Close each game and editor before starting the next script.
+
+FIRST SESSION
+At the title, press Enter for the campaign or F9 to load your realm.
+Press Tab in play to see controls. Tab again closes the guide.
+Try 2, G, Enter to place a farm. Keep the site clear and time running.
+Select a villager and right-click the finished farm. Shift-click to select
+a second worker. Each worker present at the daily change adds 3 food at a
+farm, 3 timber at a woodcutter or 1 crown at a storehouse. Storage limits
+still apply. Right-click clear ground to release workers and move them.
+V opens trade. M recruits a guard, Shift+M an archer. T toggles escort.
+F switches between strategy and lord control. K harvests in lord mode.
+P opens the pause menu. Space stops or resumes settlement time. F5 saves.
+
+From the title press F6 for a practice duel. Use WASD, Shift to run,
+right-drag to look, and click or press X to strike within reach. Back
+away during the wind-up to dodge. F6 restarts. Practice cannot save.
+Use F9 to load a saved realm or P and New Realm to return to the start.
+
+F1 Low, F2 Balanced, F3 High. F4 toggles the request for Lumen lighting
+and reflections. Compare in your own scene. F8 sound. F10 hide/show HUD.
+
+DIAGNOSTICS
+Verify-V27.cmd forces a gameplay check without starting a play session.
+Read Saved\Thornmere-v27-smoke.txt for results. Look for the practice
+upper-body line to check whether physics or the native fallback ran.
+A gameplay PASS alone does not verify the art, rig or frame rate.
+If a partial import is reported, Y uses available fallback assets for
+this session. The launcher retries on the next start. Keep these files
+for diagnosis, according to which step failed.
+  Thornmere-v27-build.log
+  Thornmere-v27-import.log and Saved\Visual27.partial
+  Thornmere-v27-verify.log and Saved\Thornmere-v27-smoke.txt
+For actual play and rig messages, see Saved\Logs\Thornmere.log.

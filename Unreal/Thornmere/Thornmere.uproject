@@ -12,6 +12,14 @@
   ],
   "Plugins": [
     {
+      "Name": "ControlRig",
+      "Enabled": true
+    },
+    {
+      "Name": "RigVM",
+      "Enabled": true
+    },
+    {
       "Name": "WebBrowserWidget",
       "Enabled": true
     },

@@ -111,6 +111,7 @@ bool AThornmereNativeMode::HasSavedRealm() const
 bool AThornmereNativeMode::SaveRealm()
 {
     using namespace ThornmereCheckpoint;
+    if (bSparring) { Status = TEXT("Practice never overwrites your realm."); return false; }
     if (bDefeated || !IsValid(Terrain) || !IsValid(Forest))
     {
         Status = TEXT("Cannot save a fallen or unfinished realm.");
@@ -150,9 +151,11 @@ bool AThornmereNativeMode::SaveRealm()
     Data->Food = Food;
     Data->Gold = Gold;
     Forest->CaptureTreeState(Data->TreeDays);
+    TArray<const ATMNativeBuilding*> StoredSites;
     for (ATMNativeBuilding* Site : Buildings)
     {
         if (!IsValid(Site)) continue;
+        StoredSites.Add(Site);
         FTMStoredBuilding& Record = Data->Buildings.AddDefaulted_GetRef();
         Record.Kind = Site->Kind;
         Record.Position = Site->GetActorLocation();
@@ -168,6 +171,7 @@ bool AThornmereNativeMode::SaveRealm()
         FTMStoredUnit& Record = Data->Units.AddDefaulted_GetRef();
         Record.Kind = Unit->UnitType;
         Record.Job = Unit->Job;
+        if (Unit->AssignedSite.IsValid()) Record.Workplace = StoredSites.IndexOfByKey(Unit->AssignedSite.Get());
         Record.Action = Unit->ActionName;
         Record.Position = Unit->GetActorLocation();
         Record.Order = Unit->OrderGround;
@@ -264,6 +268,12 @@ bool AThornmereNativeMode::LoadRealm()
             if (!Unit) return false;
             Unit->Initialize(Record.Kind, Record.bHostile, Record.Job, Record.AppearanceSeed);
             Unit->JobHome = Record.Home;
+            if (NewSites.IsValidIndex(Record.Workplace) && !Unit->bHostile && Record.Kind == TEXT("Villager"))
+            {
+                ATMNativeBuilding* Employer = NewSites[Record.Workplace].Get();
+                if (Employer && Employer->Progress >= 1.f && Employer->Kind == Record.Job)
+                    Unit->AssignedSite = Employer;
+            }
             Unit->OrderGround = Record.Order;
             Unit->Health = Record.Health;
             Unit->Merit = Record.Merit;
@@ -272,9 +282,14 @@ bool AThornmereNativeMode::LoadRealm()
             Unit->bHasOrder = Record.bHasOrder;
             Unit->bEscort = Record.bEscort;
             Unit->DistancePhase = Record.Phase;
-            Unit->ActionName = Record.Action;
-            Unit->ActionDuration = Record.ActionDuration;
-            Unit->ActionLeft = Record.ActionLeft;
+            // A pending strike references actors from the previous world.
+            // Keep its cooldown, but never replay a wind-up with no target.
+            if (Record.Action != TEXT("Attack") && Record.Action != TEXT("Bow"))
+            {
+                Unit->ActionName = Record.Action;
+                Unit->ActionDuration = Record.ActionDuration;
+                Unit->ActionLeft = Record.ActionLeft;
+            }
             NewPeople.Add(Unit);
         }
         for (const FTMStoredAnimal& Record : Data.Animals)
@@ -340,6 +355,10 @@ bool AThornmereNativeMode::LoadRealm()
         ReturnSpeed = Data.Speed;
         Season = Data.Season;
         Weather = Data.Weather;
+        RainBlend = Weather == TEXT("Rain") ? 1.f : 0.f;
+        MistBlend = Weather == TEXT("Mist") ? 1.f : 0.f;
+        LampAccumulator = 0.f;
+        for (ATMNativeBuilding* Site : Buildings) if (IsValid(Site)) Site->UpdateCrops();
         SimTime = Data.SimTime;
         NextArrival = Data.NextArrival;
         HarvestCooldown = Data.HarvestCooldown;
@@ -351,6 +370,7 @@ bool AThornmereNativeMode::LoadRealm()
         bRaidActive = Data.bRaidActive;
         bWon = Data.bWon;
         bDefeated = false;
+        bSparring = false;
         bBuildMode = bPinnedSite = bHasPreview = bPreviewAllowed = false;
         PlacementHint.Reset();
         bSunCaptured = false;

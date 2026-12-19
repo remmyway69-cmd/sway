@@ -68,7 +68,8 @@ void AThornmereNativeMode::OpenRealmMenu(int32 PanelIndex)
     if (Menu == 0) ReturnSpeed = Speed;
     Speed = 0.f;
     Menu = PanelIndex;
-    bBuildMode = bHasPreview = bPinnedSite = false;
+    bHasPreview = false;
+    if (PanelIndex != 7) bBuildMode = bPinnedSite = false;
     bHasSave = HasSavedRealm();
 }
 
@@ -157,15 +158,34 @@ bool AThornmereNativeController::ProcessMenu(AThornmereNativeMode* Game)
     const bool bClick = Press(EKeys::LeftMouseButton);
     const bool bBack = Press(EKeys::Escape);
     if (Press(EKeys::F8)) TMPlaySound(GetWorld(), TEXT("ToggleAudio"));
+    if ((Game->Menu == 1 || (Game->bSparring && Game->Menu == 0)) && Press(EKeys::F6))
+    {
+        Game->StartSparring();
+        if (Game->bSparring && IsValid(Game->Lord.Get()))
+        {
+            ResetView(Game);
+            CameraYaw = -12.f;
+            LordPitch = -16.f;
+            LordDistance = 535.f;
+            ToggleThirdPerson();
+            if (Interface) Interface->bHideHUD = false;
+        }
+        return true;
+    }
     if (Game->Menu == 0)
     {
         const int32 Side = Interface && bClick ? Interface->SideActionAtCursor() : INDEX_NONE;
+        if (Press(EKeys::Tab) || Side == 2)
+        {
+            Game->OpenRealmMenu(7);
+            return true;
+        }
         if ((bBack && !Game->bBuildMode) || Side == 1 || Press(EKeys::P))
         {
             Game->OpenRealmMenu(2);
             return true;
         }
-        if (Side == 0 || Press(EKeys::V))
+        if (!Game->bSparring && (Side == 0 || Press(EKeys::V)))
         {
             Game->OpenRealmMenu(5);
             return true;
@@ -173,6 +193,11 @@ bool AThornmereNativeController::ProcessMenu(AThornmereNativeMode* Game)
     }
     const int32 Page = Game->Menu;
     const int32 Row = Page && Interface && bClick ? Interface->MenuActionAtCursor(Page) : INDEX_NONE;
+    if (Page == 7)
+    {
+        if (bBack || Press(EKeys::Tab) || Press(EKeys::Enter) || Row == 0) Game->CloseRealmMenu();
+        return true;
+    }
     if (Page == 5)
     {
         if (bBack || Press(EKeys::V) || Row == 7) Game->CloseRealmMenu();
@@ -196,14 +221,14 @@ bool AThornmereNativeController::ProcessMenu(AThornmereNativeMode* Game)
     }
     if ((Page == 0 || Page == 2) && (Press(EKeys::F5) || (Page == 2 && Row == 2)))
     {
-        if (Game->SaveRealm()) Game->bHasSave = true;
+        if (!Game->bSparring && Game->SaveRealm()) Game->bHasSave = true;
         return true;
     }
     if (!Page) return false;
     if (Page == 2 && Row == 3) Game->Menu = 6;
     else if ((Page == 1 && Row == 2) || (Page == 2 && Row == 4) || (Page == 4 && Row == 2))
         UKismetSystemLibrary::QuitGame(GetWorld(), this, EQuitPreference::Quit, false);
-    else if (Row == 0 || Press(EKeys::Enter) || (bBack && Page != 4))
+    else if (Row == 0 || Press(EKeys::Enter) || (Page == 2 && Press(EKeys::P)) || (bBack && Page != 4))
     {
         if (Page == 4) UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")));
         else Game->CloseRealmMenu();

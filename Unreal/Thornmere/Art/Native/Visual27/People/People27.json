@@ -1,0 +1,567 @@
+{
+  "meshes": {
+    "Human_Villager": {
+      "slots": [
+        "TM_OchreWool",
+        "TM_Skin",
+        "TM_SkinShade",
+        "TM_EyeSocket",
+        "TM_Sclera",
+        "TM_Iris",
+        "TM_Pupil",
+        "TM_Hair",
+        "TM_Beard",
+        "TM_NaturalLinen",
+        "TM_DarkWool",
+        "TM_DarkLeather",
+        "TM_Sole",
+        "TM_TanLeather",
+        "TM_DarkSteel",
+        "TM_Brass",
+        "TM_RussetWool",
+        "TM_HammeredSteel"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "vertices": 6957,
+      "bones": 27
+    },
+    "Human_Villager_B": {
+      "slots": [
+        "TM_MadderOchre",
+        "TM_LightSkin",
+        "TM_SkinShade",
+        "TM_EyeSocket",
+        "TM_Sclera",
+        "TM_Iris",
+        "TM_Pupil",
+        "TM_AshHair",
+        "TM_NaturalLinen",
+        "TM_DarkWool",
+        "TM_DarkLeather",
+        "TM_Sole",
+        "TM_ChestnutWool",
+        "TM_DarkSteel",
+        "TM_OldBronze",
+        "TM_BlackenedPlate"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "vertices": 6995,
+      "bones": 27
+    },
+    "Human_Guard": {
+      "slots": [
+        "TM_IndigoWool",
+        "TM_Skin",
+        "TM_SkinShade",
+        "TM_EyeSocket",
+        "TM_Sclera",
+        "TM_Iris",
+        "TM_Pupil",
+        "TM_Hair",
+        "TM_Beard",
+        "TM_DarkLeather",
+        "TM_HammeredSteel",
+        "TM_DarkSteel",
+        "TM_Mail",
+        "TM_Sole",
+        "TM_TanLeather",
+        "TM_BrightSteel",
+        "TM_Brass"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "vertices": 10629,
+      "bones": 27
+    },
+    "Human_Guard_B": {
+      "slots": [
+        "TM_StormBlue",
+        "TM_WarmSkin",
+        "TM_SkinShade",
+        "TM_EyeSocket",
+        "TM_Sclera",
+        "TM_Iris",
+        "TM_Pupil",
+        "TM_CopperHair",
+        "TM_DarkLeather",
+        "TM_BlackenedPlate",
+        "TM_DarkSteel",
+        "TM_Mail",
+        "TM_Sole",
+        "TM_BrightSteel",
+        "TM_OldBronze"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "vertices": 10629,
+      "bones": 27
+    },
+    "Human_Archer": {
+      "slots": [
+        "TM_SageWool",
+        "TM_Skin",
+        "TM_SkinShade",
+        "TM_EyeSocket",
+        "TM_Sclera",
+        "TM_Iris",
+        "TM_Pupil",
+        "TM_Hair",
+        "TM_Beard",
+        "TM_TanLeather",
+        "TM_DarkLeather",
+        "TM_DarkWool",
+        "TM_Sole",
+        "TM_Brass",
+        "TM_DarkSteel",
+        "TM_HammeredSteel",
+        "TM_AshTimber",
+        "TM_NaturalLinen"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "vertices": 8395,
+      "bones": 27
+    },
+    "Human_Archer_B": {
+      "slots": [
+        "TM_PineWool",
+        "TM_WarmSkin",
+        "TM_SkinShade",
+        "TM_EyeSocket",
+        "TM_Sclera",
+        "TM_Iris",
+        "TM_Pupil",
+        "TM_BlackHair",
+        "TM_CopperHair",
+        "TM_DarkLeather",
+        "TM_DarkWool",
+        "TM_Sole",
+        "TM_OldBronze",
+        "TM_DarkSteel",
+        "TM_BlackenedPlate",
+        "TM_AshTimber",
+        "TM_NaturalLinen"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "vertices": 8532,
+      "bones": 27
+    },
+    "Human_Lord": {
+      "slots": [
+        "TM_LordWool",
+        "TM_Skin",
+        "TM_DarkLeather",
+        "TM_HammeredSteel",
+        "TM_Brass",
+        "TM_DarkSteel",
+        "TM_Mail",
+        "TM_Sole",
+        "TM_TanLeather",
+        "TM_BrightSteel",
+        "TM_NaturalLinen",
+        "TM_Pupil",
+        "TM_DarkWool"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "vertices": 9538,
+      "bones": 27
+    },
+    "Human_Lord_B": {
+      "slots": [
+        "TM_StormBlue",
+        "TM_LightSkin",
+        "TM_DarkLeather",
+        "TM_BlackenedPlate",
+        "TM_OldBronze",
+        "TM_DarkSteel",
+        "TM_Mail",
+        "TM_Sole",
+        "TM_BrightSteel",
+        "TM_NaturalLinen",
+        "TM_Pupil",
+        "TM_DarkWool"
+      ],
+      "used": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "vertices": 9554,
+      "bones": 27
+    }
+  },
+  "surfaces": {
+    "TM_OchreWool": [
+      0.496933,
+      0.313989,
+      0.138432,
+      0.86,
+      0.0
+    ],
+    "TM_Skin": [
+      0.57758,
+      0.287441,
+      0.162029,
+      0.77,
+      0.0
+    ],
+    "TM_SkinShade": [
+      0.327778,
+      0.135633,
+      0.122139,
+      0.8,
+      0.0
+    ],
+    "TM_EyeSocket": [
+      0.181164,
+      0.08022,
+      0.068478,
+      0.88,
+      0.0
+    ],
+    "TM_Sclera": [
+      0.651406,
+      0.590619,
+      0.48515,
+      0.59,
+      0.0
+    ],
+    "TM_Iris": [
+      0.093059,
+      0.099899,
+      0.068478,
+      0.47,
+      0.0
+    ],
+    "TM_Pupil": [
+      0.014444,
+      0.011612,
+      0.01033,
+      0.5,
+      0.0
+    ],
+    "TM_Hair": [
+      0.068478,
+      0.036889,
+      0.021219,
+      0.86,
+      0.0
+    ],
+    "TM_Beard": [
+      0.082283,
+      0.045186,
+      0.031896,
+      0.9,
+      0.0
+    ],
+    "TM_NaturalLinen": [
+      0.552011,
+      0.48515,
+      0.323143,
+      0.91,
+      0.0
+    ],
+    "TM_DarkWool": [
+      0.061246,
+      0.066626,
+      0.05448,
+      0.86,
+      0.0
+    ],
+    "TM_DarkLeather": [
+      0.057805,
+      0.039546,
+      0.024158,
+      0.85,
+      0.0
+    ],
+    "TM_Sole": [
+      0.027321,
+      0.021219,
+      0.017642,
+      0.84,
+      0.0
+    ],
+    "TM_TanLeather": [
+      0.250158,
+      0.088656,
+      0.038204,
+      0.78,
+      0.0
+    ],
+    "TM_DarkSteel": [
+      0.130136,
+      0.162029,
+      0.177888,
+      0.55,
+      0.7
+    ],
+    "TM_Brass": [
+      0.701102,
+      0.401978,
+      0.082283,
+      0.38,
+      0.76
+    ],
+    "TM_RussetWool": [
+      0.181164,
+      0.049707,
+      0.026241,
+      0.87,
+      0.0
+    ],
+    "TM_HammeredSteel": [
+      0.246201,
+      0.291771,
+      0.318547,
+      0.39,
+      0.8
+    ],
+    "TM_MadderOchre": [
+      0.323143,
+      0.135633,
+      0.040915,
+      0.84,
+      0.0
+    ],
+    "TM_LightSkin": [
+      0.53948,
+      0.327778,
+      0.215861,
+      0.77,
+      0.0
+    ],
+    "TM_AshHair": [
+      0.187821,
+      0.141263,
+      0.102242,
+      0.87,
+      0.0
+    ],
+    "TM_ChestnutWool": [
+      0.122139,
+      0.07036,
+      0.029557,
+      0.86,
+      0.0
+    ],
+    "TM_OldBronze": [
+      0.533276,
+      0.262251,
+      0.078187,
+      0.48,
+      0.75
+    ],
+    "TM_BlackenedPlate": [
+      0.076185,
+      0.095307,
+      0.107023,
+      0.42,
+      0.81
+    ],
+    "TM_IndigoWool": [
+      0.020289,
+      0.0865,
+      0.152926,
+      0.83,
+      0.0
+    ],
+    "TM_Mail": [
+      0.132868,
+      0.144128,
+      0.130136,
+      0.62,
+      0.63
+    ],
+    "TM_BrightSteel": [
+      0.520996,
+      0.564712,
+      0.545724,
+      0.31,
+      0.9
+    ],
+    "TM_StormBlue": [
+      0.017642,
+      0.051269,
+      0.111932,
+      0.82,
+      0.0
+    ],
+    "TM_WarmSkin": [
+      0.296138,
+      0.130136,
+      0.078187,
+      0.77,
+      0.0
+    ],
+    "TM_CopperHair": [
+      0.177888,
+      0.059511,
+      0.025187,
+      0.88,
+      0.0
+    ],
+    "TM_SageWool": [
+      0.06301,
+      0.116971,
+      0.057805,
+      0.86,
+      0.0
+    ],
+    "TM_AshTimber": [
+      0.401978,
+      0.254152,
+      0.097587,
+      0.78,
+      0.0
+    ],
+    "TM_PineWool": [
+      0.038204,
+      0.072272,
+      0.057805,
+      0.88,
+      0.0
+    ],
+    "TM_BlackHair": [
+      0.022174,
+      0.019382,
+      0.015996,
+      0.86,
+      0.0
+    ],
+    "TM_LordWool": [
+      0.300544,
+      0.025187,
+      0.016807,
+      0.83,
+      0.0
+    ]
+  }
+}

@@ -1,4 +1,25 @@
-# Thornmere · Native Realm V26
+# Thornmere · Native Realm V27
+
+**Windows · Unreal Engine 5.9** · [Installation and troubleshooting](V27-Install.txt)
+
+If V26 is already working, back up the project and close Unreal, Live Coding and the game. Merge the contents of the V27 patch into the folder containing `Thornmere.uproject`, replacing matching files. Keep Content and Saved. Run **Update-and-Play-V27.cmd**. It builds, imports and checks gameplay before launch. For a fresh checkout, complete the base, V25 and V26 installations below first.
+
+### First ten minutes
+
+- **Run the farm.** Press Enter at the title, then **2 → G → Enter** to place a farm. Move anyone standing inside it. Once construction finishes, select a villager and right-click the farm. Each of two occupied posts adds three food per day if the worker arrives. Woodcutters give three timber per worker and stores give one crown. A ground order releases a worker. Saved realms remember assignments.
+- **Prepare for day four.** Grow to three cottages and two defenders. Recruit with **M** or **Shift+M**. Use **T** for escort, **V** to trade or heal, and **F** to fight as the lord. Defend your hall, build a tower and finish the charter.
+- **Learn the timing.** At the title, **F6** starts a practice duel. Close in, click or press **X**, and step out of reach during an enemy wind-up. Press **F6** to reset. Practice never saves over your settlement.
+- **Use Tab for controls** during play. **P** opens pause, **F5** saves, **F9** loads, **F10** hides the HUD. **F3** selects High and **F4** switches Lumen on or off. Use **F1** or **F2** to reduce graphics cost.
+
+### What's in this patch
+
+Eight human meshes across four roles, an armed idle clip, a hearth lantern, weathered timber and roofing surfaces, forest material updates, staged farm plots, moonlight and a limited number of local lights. Directional hit reactions combine an animated torso with short physical responses on supported nearby characters. An optional Control Rig handles shoulders and the cape. The native pose remains available if the rig or physics import fails.
+
+[Character models](Tests/native27_people_preview.jpg) · [Building surfaces](Tests/native27_architecture_preview.png) · Both previews were rendered in Blender.
+
+Run **Verify-V27.cmd** to force a fresh gameplay check. The report at `Saved/Thornmere-v27-smoke.txt` includes lighting settings and which practice reaction path ran. Check for a partial import separately. The gameplay checks do not measure visual quality or frame rate. Earlier browser release notes below describe the separate Valley game.
+
+## Native Realm V26
 
 ## Update a working V25 project
 

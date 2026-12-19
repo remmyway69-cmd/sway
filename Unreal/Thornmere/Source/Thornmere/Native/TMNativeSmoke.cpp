@@ -1,6 +1,11 @@
 #include "ThornmereNativeMode.h"
 
 #include "TMNativeBuilding.h"
+#include "TMNativeSettings.h"
+#include "TMDaylight.h"
+#include "Components/PointLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "TMNativeCitizen.h"
 #include "TMNativeTerrain.h"
 #include "TMNativeForest.h"
@@ -24,6 +29,16 @@ void AThornmereNativeMode::RunSmokeTest()
     }
 
     FString Details = FString::Printf(TEXT("Thornmere native gameplay, seed %d\r\n"), WorldSeed);
+    auto QualityValue = [](const TCHAR* Key)
+    {
+        IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Key);
+        return Variable ? Variable->GetInt() : -1;
+    };
+    Details += FString::Printf(TEXT("Lighting request: %s   GI quality %d   Reflection quality %d   Mesh distance fields %d\r\n"),
+        TMLumenRequested() ? TEXT("Lumen") : TEXT("Standard"), QualityValue(TEXT("sg.GlobalIlluminationQuality")),
+        QualityValue(TEXT("sg.ReflectionQuality")), QualityValue(TEXT("r.GenerateMeshDistanceFields")));
+    Details += FString::Printf(TEXT("Engine switches: Lumen diffuse %d   Lumen reflections %d   (-1 means unavailable)\r\n"),
+        QualityValue(TEXT("r.Lumen.DiffuseIndirect.Allow")), QualityValue(TEXT("r.Lumen.Reflections.Allow")));
     int32 Failures = 0;
     auto Verify = [&Details, &Failures](bool bPassed, const TCHAR* TestLabel)
     {
@@ -151,12 +166,78 @@ void AThornmereNativeMode::RunSmokeTest()
         Trade(0);
         Verify(Gold == BeforeTradeGold && Timber == FullTimber,
                TEXT("Full storage refuses an order without charging"));
+
+        if (!Verify(IsValid(Sun.Get()) && IsValid(Moon.Get()), TEXT("Sun and moon exist"))) return;
+        const float BeforeLightingCheck = Clock;
+        Clock = .5f;
+        UpdateLighting();
+        Verify(Sun->Intensity > 0.f && Moon->Intensity == 0.f,
+               TEXT("Daylight uses sunlight with no moon contribution"));
+        Clock = .0f;
+        UpdateLighting();
+        Verify(Sun->Intensity == 0.f && Moon->Intensity > 0.f,
+               TEXT("Night switches to moonlight"));
+        int32 LitLamps = 0;
+        for (ATMNativeBuilding* LampSite : Buildings)
+            if (IsValid(LampSite))
+                if (const UPointLightComponent* Glow = LampSite->FindComponentByClass<UPointLightComponent>())
+                    if (Glow->IsVisible()) ++LitLamps;
+        Verify(LitLamps <= TMDaylight::LampBudget(TMGetGraphicsPreset()) &&
+               (!LanternDye || LitLamps > 0), TEXT("Night respects the local light limit"));
+        Details += FString::Printf(TEXT("Lantern mesh: %s   Active local lights: %d\r\n"),
+            LanternDye ? TEXT("loaded") : TEXT("fallback"), LitLamps);
+        Clock = BeforeLightingCheck;
+        UpdateLighting();
+
+        SelectCitizen(Worker,false);
+        if (!Verify(AssignSelectedWorkers(Farm) && WorkersAt(Farm) == 1 &&
+                    Worker->AssignedSite.Get() == Farm, TEXT("A villager takes a farm work post"))) return;
+        const int32 UnstaffedFood = Food;
+        MoveToGround(Worker, Worker->JobHome);
+        ApplyWorkBonus();
+        Verify(Food == UnstaffedFood + 3, TEXT("A staffed farm produces its attendance bonus"));
+        OrderSelected(FVector::ZeroVector);
+        Verify(WorkersAt(Farm) == 0, TEXT("A move order releases the work post"));
+
+        // This is a throwaway world. Don't open a menu or read a save slot.
+        Menu = 1;
+        StartSparring();
+        if (!Verify(bSparring && Citizens.Num() == 2 && IsValid(Lord.Get()) && IsValid(Citizens.Last().Get())
+                && Citizens.Last()->bHostile, TEXT("Sparring creates a lord and a practice guard"))) return;
+        ATMNativeCitizen* Rival = Citizens.Last().Get();
+        MoveToGround(Rival, Lord->GetActorLocation() + FVector(160.,0.,0.));
+        const float InitialHealth = Rival->Health;
+        PlayerAttack();
+        ApplyStrikes();
+        Verify(Rival->Health == InitialHealth && !Rival->IsReacting(), TEXT("Windup costs no health"));
+        SimTime += .4f;
+        ApplyStrikes();
+        ApplyStrikes();
+        Verify(Rival->Health == InitialHealth - 32.f && Rival->IsReacting() && Rival->HitIndicatorLeft > 0.f,
+               TEXT("Sword impact fires once and triggers recoil"));
+        Details += FString::Printf(TEXT("Practice upper body: %s\r\n"),
+            Rival->HasImpactDrive() ? TEXT("Physical Animation active") : TEXT("native pose fallback"));
+        SimTime += 1.f;
+        PlayerAttack();
+        Verify(!Strikes.IsEmpty(), TEXT("The second strike starts after recovery"));
+        MoveToGround(Rival, Lord->GetActorLocation() + FVector(520.,0.,0.));
+        SimTime += .4f;
+        ApplyStrikes();
+        Verify(Rival->Health == InitialHealth - 32.f, TEXT("Moving out of range avoids the next strike"));
+        Rival->DamageUnit(1000.f,Lord->GetActorLocation(),false);
+        Verify(!Rival->IsAliveUnit() && !Rival->IsReacting() && !Rival->HasImpactDrive(),
+               TEXT("Fatal hit releases upper body for the fall animation"));
+        StartSparring();
+        Verify(Citizens.Num() == 2 && IsValid(Lord.Get()) && Lord->Health == 180.f && Strikes.IsEmpty(),
+               TEXT("Resetting the drill restores health and clears old attacks"));
     };
     Exercise();
     Speed = 0.f;
     const FString Folder = FPaths::ProjectSavedDir();
     IFileManager::Get().MakeDirectory(*Folder, true);
-    const FString ReportPath = FPaths::Combine(Folder, TEXT("Thornmere-smoke.txt"));
+    const bool bCurrentReport = FParse::Param(FCommandLine::Get(), TEXT("ThornmereCheck27"));
+    const FString ReportPath = FPaths::Combine(Folder, bCurrentReport ?
+        TEXT("Thornmere-v27-smoke.txt") : TEXT("Thornmere-smoke.txt"));
     const FString Report = FString(Failures ? TEXT("FAIL\r\n") : TEXT("PASS\r\n")) + Details;
     const bool bWritten = FFileHelper::SaveStringToFile(Report, *ReportPath,
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

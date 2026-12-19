@@ -15,6 +15,8 @@ class ATMNativeFauna;
 class UCameraComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UStaticMesh;
 class USpringArmComponent;
 class UDirectionalLightComponent;
 class USkyLightComponent;
@@ -31,6 +33,7 @@ public:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
     void ShowPlan(FName Kind, const FVector& Point, int32 Turns, bool bAllowed);
     void HidePlan();
+    void RefreshLightingMethod();
 private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> PlanMesh;
     UPROPERTY() TObjectPtr<UMaterialInterface> PlanYes;
@@ -88,6 +91,11 @@ public:
     float HallIntegrity = 100.f;
     int32 WorldSeed = 438125;
     bool bDefeated = false;
+    bool bSparring = false;
+    void StartSparring();
+    bool AssignSelectedWorkers(ATMNativeBuilding* Site);
+    void ApplyWorkBonus();
+    int32 WorkersAt(const ATMNativeBuilding* Site) const;
     bool bWon = false;
     int32 CharterStage = 0;
     int32 RaidsDefended = 0;
@@ -107,6 +115,7 @@ public:
     int32 BuiltCount(FName KindName) const { return CountBuilding(KindName); }
     void RefreshMeadow();
     const TArray<TObjectPtr<ATMNativeCitizen>>& GetCitizens() const { return Citizens; }
+    const TArray<TObjectPtr<ATMNativeCitizen>>& GetSelected() const { return Selected; }
     UPROPERTY() TObjectPtr<ATMNativeCitizen> Lord;
     float Ground(float X, float Y) const;
     bool CanBuildAt(FName KindName, FVector Position, FString* Why = nullptr) const;
@@ -128,6 +137,13 @@ private:
     UPROPERTY() TArray<TObjectPtr<ATMNativeCitizen>> Selected;
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
     UPROPERTY() TObjectPtr<USkyLightComponent> SkyFill;
+    UPROPERTY() TObjectPtr<UDirectionalLightComponent> Moon;
+    UPROPERTY() TObjectPtr<UStaticMesh> LanternMesh;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> LanternDye;
+    float RainBlend = 0.f, MistBlend = 0.f;
+    float LampAccumulator = 0.f;
+    float LastLampLevel = -1.f;
+    void UpdateLanterns(float Strength);
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> HeightFog;
     FRandomStream Random;
     UPROPERTY() TMap<TObjectPtr<ATMNativeBuilding>, float> Progresses;

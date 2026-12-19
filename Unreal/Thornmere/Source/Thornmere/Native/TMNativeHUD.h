@@ -19,6 +19,8 @@ class THORNMERE_API AThornmereNativeHUD : public AHUD
 public:
     virtual void DrawHUD() override;
     // The same screen-space geometry is used by drawing and controller input.
+    bool bHideHUD = false;
+    bool ModeSwitchAtCursor() const;
     int32 BuildSlotAtCursor() const;
     bool IsCursorOverHUD() const;
     int32 LordActionAtCursor() const;
@@ -30,18 +32,24 @@ private:
     void Rule(float X1, float Y1, float X2, float Y2, const FLinearColor& Color, float Thickness = 1.0f);
     void Panel(float X, float Y, float W, float H, bool bHighlight = false);
     void Write(const FString& Value, float X, float Y, const FLinearColor& Color,
-               float Size = 1.0f, bool bCenter = false, bool bLarge = false);
+               float Size = 1.0f, bool bCenter = false, bool bLarge = false, float MaxWidth = 0.f);
     void DrawIcon(int32 Icon, float X, float Y, float Size, const FLinearColor& Color);
+    void DrawSparring(const AThornmereNativeMode& Mode);
     void DrawRealmMenu(const AThornmereNativeMode& Mode);
     void DrawCharter(const AThornmereNativeMode& Mode);
+    void DrawHitIndicators(const AThornmereNativeMode& Mode);
     void DrawConstruction(const AThornmereNativeMode& Mode);
     void DrawResources(const AThornmereNativeMode& Mode, float Width);
-    void DrawFieldReport(const AThornmereNativeMode& Mode);
+    void DrawControlsReference();
     void DrawBuildBar(const AThornmereNativeMode& Mode, float Width, float Height);
     void DrawControls(const AThornmereNativeMode& Mode, float Width, float Height);
-    void DrawGraphics(float Width);
+    FString PreviousStatus;
+    double StatusUntil = 0.0;
+    bool bDrillHUD = false;
+    bool bStatusVisible = false;
+    float StatusBottom = 144.f;
     float UIScale = 1.0f;
-    float LogicalWidth = 1920.f, LogicalHeight = 1080.f;
+    float LogicalWidth = 1440.f, LogicalHeight = 850.f;
     float SmoothedFPS = 60.0f;
     double PreviousDraw = 0.0;
 };
