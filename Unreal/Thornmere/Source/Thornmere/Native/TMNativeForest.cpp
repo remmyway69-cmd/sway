@@ -382,3 +382,34 @@ void ATMNativeForest::ReserveBuildingFootprint(FVector Position, float Radius)
         }
     }
 }
+
+void ATMNativeForest::CaptureTreeState(TArray<int32>& OutDays) const
+{
+    OutDays.Reset(Trees.Num());
+    for (const FForestRecord& Tree : Trees)
+        OutDays.Add(Tree.bReservedLand ? -2 : Tree.RegrowDay);
+}
+
+bool ATMNativeForest::RestoreTreeState(const TArray<int32>& Days)
+{
+    // Called once on a freshly generated stand with the saved seed. A different
+    // stand size means this save cannot safely be applied to the new layout.
+    if (Days.Num() != Trees.Num()) return false;
+    bool Dirty[3] = {};
+    for (int32 I = 0; I < Trees.Num(); ++I)
+    {
+        if (Days[I] == INDEX_NONE) continue;
+        if (Days[I] != -2 && Days[I] <= 0) return false;
+        FForestRecord& Tree = Trees[I];
+        FTransform HiddenTree = Tree.OriginalTransform;
+        HiddenTree.SetScale3D(FVector(.0001));
+        if (!GetSpecies(Tree.SpeciesIndex)->UpdateInstanceTransform(Tree.InstanceIndex, HiddenTree, true, false, true))
+            return false;
+        Tree.bReservedLand = Days[I] == -2;
+        Tree.RegrowDay = Tree.bReservedLand ? INDEX_NONE : Days[I];
+        Dirty[Tree.SpeciesIndex] = true;
+    }
+    for (int32 I = 0; I < 3; ++I)
+        if (Dirty[I]) GetSpecies(I)->MarkRenderStateDirty();
+    return true;
+}

@@ -25,6 +25,7 @@ public:
     bool bHostile = false, bManual = false, bEscort = false;
     float Health = 100.f, NextAttack = 0.f, JobTimer = 0.f;
     float Merit = 0.f;
+    int32 AppearanceSeed = 1;
     FName UnitType, Job;
     FVector JobHome = FVector::ZeroVector, OrderGround = FVector::ZeroVector;
     bool bHasOrder = false;
@@ -32,6 +33,7 @@ public:
 protected:
     virtual void BeginPlay() override;
 private:
+    friend class AThornmereNativeMode;
     UPROPERTY() TMap<FName, TObjectPtr<UAnimSequenceBase>> Clips;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> FallbackParts;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> SelectionDisc;
@@ -40,9 +42,13 @@ private:
     FName ActionName = NAME_None;
     FName PlayingClip = NAME_None;
     bool bTerrainRecovery=false;
-    float ActionLeft = 0.f, DeathLeft = 12.f, DistancePhase = 0.f;
+    bool bMarkerSelected=false;
+    float WalkCycleCm=155.f, RunCycleCm=210.f;
+    float ActionLeft = 0.f, ActionDuration = 0.f, DeathLeft = 12.f, DistancePhase = 0.f;
     float StuckTime = 0.f, AvoidDirection = 1.f;
     FVector LastPosition = FVector::ZeroVector;
+    FVector SteeringPoint = FVector::ZeroVector;
+    float SteeringTimer = 0.f;
     void BuildFallback();
     void UpdateAnimation(FName ClipName, float SpeedAmount, float DeltaSeconds);
 };

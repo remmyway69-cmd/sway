@@ -1,4 +1,18 @@
-# Thornmere · Native Realm (V25 gameplay repair alpha)
+# Thornmere · Native Realm V26
+
+## Update a working V25 project
+
+Close Unreal Editor, Live Coding and the game. Back up the project. Extract the V26 patch into the directory containing `Thornmere.uproject` and replace matching files. Keep your existing assets and saves. Run **Verify-V26.cmd** first. After a gameplay PASS, run **Update-and-Play-V26.cmd**. See [V26-Install.txt](V26-Install.txt) for the exact controls, test report and error logs. For a fresh project, complete the base installation below, then V25, then V26. Close the game between each step.
+
+**Try the first farm.** Press Enter at the menu, then **2**, **G**, **Enter**. The site finder pins an affordable plot. Rotate with R, release the plot with WASD or cancel with right-click. You can place while paused. Resume time and keep the footprint clear for construction to finish.
+
+**Campaign.** Establish a farm, expand to three cottages and two defenders, build a tower and survive a raid, then hold two raids with ten people and twelve food. Each milestone pays once. The valley stays playable after the last one. Defend at least one town centre. Raiders arrive from day four at three-day intervals if the prior wave is cleared. Use V for the market and F5/F9 to save or load.
+
+**Presentation.** Six new authored human motion clips, revised animal movement, smoother camera controls, masked woodland materials, meadow meshes, character and building surface maps and sixteen original sound cues. This Windows source update focuses on the single-player realm. The browser edition retains its separate network modes and other features.
+
+**Verification scope.** The standalone check exercises gameplay inside your local Unreal build. Look for a fresh `Saved/Thornmere-smoke.txt` and check the console for separate asset warnings. The development host ran portable C++ rules, source checks, asset checks and mocked import tests. Unreal compilation, visuals and input still need Windows verification.
+
+## Base project and earlier installation steps
 
 **Native Unreal Engine 5.9 migration — Windows desktop.** This is a new local-play prototype of our original medieval strategy game. It no longer renders the HTML game in a WebBrowser widget. The 480 × 480 m seeded native valley, terrain collision, daylight, native skeletal characters and animals, building construction, economy, militia and frontier raids are implemented in C++.
 

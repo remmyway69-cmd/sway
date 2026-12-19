@@ -6,11 +6,15 @@
 #include "ThornmereNativeMode.generated.h"
 
 class ATMNativeTerrain;
+class AThornmereNativeMode;
 class ATMNativeForest;
+class ATMNativeMeadow;
 class ATMNativeBuilding;
 class ATMNativeCitizen;
 class ATMNativeFauna;
 class UCameraComponent;
+class UStaticMeshComponent;
+class UMaterialInterface;
 class USpringArmComponent;
 class UDirectionalLightComponent;
 class USkyLightComponent;
@@ -25,6 +29,15 @@ public:
     void SetCamera(float InYaw, float InPitch, float InDistance, bool bThirdPerson, float DeltaSeconds);
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+    void ShowPlan(FName Kind, const FVector& Point, int32 Turns, bool bAllowed);
+    void HidePlan();
+private:
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> PlanMesh;
+    UPROPERTY() TObjectPtr<UMaterialInterface> PlanYes;
+    UPROPERTY() TObjectPtr<UMaterialInterface> PlanNo;
+    FName ShownKind;
+    bool bLastAllowed = false;
+    bool bPlanMaterialsLoaded = false;
 };
 
 UCLASS()
@@ -39,7 +52,12 @@ private:
     float CameraYaw = -38.f, CameraDistance = 3800.f;
     FVector CameraPivot = FVector(0,0,0);
     bool bThirdPerson = false;
+    float StrategyPitch = -52.f;
+    float LordPitch = -13.f, LordDistance = 495.f;
     int32 RotationQuarter = 0;
+    void ResetView(AThornmereNativeMode* Game);
+    bool ProcessMenu(AThornmereNativeMode* Game);
+    FVector PinnedSite = FVector::ZeroVector;
     FVector CursorGround(bool& bValid) const;
     void ToggleThirdPerson();
 };
@@ -59,9 +77,36 @@ public:
     FName BuildKind = TEXT("House");
     FString PlacementHint;
     bool bBuildMode = false;
+    bool bPinnedSite = false;
+    bool bHasPreview = false;
+    bool bPreviewAllowed = false;
+    FVector PreviewPoint = FVector::ZeroVector;
+    float PreviewRadius = 0.f;
+    int32 PreviewTurns = 0;
+    bool SuggestSite(FVector Around, FVector& OutSite) const;
+    const TArray<TObjectPtr<ATMNativeBuilding>>& GetBuildings() const { return Buildings; }
     float HallIntegrity = 100.f;
     int32 WorldSeed = 438125;
     bool bDefeated = false;
+    bool bWon = false;
+    int32 CharterStage = 0;
+    int32 RaidsDefended = 0;
+    bool bRaidActive = false;
+    bool SaveRealm();
+    bool LoadRealm();
+    bool HasSavedRealm() const;
+    // Menu values: 0 gameplay, 1 introduction, 2 pause, 4 loss, 5 market, 6 restart confirmation.
+    int32 Menu = 1;
+    float ReturnSpeed = 1.f;
+    bool bHasSave = false;
+    void OpenRealmMenu(int32 PanelIndex);
+    void CloseRealmMenu();
+    void Trade(int32 Offer);
+    FString CharterGoal() const;
+    int32 UpcomingRaidDay() const;
+    int32 BuiltCount(FName KindName) const { return CountBuilding(KindName); }
+    void RefreshMeadow();
+    const TArray<TObjectPtr<ATMNativeCitizen>>& GetCitizens() const { return Citizens; }
     UPROPERTY() TObjectPtr<ATMNativeCitizen> Lord;
     float Ground(float X, float Y) const;
     bool CanBuildAt(FName KindName, FVector Position, FString* Why = nullptr) const;
@@ -76,6 +121,7 @@ public:
 private:
     UPROPERTY() TObjectPtr<ATMNativeTerrain> Terrain;
     UPROPERTY() TObjectPtr<ATMNativeForest> Forest;
+    UPROPERTY() TObjectPtr<ATMNativeMeadow> Meadow;
     UPROPERTY() TArray<TObjectPtr<ATMNativeBuilding>> Buildings;
     UPROPERTY() TArray<TObjectPtr<ATMNativeCitizen>> Citizens;
     UPROPERTY() TArray<TObjectPtr<ATMNativeFauna>> Animals;
@@ -90,6 +136,7 @@ private:
     float HarvestCooldown = 0.f, NextArrival = 2.f;
     bool bSunCaptured = false;
     int32 RaidNumber = 0;
+    void RunSmokeTest();
     void SpawnLighting();
     void UpdateLighting();
     void SpawnInitialSettlement();
@@ -100,6 +147,19 @@ private:
     void DailyEconomy();
     void SpawnRaid();
     void StepDecisions(float StepTime);
+    void AdvanceCharter();
+    void ResolveWave();
+    float CombatSoundCooldown = 0.f;
+    struct FPendingStrike
+    {
+        TWeakObjectPtr<ATMNativeCitizen> Source;
+        TWeakObjectPtr<ATMNativeCitizen> Victim;
+        float ImpactTime, Strength;
+        bool bRanged;
+    };
+    TArray<FPendingStrike> Strikes;
+    void QueueStrike(ATMNativeCitizen* Attacker, ATMNativeCitizen* Target, float Power, bool bRanged, float Duration);
+    void ApplyStrikes();
     void StepConstruction(float SimDelta);
     void Recount();
     void RemoveDead();

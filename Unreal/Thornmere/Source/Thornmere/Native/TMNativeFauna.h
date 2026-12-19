@@ -27,6 +27,7 @@ public:
 protected:
     virtual void BeginPlay() override;
 private:
+    friend class AThornmereNativeMode; // Snapshot the original home, timers and wander state.
     UPROPERTY(VisibleAnywhere, Category="Thornmere|Fauna")
     TObjectPtr<USkeletalMeshComponent> Skeletal;
     UPROPERTY(Transient)

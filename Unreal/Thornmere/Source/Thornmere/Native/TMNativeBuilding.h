@@ -16,6 +16,10 @@ class THORNMERE_API ATMNativeBuilding : public AActor
     GENERATED_BODY()
 public:
     ATMNativeBuilding();
+    static FString ResolveAssetName(FName InKind);
+    bool ContainsPawn(const FVector& Point) const;
+    FVector NearestExit(const FVector& Point) const;
+    bool bWaitingForClearance = false;
 
     UFUNCTION(BlueprintCallable, Category="Thornmere|Construction")
     void Initialize(FName BuildingKind, int32 Level=1, float Completion=1.0f);
@@ -64,7 +68,7 @@ private:
     FVector ArtExtent = FVector(400, 250, 250);
     FName VisualKind;
 
-    FString ResolveAssetName(FName InKind) const;
+
     void ClearGenerated();
     void ClearScaffold();
     void MakeFallback(const FString& AssetName);

@@ -1,4 +1,5 @@
 #include "TMNativeFauna.h"
+#include "ThornmereNativeMode.h"
 #include "TMNativeTerrain.h"
 #include "TMNativeMotion.h"
 #include "Animation/AnimSequenceBase.h"
@@ -30,7 +31,7 @@ constexpr FAnimalRule FaunaRules[] = {
     { TEXT("Goat"), 70.f, 151.f, 290.f, true, 0xd0bb9c, 0xeee0cb }, // cream
     { TEXT("Horse"), 115.f, 250.f, 350.f, true, 0x57463b, 0xa78e75 } // dark bay
 };
-const FAnimalRule& FindRule(FName Name)
+const FAnimalRule& FindAnimalRule(FName Name)
 {
     for(const FAnimalRule& Rule : FaunaRules)
     {
@@ -130,7 +131,7 @@ ATMNativeFauna::ATMNativeFauna()
 
 void ATMNativeFauna::Initialize(FName Species,int32 Seed,FVector Origin)
 {
-    const FAnimalRule& Rule=FindRule(Species);
+    const FAnimalRule& Rule=FindAnimalRule(Species);
     SpeciesName=FName(Rule.Name);
     TerrainSeed=Seed;
     // Stable per-origin variation; use quantised world coordinates so loading
@@ -243,7 +244,7 @@ void ATMNativeFauna::ChooseGoal()
         Candidate.Z=GroundAt(Candidate,TerrainSeed);
         Goal=Candidate;
         bMoving=true;
-        bRunning=!FindRule(SpeciesName).bDomestic&&Random.FRand()<.12f;
+        bRunning=!FindAnimalRule(SpeciesName).bDomestic&&Random.FRand()<.12f;
         break;
     }
     NeedTime=bMoving?Random.FRandRange(5.f,10.f):Random.FRandRange(1.5f,3.5f);
@@ -269,16 +270,22 @@ void ATMNativeFauna::Tick(float DeltaSeconds)
     if(!bInitialized)
         return;
 
-    const float Dt=FMath::Min(DeltaSeconds,0.24f);
-    CheckTime-=Dt;
+    // Keep LOD responsive to camera panning during a pause, but freeze
+    // movement, grazing, and skeletal playback with the rest of the realm.
+    const float RealDelta = FMath::Min(DeltaSeconds, .24f);
+    CheckTime -= RealDelta;
     if(CheckTime<=0.f)
     {
         UpdateDistanceTier();
         CheckTime=bNear?.42f:1.0f;
     }
-    if(bFallen)
-        return;
+    const AThornmereNativeMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AThornmereNativeMode>() : nullptr;
+    const float SimulationRate = Mode ? FMath::Clamp(Mode->Speed, 0.f, 1.6f) : 1.f;
+    Skeletal->bPauseAnims = SimulationRate <= 0.f;
+    Skeletal->GlobalAnimRateScale = SimulationRate;
+    if (bFallen || SimulationRate <= 0.f) return;
 
+    const float Dt = RealDelta * SimulationRate;
     NeedTime-=Dt;
     if(!bMoving)
     {

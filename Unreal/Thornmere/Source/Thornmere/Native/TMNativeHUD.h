@@ -21,6 +21,9 @@ public:
     // The same screen-space geometry is used by drawing and controller input.
     int32 BuildSlotAtCursor() const;
     bool IsCursorOverHUD() const;
+    int32 LordActionAtCursor() const;
+    int32 MenuActionAtCursor(int32 PanelIndex) const;
+    int32 SideActionAtCursor() const;
 
 private:
     void Rect(float X, float Y, float W, float H, const FLinearColor& Color);
@@ -29,6 +32,9 @@ private:
     void Write(const FString& Value, float X, float Y, const FLinearColor& Color,
                float Size = 1.0f, bool bCenter = false, bool bLarge = false);
     void DrawIcon(int32 Icon, float X, float Y, float Size, const FLinearColor& Color);
+    void DrawRealmMenu(const AThornmereNativeMode& Mode);
+    void DrawCharter(const AThornmereNativeMode& Mode);
+    void DrawConstruction(const AThornmereNativeMode& Mode);
     void DrawResources(const AThornmereNativeMode& Mode, float Width);
     void DrawFieldReport(const AThornmereNativeMode& Mode);
     void DrawBuildBar(const AThornmereNativeMode& Mode, float Width, float Height);

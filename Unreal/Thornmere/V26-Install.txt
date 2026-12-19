@@ -1,0 +1,54 @@
+THORNMERE V26    |    Windows x64    |    Unreal Engine 5.9
+Native single-player source patch for a working V25 installation
+
+INSTALL AND CHECK
+1. Close Thornmere, Unreal Editor and Live Coding. Keep a backup of the project.
+2. Open the existing folder containing Thornmere.uproject. Extract the CONTENTS
+   of this ZIP there. Merge folders and replace matching files. Keep your
+   original Art, Content and Saved folders. Do not run the scripts inside the ZIP.
+3. Double-click Verify-V26.cmd. It builds the project, imports V26 assets
+   in Unreal Editor and runs a separate test game. The editor can open and
+   close automatically. Leave the console window open until it gives a result.
+   If asked for the engine, enter the folder containing Engine, for example
+   C:\Users\PCS\Epic Games\UE_5.9
+4. Look for PASS at the top of Saved\Thornmere-smoke.txt. The test uses a
+   fresh settlement without loading or saving a campaign. It checks up to 22
+   gameplay conditions, including build costs, rotation, duplicate rejection,
+   worksite safety, completion, rewards and trading. It does not test your
+   mouse, rendered materials, sound playback or frame rate.
+5. If verified, close the test window and double-click Update-and-Play-V26.cmd
+   to play. Use this launcher next time too. It reuses a completed import.
+
+IF SOMETHING FAILS
+Missing V25 assets? Check that this is the folder you ran V25 from. For a
+fresh install, run Build-and-Play.cmd, then Update-and-Play-V25.cmd, closing
+the game after each. A working base installation is required.
+Build failed? Send Thornmere-v26-build.log from the project folder.
+Asset warning? Send Saved\Visual26.partial if present and Thornmere-v26-import.log.
+The next launch retries incomplete imports. A gameplay PASS and an asset warning
+can appear together. Choosing Y on a normal launch allows reduced visuals/audio.
+Test failed? Send Saved\Thornmere-smoke.txt and Thornmere-v26-verify.log.
+If an old report remains after a build failure, use the new build log instead.
+
+FIRST FARM
+Press Enter at the main menu. Press 2 for a farm, then G to suggest an
+affordable site. Press R to rotate, then Enter to confirm. Timber should drop
+from 40 to 28. At 1x the site takes about 18 seconds if clear. Move the lord
+away if the site waits for clearance. The first farm awards 6 timber and
+8 crowns. Add housing and recruit defenders before the first raid on day 4.
+
+CONTROLS
+1-6 or B   Plan a building from either view. Click open ground to place.
+G / WASD   Pin a suggested plot / release it to aim manually.
+Shift      Hold when placing to keep building the same type.
+RMB / Esc  Cancel a plan.
+WASD       Move the camera or lord. Hold Shift to move faster.
+Q / E      Turn. Drag middle mouse to orbit and tilt. Wheel zooms. H recenters.
+F          Switch between strategy and lord control. Drag RMB for lord view.
+K / X      Gather nearby resources / attack in lord view.
+LMB / RMB  Select / issue order in strategy view. Shift-click adds a unit.
+M          Muster a guard. Shift+M for an archer. T toggles escort.
+V          Trade, repair or treat wounds.
+P / Esc    Pause menu. Space pauses time. Minus and equals change speed.
+F1-F3      Graphics presets. F8 toggles sound.
+F5 / F9    Save manually / load latest valid save. Two rotating save slots.

@@ -3,6 +3,7 @@
 #include "TMNativeSettings.h"
 #include "ThornmereNativeMode.h"
 #include "TMNativeCitizen.h"
+#include "TMNativeBuilding.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -295,17 +296,185 @@ int32 AThornmereNativeHUD::BuildSlotAtCursor() const
     const int32 Index=FMath::FloorToInt((X-Left)/Cell);
     return FMath::Clamp(Index,0,PlanCount-1);
 }
+int32 AThornmereNativeHUD::LordActionAtCursor() const
+{
+    APlayerController* PC = GetOwningPlayerController();
+    float X=0.f,Y=0.f;
+    if (!PC || !PC->GetMousePosition(X,Y)) return INDEX_NONE;
+    X=X/UIScale-(LogicalWidth-818.f)*.5f-220.f;
+    Y=Y/UIScale-LogicalHeight+132.f;
+    if (X<0.f || X>=588.f || Y<7.f || Y>=98.f) return INDEX_NONE;
+    return FMath::FloorToInt(X/147.f);
+}
+
+int32 AThornmereNativeHUD::SideActionAtCursor() const
+{
+    APlayerController* PC=GetOwningPlayerController();
+    float X=0.f,Y=0.f;
+    if (!PC || !PC->GetMousePosition(X,Y)) return INDEX_NONE;
+    X=X/UIScale-35.f;
+    Y=Y/UIScale-562.f;
+    if (X<0.f || X>=282.f || Y<0.f || Y>42.f) return INDEX_NONE;
+    return X<141.f ? 0 : 1;
+}
+
+int32 AThornmereNativeHUD::MenuActionAtCursor(int32 PanelIndex) const
+{
+    APlayerController* PC=GetOwningPlayerController();
+    float X=0.f,Y=0.f;
+    if (!PC || !PC->GetMousePosition(X,Y)) return INDEX_NONE;
+    const int32 Count=PanelIndex==5 ? 8 : PanelIndex==2 ? 5 : PanelIndex==6 ? 2 : 3;
+    X=X/UIScale-LogicalWidth*.5f;
+    Y=Y/UIScale-LogicalHeight*.5f-(PanelIndex==5?-174.f:PanelIndex==2?-74.f:-12.f);
+    if (FMath::Abs(X)>253.f || Y<0.f || Y>=Count*56.f || FMath::Fmod(Y,56.f)>48.f) return INDEX_NONE;
+    return FMath::FloorToInt(Y/56.f);
+}
+
 bool AThornmereNativeHUD::IsCursorOverHUD() const
 {
     APlayerController* PC=GetOwningPlayerController();
     float X=0.f,Y=0.f;
-    if(!PC || !PC->GetMousePosition(X,Y))return false;
+    if (!PC || !PC->GetMousePosition(X,Y)) return false;
     X/=UIScale; Y/=UIScale;
-    const bool bBar=Y>=LogicalHeight-225.f && X>=(LogicalWidth-818.f)*.5f && X<=(LogicalWidth+818.f)*.5f;
-    const bool bSidebar=X<306.f && Y<470.f;
-    const bool bTop=Y<108.f;
+    const AThornmereNativeMode* Game=GetWorld()->GetAuthGameMode<AThornmereNativeMode>();
+    const float Offset=FMath::Abs(X-LogicalWidth*.5f);
+    const bool bBar=(Y>=LogicalHeight-132.f && Offset<=409.f) ||
+        (Game && Game->bBuildMode && Offset<=188.f && Y>=LogicalHeight-225.f);
+    const bool bSidebar=X>=20.f && ((X<=300.f && Y>=145.f && Y<=395.f) ||
+                                  (X<=332.f && Y>=408.f && Y<=617.f));
+    const bool bTop=Y<101.f || (Offset<340.f && Y<154.f);
     const bool bRight=X>LogicalWidth-296.f && (Y<178.f || Y>LogicalHeight-181.f);
     return bBar || bSidebar || bTop || bRight;
+}
+
+void AThornmereNativeHUD::DrawCharter(const AThornmereNativeMode& Mode)
+{
+    const int32 Stage=FMath::Clamp(Mode.CharterStage,0,4);
+    const TCHAR* Titles[]={TEXT("First harvest"),TEXT("The watch"),TEXT("Watchfire"),TEXT("A lasting village"),TEXT("Free shire")};
+    const TCHAR* Notes[]={TEXT("2 chooses Farm   /   G finds a plot"),TEXT("1 builds a cottage   /   M recruits"),
+        TEXT("5 builds a tower   /   T assigns escort"),TEXT("Keep new arrivals fed and housed."),TEXT("Each defence earns a bounty.")};
+    Panel(22.f,408.f,308.f,209.f);
+    Write(Titles[Stage],36.f,420.f,Gold,1.16f,false,true);
+    for (int32 Index=0;Index<4;++Index)
+        Rect(36.f+Index*70.f,453.f,65.f,3.f,Index<Stage ? Moss : Index==Stage ? Gold : Line);
+    Write(Mode.CharterGoal(),36.f,467.f,Parchment,1.06f);
+    Write(Notes[Stage],36.f,491.f,Muted,1.02f);
+    const FString Threat=Mode.bRaidActive ? FString::Printf(TEXT("%d raiders in the valley"),Mode.RaidersAlive)
+        : FString::Printf(TEXT("Next raid   /   Day %d"), Mode.UpcomingRaidDay());
+    Write(Threat,36.f,523.f,Mode.bRaidActive ? Danger : Gold,1.10f);
+    const int32 Hover=SideActionAtCursor();
+    for (int32 Index=0;Index<2;++Index)
+    {
+        const float X=35.f+Index*141.f;
+        Rect(X,562.f,137.f,42.f,Hover==Index ? Line : Ink);
+        Write(Index==0 ? TEXT("Market   V") : TEXT("Menu   P"),X+68.f,574.f,Parchment,1.13f,true);
+    }
+}
+
+void AThornmereNativeHUD::DrawRealmMenu(const AThornmereNativeMode& Mode)
+{
+    const int32 Page=Mode.Menu;
+    const float CX=LogicalWidth*.5f, CY=LogicalHeight*.5f;
+    const bool bMarket=Page==5;
+    const float HalfH=bMarket ? 375.f : 302.f;
+    Rect(0,0,LogicalWidth,LogicalHeight,FLinearColor(.008f,.012f,.013f,.52f));
+    Panel(CX-312.f,CY-HalfH,624.f,HalfH*2.f,true);
+    const float Top=CY-HalfH;
+    DrawIcon(5,CX-24.f,Top+23.f,48.f,Gold);
+    Rule(CX-236.f,Top+45.f,CX-53.f,Top+45.f,Line);
+    Rule(CX+53.f,Top+45.f,CX+236.f,Top+45.f,Line);
+    const TCHAR* Title=Page==1?TEXT("THORNMERE"):Page==2?TEXT("Realm paused"):Page==4?TEXT("The hall has fallen"):
+        Page==6?TEXT("Leave this realm?"):TEXT("Valley market");
+    Write(Title,CX,Top+84.f,Parchment,1.95f,true,true);
+    const FString Caption=bMarket ? FString::Printf(TEXT("%d crowns     %d timber     %d stone     %d food"),Mode.Gold,Mode.Timber,Mode.Stone,Mode.Food) :
+        Page==6 ? FString(TEXT("Unsaved progress will be lost. Saved realms stay on disk.")) :
+        Page==1 ? FString(TEXT("THE HUNDRED SHIRES     /     ENDLESS REALM")) :
+        FString::Printf(TEXT("Day %d    /    %d people    /    %d defences"),Mode.Day,Mode.Population,Mode.RaidsDefended);
+    Write(Caption,CX,Top+142.f,Gold,1.18f,true);
+    if (Page==1)
+    {
+        Write(TEXT("Grow the village and protect its hall through the seasons."),CX,Top+197.f,Parchment,1.18f,true);
+        Write(TEXT("Start with a farm. The first raid arrives on day four."),CX,Top+227.f,Muted,1.11f,true);
+    }
+    if (Page==4) Write(TEXT("Start a fresh valley or recover a saved settlement."),CX,Top+217.f,Muted,1.15f,true);
+    if (Page==2) Write(TEXT("F1-F3 graphics     /     F8 sound     /     F5 save     /     F9 load"),CX,Top+183.f,Muted,1.07f,true);
+    const TCHAR* StartRows[]={TEXT("Begin a new realm    [Enter]"),TEXT("Continue from save"),TEXT("Quit to desktop")};
+    const TCHAR* PauseRows[]={TEXT("Resume"),TEXT("Load last save"),TEXT("Save realm"),TEXT("New realm"),TEXT("Quit to desktop")};
+    const TCHAR* LossRows[]={TEXT("Start again"),TEXT("Load last save"),TEXT("Quit to desktop")};
+    const TCHAR* TradeRows[]={TEXT("Buy 12 timber     /     6 crowns"),TEXT("Buy 6 stone     /     5 crowns"),
+        TEXT("Buy 10 food     /     4 crowns"),TEXT("Sell 10 timber     /     3 crowns"),TEXT("Sell 10 food     /     3 crowns"),
+        TEXT("Repair buildings     /     5 timber + 2 stone"),TEXT("Treat wounds     /     6 food + 3 crowns"),TEXT("Back to the valley    [V]")};
+    const TCHAR* ConfirmRows[]={TEXT("Return to menu"),TEXT("Leave and start over")};
+    const int32 Hover=MenuActionAtCursor(Page);
+    const int32 Count=bMarket?8:Page==2?5:Page==6?2:3;
+    for (int32 Index=0; Index<Count; ++Index)
+    {
+        const float Y=CY+(bMarket?-174.f:Page==2?-74.f:-12.f)+Index*56.f;
+        const TCHAR* Label=bMarket?TradeRows[Index]:Page==2?PauseRows[Index]:Page==6?ConfirmRows[Index]:Page==4?LossRows[Index]:StartRows[Index];
+        const bool bUnavailable=Index==1 && !bMarket && Page!=6 && !Mode.bHasSave;
+        const bool bHot=Hover==Index && !bUnavailable;
+        Rect(CX-253.f,Y,506.f,48.f,bHot ? Line : Ink);
+        if (Index==0 && !bMarket) Rect(CX-253.f,Y,3.f,48.f,Gold);
+        Write(bUnavailable ? TEXT("No saved realm") : Label,CX,Y+12.f,bUnavailable?Muted:Index==0&&!bMarket?Gold:Parchment,1.14f,true,true);
+    }
+    if (Page!=6)
+        Write(Mode.Status.Left(72),CX,CY+HalfH-65.f,Muted,1.05f,true);
+    Write(FString::Printf(TEXT("V26     /     Valley %d"),Mode.WorldSeed),CX,CY+HalfH-33.f,Gold,1.f,true);
+}
+
+void AThornmereNativeHUD::DrawConstruction(const AThornmereNativeMode& Mode)
+{
+    APlayerController* PC=GetOwningPlayerController();
+    if (!PC) return;
+    auto Screen=[this,PC](const FVector& Spot,FVector2D& Pixel)
+    {
+        if (!PC->ProjectWorldLocationToScreen(Spot,Pixel,true)) return false;
+        Pixel/=UIScale;
+        return true;
+    };
+    if (Mode.bBuildMode && Mode.bHasPreview)
+    {
+        const FLinearColor Tint=Mode.bPreviewAllowed ? FLinearColor(.36f,.98f,.47f,1.f) : Danger;
+        const float Yaw=Mode.PreviewTurns*PI*.5f;
+        auto RingPoint=[&Mode,Yaw](float Angle,float Scale)
+        {
+            return Mode.PreviewPoint+FVector(FMath::Cos(Yaw+Angle)*Mode.PreviewRadius*Scale,
+                FMath::Sin(Yaw+Angle)*Mode.PreviewRadius*Scale,14.f);
+        };
+        auto Edge=[this,&Screen,&Tint](const FVector& A,const FVector& B)
+        {
+            FVector2D P,Q;
+            if (Screen(A,P) && Screen(B,Q))
+            {
+                Rule(P.X,P.Y,Q.X,Q.Y,Ink,4.f);
+                Rule(P.X,P.Y,Q.X,Q.Y,Tint,2.f);
+            }
+        };
+        for (int32 I=0; I<40; ++I) Edge(RingPoint(PI*I/20.f,1.f),RingPoint(PI*(I+1)/20.f,1.f));
+        Edge(RingPoint(-.13f,1.f),RingPoint(0.f,1.16f));
+        Edge(RingPoint(.13f,1.f),RingPoint(0.f,1.16f));
+    }
+    for (const ATMNativeBuilding* Site : Mode.GetBuildings())
+    {
+        if (!IsValid(Site) || Site->Progress>=1.f) continue;
+        FVector2D Pos;
+        if (!Screen(Site->GetActorLocation()+FVector(0,0,500),Pos) || Pos.X<90.f || Pos.X>LogicalWidth-90.f || Pos.Y<155.f || Pos.Y>LogicalHeight-128.f) continue;
+        Rect(Pos.X-88.f,Pos.Y-37.f,176.f,36.f,Ink);
+        const FString Label = Site->bWaitingForClearance ? FString(TEXT("Clear the worksite")) :
+            FString::Printf(TEXT("%s   %d%%"),*Site->Kind.ToString(),FMath::FloorToInt(Site->Progress*100.f));
+        Write(Label,Pos.X,Pos.Y-32.f,Site->bWaitingForClearance?Danger:Parchment,1.06f,true);
+        Rect(Pos.X-82.f,Pos.Y-9.f,164.f*Site->Progress,4.f,Gold);
+    }
+    for (const ATMNativeCitizen* Person : Mode.GetCitizens())
+    {
+        if (!IsValid(Person) || !Person->IsAliveUnit()) continue;
+        const float Maximum=Person==Mode.Lord.Get()?180.f:Person->IsSoldier()?125.f:80.f;
+        if (!Person->bHostile && Person->Health>=Maximum) continue;
+        FVector2D Pos;
+        if (!Screen(Person->GetActorLocation()+FVector(0,0,124),Pos)) continue;
+        Rect(Pos.X-21.f,Pos.Y-4.f,42.f,7.f,Ink);
+        Rect(Pos.X-20.f,Pos.Y-3.f,40.f*FMath::Clamp(Person->Health/Maximum,0.f,1.f),5.f,Person->bHostile?Danger:Moss);
+    }
 }
 
 void AThornmereNativeHUD::DrawBuildBar(const AThornmereNativeMode& Mode, float Width, float Height)
@@ -313,8 +482,7 @@ void AThornmereNativeHUD::DrawBuildBar(const AThornmereNativeMode& Mode, float W
     const float BarW = 818.0f;
     const float X = (Width - BarW) * 0.5f;
     const float Y = Height - 132.0f;
-    // The controller disables building and world selection when directly
-    // controlling the lord. Show only commands available in that mode.
+    // Direct controls also route to the strategy tools without spending supplies.
     if (IsValid(Mode.Lord.Get()) && Mode.Lord->bManual)
     {
         Panel(X, Y, BarW, 105.0f, true);
@@ -323,14 +491,17 @@ void AThornmereNativeHUD::DrawBuildBar(const AThornmereNativeMode& Mode, float W
         Write(FString::Printf(TEXT("%d / 180 health"), FMath::RoundToInt(Mode.Lord->Health)), X + 18.0f, Y + 55.0f, Parchment, 1.08f);
         Rect(X + 18.0f, Y + 82.0f, 190.0f, 6.0f, Ink);
         Rect(X + 18.0f, Y + 82.0f, 190.0f * Health, 6.0f, Health < .35f ? Danger : Moss);
-        Rule(X + 229.0f, Y + 9.0f, X + 229.0f, Y + 95.0f, Line);
-        Write(TEXT("LMB / X"), X + 312.0f, Y + 15.0f, Gold, 1.15f, true, true);
-        Write(TEXT("Strike"), X + 312.0f, Y + 63.0f, Parchment, 1.14f, true);
-        Write(TEXT("K"), X + 470.0f, Y + 15.0f, Gold, 1.15f, true, true);
-        Write(TEXT("Gather resources"), X + 470.0f, Y + 63.0f, Parchment, 1.14f, true);
-        Write(TEXT("F"), X + 685.0f, Y + 15.0f, Gold, 1.15f, true, true);
-        Write(TEXT("Return to strategy"), X + 685.0f, Y + 63.0f, Parchment, 1.14f, true);
-        Write(TEXT("WASD walk   /   Shift sprint   /   Q E rotate"), Width * 0.5f, Height - 22.0f, Gold, 1.11f, true);
+        const TCHAR* Hotkeys[]={TEXT("LMB / X"), TEXT("K"), TEXT("B / 1-6"), TEXT("F")};
+        const TCHAR* Actions[]={TEXT("Strike"), TEXT("Gather"), TEXT("Build"), TEXT("Strategy")};
+        const int32 ActiveIndex=LordActionAtCursor();
+        for (int32 Index=0;Index<4;++Index)
+        {
+            const float Left = X + 220.f + Index*147.f;
+            Rect(Left,Y+7.f,144.f,91.f,ActiveIndex==Index?Line:Ink);
+            Write(Hotkeys[Index],Left+72.f,Y+22.f,Gold,1.12f,true,true);
+            Write(Actions[Index],Left+72.f,Y+59.f,Parchment,1.13f,true);
+        }
+        Write(TEXT("WASD move   /   Shift sprint   /   RMB drag to look   /   Wheel zoom"), Width*.5f, Height-22.f, Gold,1.10f,true);
         return;
     }
     Panel(X, Y, BarW, 105.0f, Mode.bBuildMode);
@@ -367,17 +538,17 @@ void AThornmereNativeHUD::DrawBuildBar(const AThornmereNativeMode& Mode, float W
     const FBuildSlot* Selected = GetBuildSlot(Mode.BuildKind);
     if (const FBuildSlot* Tool = Hover ? Hover : (Mode.bBuildMode ? Selected : nullptr))
     {
-        const float TooltipW = 332.0f;
+        const float TooltipW = 376.0f;
         const float TX = (Width - TooltipW) * 0.5f;
         const float TY = Y - 93.0f;
         Panel(TX, TY, TooltipW, 82.0f, true);
         Write(Tool->Name, TX + 13.0f, TY + 8.0f, Parchment, 1.10f, false, true);
         Write(Cost(*Tool), TX + 14.0f, TY + 38.0f, CanAfford(*Tool, Mode) ? Moss : Danger, 1.12f);
-        Write(Mode.bBuildMode && !Mode.PlacementHint.IsEmpty() ? Mode.PlacementHint : FString(Tool->Description), TX + 14.0f, TY + 59.0f, Muted, 1.0f);
+        Write(Tool==Selected && Mode.bBuildMode && !Mode.PlacementHint.IsEmpty() ? Mode.PlacementHint : FString(Tool->Description), TX + 14.0f, TY + 59.0f, Muted, 1.0f);
     }
 
     const FString ModeLabel = Mode.bBuildMode
-        ? TEXT("BUILD  /  click green footprint  ·  R rotate  /  RMB cancel")
+        ? TEXT("G find plot  /  Enter place  /  Shift repeat  /  R rotate  /  RMB cancel")
         : TEXT("Click a building or press 1-6  /  LMB select  /  Shift+LMB add  /  RMB order");
     Write(ModeLabel, Width * 0.5f, Height - 22.0f, Gold, 1.11f, true);
 }
@@ -440,7 +611,10 @@ void AThornmereNativeHUD::DrawHUD()
     }
     PreviousDraw = Now;
 
+    if (Mode->Menu!=0) { DrawRealmMenu(*Mode); return; }
+    DrawConstruction(*Mode);
     DrawResources(*Mode, Width);
+    DrawCharter(*Mode);
     DrawFieldReport(*Mode);
     DrawGraphics(Width);
     DrawBuildBar(*Mode, Width, Height);

@@ -34,7 +34,29 @@ ATMNativeBuilding::ATMNativeBuilding()
     ConeShape = Cone.Object;
 }
 
-FString ATMNativeBuilding::ResolveAssetName(FName InKind) const
+// Worksite clearance and walk orders use the same local-space footprint as the
+// final collision. Include the 32 cm character capsule and a small margin.
+bool ATMNativeBuilding::ContainsPawn(const FVector& Point) const
+{
+    const FVector LocalPoint = CompletedCollision->GetComponentTransform().InverseTransformPosition(Point);
+    const FVector Extent = CompletedCollision->GetUnscaledBoxExtent();
+    return FMath::Abs(LocalPoint.X) < Extent.X + 38. && FMath::Abs(LocalPoint.Y) < Extent.Y + 38.;
+}
+
+FVector ATMNativeBuilding::NearestExit(const FVector& Point) const
+{
+    const FTransform BoxTransform = CompletedCollision->GetComponentTransform();
+    FVector LocalPoint = BoxTransform.InverseTransformPosition(Point);
+    const FVector Extent = CompletedCollision->GetUnscaledBoxExtent();
+    // Travel past the arrival tolerance so that a pawn cannot stop in a wall.
+    if (Extent.X - FMath::Abs(LocalPoint.X) < Extent.Y - FMath::Abs(LocalPoint.Y))
+        LocalPoint.X = (LocalPoint.X < 0. ? -1. : 1.) * (Extent.X + 150.);
+    else
+        LocalPoint.Y = (LocalPoint.Y < 0. ? -1. : 1.) * (Extent.Y + 150.);
+    return BoxTransform.TransformPosition(LocalPoint);
+}
+
+FString ATMNativeBuilding::ResolveAssetName(FName InKind)
 {
     const FString K = InKind.ToString().ToLower();
     if (K == TEXT("farm") || K == TEXT("crops") || K == TEXT("mill")) return TEXT("Building_Farm");

@@ -6,6 +6,9 @@
 #include "TMNativeFauna.h"
 #include "TMNativeHUD.h"
 #include "TMNativeSettings.h"
+#include "TMNativeMeadow.h"
+#include "TMCharterRules.h"
+#include "TMNativeSound.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/SceneComponent.h"
@@ -15,7 +18,9 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/World.h"
 #include "Engine/EngineTypes.h"
-#include "DrawDebugHelpers.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "InputCoreTypes.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
@@ -57,20 +62,78 @@ AThornmereNativeCamera::AThornmereNativeCamera()
     Boom->bDoCollisionTest = false;
     Boom->bEnableCameraLag = true;
     Boom->CameraLagSpeed = 11.f;
-    Boom->bEnableCameraRotationLag = true;
+    Boom->bEnableCameraRotationLag = false; // SetCamera already interpolates rotation.
+    Boom->bUseCameraLagSubstepping = true;
+    Boom->CameraLagMaxTimeStep = 1.f / 60.f;
+    Boom->CameraLagMaxDistance = 225.f;
+    Boom->ProbeSize = 14.f;
     Boom->CameraRotationLagSpeed = 12.f;
     Boom->TargetArmLength = 3800.f;
     Boom->SetRelativeRotation(FRotator(-52,-38,0));
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("NativeCamera"));
     Camera->SetupAttachment(Boom, USpringArmComponent::SocketName);
     Camera->FieldOfView = 58.f;
+    // Leave exposure adaptive for dusk while preserving detail in bright grass.
+    Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
+    Camera->PostProcessSettings.AutoExposureBias = -.55f;
+    Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
+    Camera->PostProcessSettings.MotionBlurAmount = 0.f;
+    Camera->PostProcessSettings.bOverride_BloomIntensity = true;
+    Camera->PostProcessSettings.BloomIntensity = .13f;
+
+    PlanMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlacementPreview"));
+    PlanMesh->SetupAttachment(RootComponent);
+    PlanMesh->SetAbsolute(true,true,true);
+    PlanMesh->SetMobility(EComponentMobility::Movable);
+    PlanMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PlanMesh->SetGenerateOverlapEvents(false);
+    PlanMesh->SetCanEverAffectNavigation(false);
+    PlanMesh->SetCastShadow(false);
+    PlanMesh->SetVisibility(false);
+}
+
+void AThornmereNativeCamera::HidePlan()
+{
+    if (PlanMesh->IsVisible()) PlanMesh->SetVisibility(false);
+}
+
+void AThornmereNativeCamera::ShowPlan(FName Kind, const FVector& Point, int32 Turns, bool bAllowed)
+{
+    if (!bPlanMaterialsLoaded)
+    {
+        PlanYes = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Native/Materials/M_PlanReady.M_PlanReady"),nullptr,LOAD_NoWarn);
+        PlanNo = LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Native/Materials/M_PlanBlocked.M_PlanBlocked"),nullptr,LOAD_NoWarn);
+        bPlanMaterialsLoaded = true;
+    }
+    const bool bChanged = ShownKind != Kind;
+    if (bChanged)
+    {
+        const FString Asset = ATMNativeBuilding::ResolveAssetName(Kind);
+        const FString Path = FString::Printf(TEXT("/Game/Native/Buildings/%s.%s"),*Asset,*Asset);
+        PlanMesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn));
+        ShownKind = Kind;
+    }
+    UMaterialInterface* PlanMaterial = bAllowed ? PlanYes.Get() : PlanNo.Get();
+    if (!PlanMesh->GetStaticMesh() || !PlanMaterial)
+    {
+        HidePlan(); // The projected footprint is always available.
+        return;
+    }
+    if (bChanged || bLastAllowed != bAllowed)
+    {
+        for (int32 SlotIndex=0; SlotIndex<PlanMesh->GetNumMaterials(); ++SlotIndex)
+            PlanMesh->SetMaterial(SlotIndex,PlanMaterial);
+        bLastAllowed = bAllowed;
+    }
+    PlanMesh->SetWorldLocationAndRotation(Point,FRotator(0,90.f*Turns,0));
+    if (!PlanMesh->IsVisible()) PlanMesh->SetVisibility(true);
 }
 void AThornmereNativeCamera::SetCamera(float InYaw, float InPitch, float InDistance, bool bThirdPerson, float DeltaSeconds)
 {
     Boom->bDoCollisionTest = bThirdPerson;
     Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, InDistance, DeltaSeconds, 9.f);
     Boom->SetWorldRotation(FMath::RInterpTo(Boom->GetComponentRotation(), FRotator(InPitch,InYaw,0), DeltaSeconds, 11.f));
-    Camera->SetFieldOfView(bThirdPerson ? 75.f : 58.f);
+    Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView,bThirdPerson ? 75.f : 58.f,DeltaSeconds,10.f));
 }
 AThornmereNativeController::AThornmereNativeController()
 {
@@ -92,7 +155,9 @@ void AThornmereNativeController::ToggleThirdPerson()
     if (!Game || !IsValid(Game->Lord) || !Game->Lord->IsAliveUnit()) return;
     bThirdPerson = !bThirdPerson;
     Game->bBuildMode = false;
+    Game->bPinnedSite = false;
     Game->Lord->bManual = bThirdPerson;
+    if (bThirdPerson) Game->Lord->bHasOrder = false;
     if (!bThirdPerson) CameraPivot = Game->Lord->GetActorLocation();
 }
 FVector AThornmereNativeController::CursorGround(bool& bValid) const
@@ -139,105 +204,147 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
     const float Dt = FMath::Min(.05f, DeltaSeconds);
     auto Down = [this](const FKey& Key) { return IsInputKeyDown(Key); };
     auto Press = [this](const FKey& Key) { return WasInputKeyJustPressed(Key); };
-    CameraYaw += ((Down(EKeys::E) ? 1.f : 0.f) - (Down(EKeys::Q) ? 1.f : 0.f)) * 100.f * Dt;
-    if (Down(EKeys::MiddleMouseButton))
+    Game->bHasPreview=false;
+    if (Press(EKeys::F1)) TMApplyGraphicsPreset(1);
+    if (Press(EKeys::F2)) TMApplyGraphicsPreset(2);
+    if (Press(EKeys::F3)) TMApplyGraphicsPreset(3);
+    if (ProcessMenu(Game))
     {
-        float DX = 0.f, DY = 0.f; GetInputMouseDelta(DX,DY);
-        CameraYaw += DX * .22f;
+        ViewPawn->HidePlan();
+        return;
     }
+    AThornmereNativeHUD* Interface = Cast<AThornmereNativeHUD>(GetHUD());
+    const bool bOverHUD = Interface && Interface->IsCursorOverHUD();
+    const bool bLeftPressed = Press(EKeys::LeftMouseButton);
+    const bool bRightPressed = Press(EKeys::RightMouseButton);
+    const int32 LordButton = bThirdPerson && bLeftPressed && Interface ? Interface->LordActionAtCursor() : INDEX_NONE;
+    const FKey KeyList[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
+    int32 PlanIndex = !bThirdPerson && bLeftPressed && Interface ? Interface->BuildSlotAtCursor() : INDEX_NONE;
+    for (int32 Index=0; Index<6; ++Index) if (Press(KeyList[Index])) PlanIndex=Index;
+    const bool bRequestPlan = PlanIndex >= 0 && PlanIndex < 6;
+    const bool bBuildKey = Press(EKeys::B) || LordButton == 2;
+    if (bThirdPerson && (bBuildKey || bRequestPlan)) ToggleThirdPerson();
+    else if (Press(EKeys::F) || LordButton == 3) ToggleThirdPerson();
+    if (!IsValid(Game->Lord) || !Game->Lord->IsAliveUnit()) bThirdPerson=false;
+    if (!bThirdPerson && (bRequestPlan || bBuildKey))
+    {
+        if (bRequestPlan) Game->BuildKind = Rules[PlanIndex].Kind;
+        Game->bBuildMode = bRequestPlan || !Game->bBuildMode;
+        Game->bPinnedSite=false;
+        Game->Status = Game->bBuildMode ? TEXT("Choose open ground, or press G for a suggested plot.") : TEXT("Plan cancelled.");
+    }
+    const float Wheel = GetInputAnalogKeyState(EKeys::MouseWheelAxis);
+    CameraYaw += ((Down(EKeys::E) ? 1.f : 0.f) - (Down(EKeys::Q) ? 1.f : 0.f)) * 92.f * Dt;
+    if (Down(EKeys::MiddleMouseButton) || (bThirdPerson && Down(EKeys::RightMouseButton)))
+    {
+        float DX=0.f,DY=0.f;
+        GetInputMouseDelta(DX,DY);
+        CameraYaw += DX * .22f;
+        if (bThirdPerson) LordPitch=FMath::Clamp(LordPitch + DY * .17f,-54.f,10.f);
+        else StrategyPitch=FMath::Clamp(StrategyPitch + DY * .16f,-79.f,-33.f);
+    }
+    CameraYaw = FRotator::NormalizeAxis(CameraYaw);
     const FVector Forward = FRotationMatrix(FRotator(0,CameraYaw,0)).GetUnitAxis(EAxis::X);
     const FVector Right = FRotationMatrix(FRotator(0,CameraYaw,0)).GetUnitAxis(EAxis::Y);
     const FVector Move = Forward * ((Down(EKeys::W)?1.f:0.f)-(Down(EKeys::S)?1.f:0.f)) +
                          Right * ((Down(EKeys::D)?1.f:0.f)-(Down(EKeys::A)?1.f:0.f));
     const bool bFast = Down(EKeys::LeftShift) || Down(EKeys::RightShift);
-    if (Press(EKeys::F)) ToggleThirdPerson();
-    if (Press(EKeys::H) && IsValid(Game->Lord)) CameraPivot = Game->Lord->GetActorLocation();
-    if (bThirdPerson && IsValid(Game->Lord) && Game->Lord->IsAliveUnit())
+    if (Press(EKeys::H))
     {
-        Game->Lord->SetManualInput(Move, bFast);
-        CameraPivot = Game->Lord->GetActorLocation() + FVector(0,0,45);
-        ViewPawn->SetCamera(CameraYaw,-13.f,430.f,true,Dt);
-        if (Press(EKeys::LeftMouseButton) || Press(EKeys::X)) Game->PlayerAttack();
-        if (Press(EKeys::K)) Game->PlayerHarvest();
+        CameraPivot = IsValid(Game->Lord) ? Game->Lord->GetActorLocation() : FVector::ZeroVector;
+        StrategyPitch=-52.f;
+        LordPitch=-13.f;
+        Game->bPinnedSite=false;
+    }
+    if (bThirdPerson)
+    {
+        Game->Lord->SetManualInput(Move,bFast);
+        LordDistance=FMath::Clamp(LordDistance-Wheel*45.f,310.f,840.f);
+        CameraPivot=Game->Lord->GetActorLocation()+FVector(0,0,32);
+        ViewPawn->SetCamera(CameraYaw,LordPitch,LordDistance,true,Dt);
+        if ((bLeftPressed && !bOverHUD) || LordButton == 0 || Press(EKeys::X)) Game->PlayerAttack();
+        if (LordButton == 1 || Press(EKeys::K)) Game->PlayerHarvest();
     }
     else
     {
-        if (bThirdPerson) bThirdPerson = false;
-        if (IsValid(Game->Lord)) Game->Lord->bManual = false;
-        CameraPivot += Move.GetClampedToMaxSize(1.f) * (bFast?3000.f:1550.f) * Dt * FMath::Clamp(CameraDistance/3800.f,.5f,2.f);
-        const float Wheel = GetInputAnalogKeyState(EKeys::MouseWheelAxis);
-        CameraDistance = FMath::Clamp(CameraDistance - Wheel * 460.f, 950.f, 8400.f);
-        CameraPivot = ToGround(Game, CameraPivot);
-        ViewPawn->SetCamera(CameraYaw,-52.f,CameraDistance,false,Dt);
-        if (Press(EKeys::B)) Game->bBuildMode = !Game->bBuildMode;
-        const FKey KeyList[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
-        for (int32 I=0; I<6; ++I) if (Press(KeyList[I])) { Game->BuildKind = Rules[I].Kind; Game->bBuildMode = true; }
-        if (Press(EKeys::R)) RotationQuarter = (RotationQuarter+1)%4;
-        if (Press(EKeys::Escape)) Game->bBuildMode=false;
-        AThornmereNativeHUD* HUD=Cast<AThornmereNativeHUD>(GetHUD());
-        const bool bOverHUD=HUD && HUD->IsCursorOverHUD();
-        const bool bLeftPressed=Press(EKeys::LeftMouseButton);
-        const bool bRightPressed=Press(EKeys::RightMouseButton);
-        if(bLeftPressed && HUD)
+        if (IsValid(Game->Lord)) Game->Lord->bManual=false;
+        if (!Move.IsNearlyZero()) Game->bPinnedSite=false;
+        CameraPivot += Move.GetClampedToMaxSize(1.f)*(bFast?2800.f:1350.f)*Dt*FMath::Clamp(CameraDistance/3800.f,.5f,2.f);
+        CameraDistance=FMath::Clamp(CameraDistance*FMath::Pow(.87f,Wheel),1050.f,9400.f);
+        if (Game->bBuildMode && Press(EKeys::R)) RotationQuarter=(RotationQuarter+1)%4;
+        const bool bCancel = Game->bBuildMode && (Press(EKeys::Escape) || bRightPressed);
+        if (bCancel)
         {
-            const int32 Slot=HUD->BuildSlotAtCursor();
-            if(Slot>=0 && Slot<6)
-            {
-                Game->BuildKind=Rules[Slot].Kind; Game->bBuildMode=true;
-                Game->Status=FString::Printf(TEXT("%s selected. Click an open green site."),*Game->BuildKind.ToString());
-            }
+            Game->bBuildMode=Game->bPinnedSite=false;
+            Game->Status=TEXT("Plan cancelled.");
         }
-        bool bValidPoint = false;
+        if (Game->bBuildMode && Press(EKeys::G))
+        {
+            Game->bPinnedSite=Game->SuggestSite(CameraPivot,PinnedSite);
+            if (Game->bPinnedSite)
+            {
+                CameraPivot=PinnedSite;
+                CameraDistance=FMath::Max(CameraDistance,3300.f);
+                Game->Status=TEXT("Suggested plot locked. Enter to build, WASD to adjust.");
+            }
+            else Game->Status=TEXT("No affordable clear site nearby. Check supplies or move the camera.");
+        }
+        CameraPivot=ToGround(Game,CameraPivot);
+        ViewPawn->SetCamera(CameraYaw,StrategyPitch,CameraDistance,false,Dt);
+        bool bValidPoint=false;
         FVector Point=FVector::ZeroVector;
-        if(!bOverHUD && (Game->bBuildMode || bRightPressed)) Point=CursorGround(bValidPoint);
+        const bool bLocked = Game->bBuildMode && Game->bPinnedSite;
+        if (bLocked) { Point=PinnedSite; bValidPoint=true; }
+        else if (!bOverHUD && (Game->bBuildMode || bRightPressed)) Point=CursorGround(bValidPoint);
+        Game->PlacementHint.Reset();
         if (Game->bBuildMode && bValidPoint)
         {
-            Point = ToGround(Game, Point);
-            const FBuildingRule* Rule = FindRule(Game->BuildKind);
+            const FBuildingRule* Rule=FindRule(Game->BuildKind);
             if (Rule)
             {
                 FString Why;
-                const bool bOkay = Game->CanBuildAt(Game->BuildKind, Point, &Why);
-                Game->PlacementHint=bOkay?TEXT("Green: click to place"):Why;
-                const FVector Extents(Rule->Radius *.75f,Rule->Radius*.52f,10);
-                DrawDebugBox(GetWorld(),Point+FVector(0,0,12),Extents,FQuat(FVector::UpVector,RotationQuarter*PI*.5f),
-                    bOkay ? FColor(120,225,120) : FColor(255,90,60),false,0.f,0,4.f);
+                const bool bOkay = Game->CanBuildAt(Game->BuildKind,Point,&Why);
+                Game->PlacementHint=bOkay ? (bLocked ? TEXT("Enter to confirm  /  WASD to unlock") : TEXT("Click to place")) : Why;
+                Game->bPreviewAllowed=bOkay;
+                Game->bHasPreview=true;
+                Game->PreviewPoint=Point;
+                Game->PreviewRadius=Rule->Radius;
+                Game->PreviewTurns=RotationQuarter;
+                ViewPawn->ShowPlan(Game->BuildKind, Point, RotationQuarter, bOkay);
             }
         }
-        if (bLeftPressed && !bOverHUD)
+        if (Game->bBuildMode)
         {
-            if (Game->bBuildMode)
+            if ((bLeftPressed && !bOverHUD) || Press(EKeys::Enter))
             {
-                if(bValidPoint) Game->TryBuild(Point, RotationQuarter);
-                else Game->Status=TEXT("Aim at open ground within the map.");
-            }
-            else
-            {
-                FHitResult Hit;
-                GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
-                Game->SelectCitizen(Cast<ATMNativeCitizen>(Hit.GetActor()), bFast);
+                if (!bValidPoint) Game->Status=TEXT("Move the cursor onto the valley or press G.");
+                else if (Game->TryBuild(Point, RotationQuarter))
+                {
+                    Game->bBuildMode=bFast;
+                    Game->bHasPreview=Game->bPinnedSite=false;
+                }
             }
         }
-        if (bRightPressed)
+        else if (bLeftPressed && !bOverHUD)
         {
-            if (Game->bBuildMode) Game->bBuildMode = false;
-            else if (bValidPoint && !bOverHUD)
-            {
-                FHitResult Hit;
-                GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
-                Game->OrderSelected(ToGround(Game,Point),Cast<ATMNativeCitizen>(Hit.GetActor()));
-            }
+            FHitResult Hit;
+            GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
+            Game->SelectCitizen(Cast<ATMNativeCitizen>(Hit.GetActor()),bFast);
+        }
+        if (bRightPressed && !bCancel && bValidPoint && !bOverHUD)
+        {
+            FHitResult Hit;
+            GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
+            Game->OrderSelected(Point,Cast<ATMNativeCitizen>(Hit.GetActor()));
         }
     }
+    if (!Game->bHasPreview) ViewPawn->HidePlan();
     ViewPawn->SetActorLocation(CameraPivot);
     if (Press(EKeys::M)) Game->MusterGuard(bFast);
     if (Press(EKeys::T)) Game->ToggleEscort();
     if (Press(EKeys::SpaceBar)) Game->SetSimulationSpeed(Game->Speed>0.f?0.f:1.f);
     if (Press(EKeys::Equals)) Game->SetSimulationSpeed(Game->Speed<1.f?1.f:FMath::Min(4.f,Game->Speed*2.f));
     if (Press(EKeys::Hyphen)) Game->SetSimulationSpeed(FMath::Max(.5f,Game->Speed*.5f));
-    if (Press(EKeys::F1)) TMApplyGraphicsPreset(1);
-    if (Press(EKeys::F2)) TMApplyGraphicsPreset(2);
-    if (Press(EKeys::F3)) TMApplyGraphicsPreset(3);
 }
 AThornmereNativeMode::AThornmereNativeMode()
 {
@@ -260,6 +367,8 @@ void AThornmereNativeMode::StartPlay()
     SpawnLighting();
     Forest=GetWorld()->SpawnActor<ATMNativeForest>();
     if (Forest) Forest->Generate(WorldSeed);
+    Meadow = GetWorld()->SpawnActor<ATMNativeMeadow>();
+    if (Meadow) Meadow->Generate(WorldSeed);
     SpawnInitialSettlement();
     if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
     {
@@ -269,7 +378,23 @@ void AThornmereNativeMode::StartPlay()
         }
     }
     UpdateLighting();
-    Status=FString::Printf(TEXT("A new fief • Seed %d • Build a farm before winter"),WorldSeed);
+    if (FParse::Param(FCommandLine::Get(),TEXT("ThornmereSmoke")) && GetWorld()->WorldType == EWorldType::Game)
+    {
+        RunSmokeTest();
+        return;
+    }
+    Status=FString::Printf(TEXT("Seed %d   /   Press 2, G, then Enter to start a farm."),WorldSeed);
+    TMPlaySound(GetWorld(),TEXT("Ambience"));
+    OpenRealmMenu(1);
+}
+void AThornmereNativeMode::RefreshMeadow()
+{
+    if (!Meadow) return;
+    Meadow->Generate(WorldSeed);
+    for (const ATMNativeBuilding* Site : Buildings)
+        if (IsValid(Site))
+            if (const FBuildingRule* Rule = FindRule(Site->Kind))
+                Meadow->ReserveBuildingFootprint(Site->GetActorLocation(),Rule->Radius);
 }
 float AThornmereNativeMode::Ground(float X,float Y) const { return Terrain ? Terrain->GroundZ(X,Y) : ATMNativeTerrain::HeightAt(X,Y,WorldSeed); }
 void AThornmereNativeMode::SpawnLighting()
@@ -285,7 +410,7 @@ void AThornmereNativeMode::SpawnLighting()
     Atmosphere->SetupAttachment(Anchor); Atmosphere->RegisterComponent();
     SkyFill=NewObject<USkyLightComponent>(Lighting,TEXT("SkyFill"));
     SkyFill->SetupAttachment(Anchor); SkyFill->SetMobility(EComponentMobility::Movable);
-    SkyFill->SetIntensity(.85f); SkyFill->RegisterComponent();
+    SkyFill->SetIntensity(1.05f); SkyFill->RegisterComponent();
     HeightFog=NewObject<UExponentialHeightFogComponent>(Lighting,TEXT("ValleyMist"));
     HeightFog->SetupAttachment(Anchor); HeightFog->SetFogDensity(.009f); HeightFog->RegisterComponent();
 }
@@ -297,10 +422,10 @@ void AThornmereNativeMode::UpdateLighting()
     if (Sun)
     {
         Sun->SetWorldRotation(FRotator(-FMath::Max(4.f,SunArc*60.f),Clock*360.f-120.f,0));
-        Sun->SetIntensity(FMath::Lerp(Sun->Intensity,(Weather==TEXT("Rain")?4.f:8.f)*Daylight+.06f,Blend));
+        Sun->SetIntensity(FMath::Lerp(Sun->Intensity,(Weather==TEXT("Rain")?3.6f:6.f)*Daylight+.06f,Blend));
         Sun->SetLightColor(FLinearColor(1.f,.85f+.12f*Daylight,.68f+.3f*Daylight));
     }
-    if (SkyFill) SkyFill->SetIntensity(FMath::Lerp(SkyFill->Intensity,.15f+.7f*Daylight,Blend));
+    if (SkyFill) SkyFill->SetIntensity(FMath::Lerp(SkyFill->Intensity,.20f+.85f*Daylight,Blend));
     if (HeightFog) HeightFog->SetFogDensity(Weather==TEXT("Rain")?.028f:Weather==TEXT("Mist")?.045f:.009f);
 }
 ATMNativeBuilding* AThornmereNativeMode::SpawnBuilding(FName KindName, FVector Position,int32 QuarterTurn,float Progress)
@@ -312,6 +437,9 @@ ATMNativeBuilding* AThornmereNativeMode::SpawnBuilding(FName KindName, FVector P
     {
         Building->Initialize(KindName,1,Progress);
         Buildings.Add(Building);
+        if (Meadow)
+            if (const FBuildingRule* Rule = FindRule(KindName))
+                Meadow->ReserveBuildingFootprint(Position,Rule->Radius);
         Progresses.Add(Building,Progress);
         BuildingHealth.Add(Building,KindName==TEXT("Hall")?475.f:175.f);
     }
@@ -367,7 +495,8 @@ bool AThornmereNativeMode::CanBuildAt(FName KindName,FVector Position,FString* W
 {
     auto Fail=[Why](const TCHAR* Message){if(Why)*Why=Message;return false;};
     if(bDefeated)return Fail(TEXT("The fief has fallen."));
-    if(Speed<=0.f)return Fail(TEXT("Resume simulation with Space."));
+    if(Position.ContainsNaN()) return Fail(TEXT("Choose a point on the ground."));
+    // A paused settlement accepts plans. Work resumes with the simulation.
     const FBuildingRule* Rule=FindRule(KindName);
     if(!Rule)return Fail(TEXT("Choose a structure."));
     if(Timber<Rule->Timber||Stone<Rule->Stone)return Fail(TEXT("Insufficient building materials."));
@@ -392,6 +521,26 @@ bool AThornmereNativeMode::CanBuildAt(FName KindName,FVector Position,FString* W
     // Construction sites remain nonblocking until their workers have cleared.
     return true;
 }
+bool AThornmereNativeMode::SuggestSite(FVector Around,FVector& OutSite) const
+{
+    auto TryPoint = [this,&OutSite](FVector Candidate)
+    {
+        if (!CanBuildAt(BuildKind,Candidate)) return false;
+        Candidate.Z = Ground(Candidate.X,Candidate.Y);
+        OutSite=Candidate;
+        return true;
+    };
+    if (Around.SizeSquared2D()<4000000. && TryPoint(FVector(600,1200,0))) return true;
+    if (TryPoint(Around)) return true;
+    // Bound the search to one player request. Never charge or reserve on preview.
+    for (int32 Ring=1;Ring<=10;++Ring)
+        for (int32 I=0;I<12;++I)
+        {
+            const float Angle=(I+Ring*.35f)*PI/6.f;
+            if (TryPoint(Around+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*Ring*340.f)) return true;
+        }
+    return false;
+}
 bool AThornmereNativeMode::TryBuild(FVector Position,int32 QuarterTurn)
 {
     FString Failure;
@@ -411,7 +560,9 @@ bool AThornmereNativeMode::TryBuild(FVector Position,int32 QuarterTurn)
             Resident->JobTimer=Rule->BuildSeconds+3.f;
         }
     }
-    Status=FString::Printf(TEXT("%s foundation laid. Construction has begun."),*BuildKind.ToString());
+    TMPlaySound(GetWorld(),TEXT("Build"));
+    Status=Speed<=0.f ? TEXT("Foundation laid. Press Space to start work.") :
+        FString::Printf(TEXT("%s foundation laid   /   %d seconds at normal speed"),*BuildKind.ToString(),FMath::RoundToInt(Rule->BuildSeconds));
     return true;
 }
 void AThornmereNativeMode::StepConstruction(float SimDelta)
@@ -426,15 +577,30 @@ void AThornmereNativeMode::StepConstruction(float SimDelta)
         const float NextProgress=FMath::Min(1.f,Progress+SimDelta/(Rule?Rule->BuildSeconds:15.f));
         if (NextProgress >= .999f)
         {
-            bool bSiteOccupied=false;
-            for (ATMNativeCitizen* Resident:Citizens)
-                if(IsValid(Resident)&&Resident->IsAliveUnit()&&FVector::Dist2D(Resident->GetActorLocation(),Building->GetActorLocation())<(Rule?Rule->Radius:500.f))
-                {bSiteOccupied=true;break;}
-            Progress=bSiteOccupied ? FMath::Min(.98f,NextProgress) : NextProgress;
+            bool bOccupied=false;
+            for (ATMNativeCitizen* Resident : Citizens)
+            {
+                if (!IsValid(Resident) || !Resident->IsAliveUnit() || !Building->ContainsPawn(Resident->GetActorLocation())) continue;
+                bOccupied=true;
+                if (Resident->bManual || Resident->bHostile) continue;
+                if (!Building->bWaitingForClearance || !Resident->bHasOrder || Building->ContainsPawn(Resident->OrderGround))
+                {
+                    Resident->SetOrder(ToGround(this,Building->NearestExit(Resident->GetActorLocation())));
+                    Resident->JobTimer=2.f;
+                }
+            }
+            if (bOccupied && !Building->bWaitingForClearance)
+                Status=TEXT("Clear the marked worksite so the builders can finish.");
+            Building->bWaitingForClearance=bOccupied;
+            Progress=bOccupied ? .998f : 1.f;
         }
         else Progress=NextProgress;
-        Building->SetProgress(Progress);
-        if(Old<1.f&&Progress>=1.f)Status=FString::Printf(TEXT("%s completed."),*Building->Kind.ToString());
+        if (Progress!=Old) Building->SetProgress(Progress);
+        if (Old<1.f && Progress>=1.f)
+        {
+            Status=FString::Printf(TEXT("%s completed."),*Building->Kind.ToString());
+            TMPlaySound(GetWorld(),TEXT("Complete"));
+        }
     }
 }
 FVector AThornmereNativeMode::Approach(ATMNativeBuilding* Building,int32 Salt) const
@@ -482,7 +648,8 @@ void AThornmereNativeMode::SelectCitizen(ATMNativeCitizen* Citizen,bool bAdd)
 }
 void AThornmereNativeMode::OrderSelected(FVector Position,ATMNativeCitizen* TargetEnemy)
 {
-    if(!Selected.Num())return;
+    if(!Selected.Num()){Status=TEXT("Select a resident before giving an order.");return;}
+    TMPlaySound(GetWorld(),TEXT("Order"));
     for(int32 I=0;I<Selected.Num();++I)
     {
         ATMNativeCitizen* Unit=Selected[I];
@@ -492,7 +659,10 @@ void AThornmereNativeMode::OrderSelected(FVector Position,ATMNativeCitizen* Targ
         FVector Destination=IsValid(TargetEnemy)&&TargetEnemy->bHostile?TargetEnemy->GetActorLocation():Position;
         const float Angle=I*2.399963f;
         const float Radius=I==0?0.f:85.f*FMath::Sqrt(float(I));
-        Unit->SetOrder(ToGround(this,Destination+FVector(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius,0)));
+        Destination+=FVector(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius,0);
+        for (const ATMNativeBuilding* Site : Buildings)
+            if (IsValid(Site) && Site->ContainsPawn(Destination)) Destination=Site->NearestExit(Destination);
+        Unit->SetOrder(ToGround(this,Destination));
     }
     Status=TEXT("Marching to ordered position.");
 }
@@ -517,6 +687,7 @@ void AThornmereNativeMode::MusterGuard(bool bArcher)
     FVector Position=Recruit->GetActorLocation();Position.Z=0;
     ATMNativeCitizen* Soldier=SpawnCitizen(bArcher?TEXT("Archer"):TEXT("Guard"),Position,false,TEXT("Defence"));
     if(!Soldier)return;
+    TMPlaySound(GetWorld(),TEXT("Muster"));
     Food-=5;Gold-=8;
     Selected.Remove(Recruit);Citizens.Remove(Recruit);Recruit->Destroy();
     Recount();
@@ -526,7 +697,7 @@ void AThornmereNativeMode::PlayerAttack()
 {
     if(!IsValid(Lord)||!Lord->IsAliveUnit()||bDefeated||Speed<=0.f||Lord->NextAttack>SimTime)return;
     Lord->NextAttack=SimTime+.85f;
-    Lord->BeginAction(TEXT("Attack"),.8f);
+
     ATMNativeCitizen* Victim=nullptr;float Nearest=220.f;
     for(ATMNativeCitizen* Unit:Citizens)
     {
@@ -534,15 +705,18 @@ void AThornmereNativeMode::PlayerAttack()
         const float Distance=FVector::Dist2D(Unit->GetActorLocation(),Lord->GetActorLocation());
         if(Distance<Nearest){Nearest=Distance;Victim=Unit;}
     }
-    if(Victim){Victim->DamageUnit(32.f);Status=TEXT("A blade strikes the raider.");}
+    if (Victim) QueueStrike(Lord,Victim,32.f,false,.8f);
+    else {Lord->BeginAction(TEXT("Attack"),.8f); Status=TEXT("No raider within sword reach.");}
 }
 void AThornmereNativeMode::PlayerHarvest()
 {
-    if(!IsValid(Lord)||!Lord->IsAliveUnit()||Speed<=0.f||HarvestCooldown>SimTime)return;
+    if(!IsValid(Lord)||!Lord->IsAliveUnit()||Speed<=0.f||HarvestCooldown>SimTime||Lord->NextAttack>SimTime)return;
+    Lord->NextAttack=SimTime+1.35f;
     // A small native gathering interaction. Wild hunting/imported fauna
     // inventory will be connected in a later simulation migration.
     if(ATMNativeTerrain::IsWater(Lord->GetActorLocation().X,Lord->GetActorLocation().Y,WorldSeed))
     {Status=TEXT("Cast for fish from dry ground.");return;}
+    TMPlaySound(GetWorld(),TEXT("Gather"));
     HarvestCooldown=SimTime+4.f;Lord->BeginAction(TEXT("Harvest"),1.35f);
     const int32 WoodYield = Forest ? Forest->HarvestNearestTree(Lord->GetActorLocation(), 250.f, Day) : 0;
     if (WoodYield > 0) { Timber += WoodYield; Status=FString::Printf(TEXT("Harvested %d timber."), WoodYield); }
@@ -591,14 +765,17 @@ void AThornmereNativeMode::DailyEconomy()
         if(ATMNativeCitizen* NewCitizen=SpawnCitizen(TEXT("Villager"),Welcome,false,TEXT("House"))){AssignJob(NewCitizen);Food-=3;Status=TEXT("A settler has arrived.");}
         NextArrival=Day+2.f;
     }
-    if(Day>=6&&(Day-6)%4==0&&RaidersAlive==0)SpawnRaid();
+    if (TMCharter::RaidDue(Day) && RaidersAlive==0 && !bRaidActive) SpawnRaid();
+    else TMPlaySound(GetWorld(),TEXT("Day"));
     Recount();UpdateLighting();
 }
 void AThornmereNativeMode::SpawnRaid()
 {
     ++RaidNumber;
+    bRaidActive=true;
+    TMPlaySound(GetWorld(),TEXT("Raid"));
     const float Bearing=Random.FRandRange(0.f,2.f*PI);
-    const int32 Count=FMath::Min(32,3+RaidNumber*2);
+    const int32 Count=FMath::Min(32,2+RaidNumber*2);
     for(int32 I=0;I<Count;++I)
     {
         const float Angle=Bearing+(I%3-1)*.13f;
@@ -636,10 +813,7 @@ void AThornmereNativeMode::StepDecisions(float StepTime)
                     Unit->bHasOrder=false;
                     if(Unit->NextAttack<=SimTime)
                     {
-                        Unit->NextAttack=SimTime+(bRanged?1.35f:.95f);Unit->BeginAction(bRanged?TEXT("Bow"):TEXT("Attack"),bRanged?1.25f:.85f);
-                        Foe->DamageUnit((bRanged?14.f:18.f)*(1.f+FMath::Min(.3f,Unit->Merit*.012f)));
-                        Unit->Merit+=.25f;
-                        if(!Foe->IsAliveUnit()&&!Unit->bHostile){Gold+=3;Food+=1;Status=TEXT("Raider defeated. Recovered supplies.");}
+                        Unit->NextAttack=SimTime+(bRanged?1.35f:.95f);QueueStrike(Unit,Foe,(bRanged?14.f:18.f)*(1.f+FMath::Min(.3f,Unit->Merit*.012f)),bRanged,bRanged?1.25f:.85f);
                     }
                 }
                 else if(Unit->NextAttack<=SimTime)
@@ -657,7 +831,7 @@ void AThornmereNativeMode::StepDecisions(float StepTime)
                 if(Target)
                 {
                     const FBuildingRule* Rule=FindRule(Target->Kind);
-                    const float Range=(Rule?Rule->Radius:500.f)+150.f;
+                    const float Range=(Rule?Rule->Radius:500.f)+200.f;
                     if(Nearest<Range&&Unit->NextAttack<=SimTime)
                     {
                         Unit->bHasOrder=false;Unit->NextAttack=SimTime+1.1f;
@@ -669,10 +843,11 @@ void AThornmereNativeMode::StepDecisions(float StepTime)
                             const bool bHall=Target->Kind==TEXT("Hall");
                             Progresses.Remove(Target);BuildingHealth.Remove(Target);Buildings.Remove(Target);Target->Destroy();
                             Status=TEXT("A building has fallen to the raiders.");
-                            if(bHall&&CountBuilding(TEXT("Hall"),false)==0){bDefeated=true;Speed=0.f;Status=TEXT("Your last town centre has fallen.");}
+                            if(bHall&&CountBuilding(TEXT("Hall"),false)==0){bDefeated=true;Status=TEXT("Your last town centre has fallen.");
+                                TMPlaySound(GetWorld(),TEXT("Loss"));OpenRealmMenu(4);return;}
                         }
                     }
-                    else if(Nearest>=Range&&!Unit->bHasOrder)Unit->SetOrder(Approach(Target,Unit->GetUniqueID()));
+                    else if(Nearest>=Range&&(!Unit->bHasOrder || Unit->IsAtOrder()))Unit->SetOrder(Approach(Target,Unit->GetUniqueID()));
                 }
             }
             else if(Unit->bEscort&&IsValid(Lord))
@@ -714,6 +889,54 @@ void AThornmereNativeMode::Tick(float DeltaSeconds)
     if(Clock>=1.f){Clock-=1.f;++Day;DailyEconomy();}
     DecisionAccumulator+=Dt;LightAccumulator+=Dt;
     StepConstruction(Dt);
-    while(DecisionAccumulator>=.18f){DecisionAccumulator-=.18f;StepDecisions(.18f);}
+    ApplyStrikes();
+    while(DecisionAccumulator>=.18f && !bDefeated)
+    {
+        DecisionAccumulator-=.18f;
+        StepDecisions(.18f);
+        ResolveWave();
+        AdvanceCharter();
+    }
     if(LightAccumulator>=.8f){LightAccumulator=0.f;RemoveDead();UpdateLighting();}
+}
+
+void AThornmereNativeMode::QueueStrike(ATMNativeCitizen* Attacker,ATMNativeCitizen* Target,float Power,bool bRanged,float Duration)
+{
+    Attacker->SetActorRotation((Target->GetActorLocation()-Attacker->GetActorLocation()).GetSafeNormal2D().Rotation());
+    Attacker->BeginAction(bRanged ? TEXT("Bow") : TEXT("Attack"),Duration);
+    FPendingStrike& Pending = Strikes.AddDefaulted_GetRef();
+    Pending.Source = Attacker;
+    Pending.Victim = Target;
+    Pending.Strength = Power;
+    Pending.ImpactTime = SimTime + Duration * (bRanged ? .68f : .48f);
+    Pending.bRanged = bRanged;
+}
+
+void AThornmereNativeMode::ApplyStrikes()
+{
+    for (int32 Index=Strikes.Num()-1; Index>=0; --Index)
+    {
+        if (Strikes[Index].ImpactTime > SimTime) continue;
+        const FPendingStrike Strike=Strikes[Index];
+        Strikes.RemoveAtSwap(Index);
+        ATMNativeCitizen* Attacker=Strike.Source.Get();
+        ATMNativeCitizen* Victim=Strike.Victim.Get();
+        if (!Attacker || !Victim || !Attacker->IsAliveUnit() || !Victim->IsAliveUnit() || Attacker->bHasOrder) continue;
+        const float Limit = Strike.bRanged ? 850.f : 235.f;
+        if (FVector::DistSquared2D(Attacker->GetActorLocation(),Victim->GetActorLocation()) > Limit*Limit) continue;
+        if (SimTime >= CombatSoundCooldown)
+        {
+            TMPlaySound(GetWorld(),Strike.bRanged ? TEXT("Bow") : TEXT("Sword"));
+            CombatSoundCooldown = SimTime + .14f;
+        }
+        Victim->DamageUnit(Strike.Strength);
+        Attacker->Merit+=.25f;
+        if (Attacker==Lord) Status=TEXT("Sword hit   /   32 damage");
+        if (!Victim->IsAliveUnit() && !Attacker->bHostile)
+        {
+            Gold+=3;
+            Food+=1;
+            Status=TEXT("Raider defeated. Recovered supplies.");
+        }
+    }
 }

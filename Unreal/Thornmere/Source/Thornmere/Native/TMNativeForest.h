@@ -43,6 +43,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Thornmere|Forest")
     void ReserveBuildingFootprint(FVector Position, float Radius);
 
+    // Only record changes to the deterministic forest. INDEX_NONE is living,
+    // -2 is a reserved site, and a positive value is the day it can regrow.
+    void CaptureTreeState(TArray<int32>& OutDays) const;
+    bool RestoreTreeState(const TArray<int32>& Days);
+
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Thornmere|Forest", meta=(ClampMin="0", ClampMax="2500"))
     int32 MaximumTrees = 850;
 
