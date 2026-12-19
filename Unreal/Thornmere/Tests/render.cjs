@@ -123,8 +123,13 @@ async function pageHarness(mode){
  // Material rasterization has its own test above. Keep boot smoke focused on
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
- frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
- issue('main13');assert.equal(location.href,'menu.html?v=18');
+ frame(16);assert(s.hero&&M.count()>1000);assert(inventory19.valid(s,borderland));
+ issue('inventory19');assert(el('panel').innerHTML.includes('Lord’s pack')&&el('panel').innerHTML.includes('Storage locations'));
+ const source=s.sites[0];s.hero.x=source.x;s.hero.y=source.y+62;
+ const drop=inventory19.pile(s,s.hero,{wood:9,food:4});issue('inv19hero:collect:'+drop.id);assert.equal(inventory19.sum(inventory19.cargo(s,'host')),13);
+ issue('inv19hero:deposit:'+source.id);assert(inventory19.sum(inventory19.cargo(s,'host'))<13);
+ issue('back');const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
+ issue('main13');assert.equal(location.href,'menu.html?v=19');
  issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
  assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
  issue('resume');assert(!modal);

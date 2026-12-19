@@ -71,7 +71,7 @@ function combatFX(a,b,n,meta){
   return
  }
  const hero=a===s.hero||a.netHero,heroBow=hero&&a.weapon==='bow',ballista=a.kind==='ballista',ranged=heroBow||ballista||a.type==='Bows'||a.k==='tower'||a.k==='hall',
-  hitAt=animClock+(meta?.projectile14?0:heroBow?.36:hero?0:ranged?.65:.33),victims=b===keep||b.kind?[]:companyRig(b,b.n+n).fighters;
+  hitAt=animClock+(meta?.projectile14?0:heroBow?.36:hero?0:ranged?.65:.33),victims=b===keep||b.kind||b.k?[]:companyRig(b,b.n+n).fighters;
  const source=meta?.projectile14||hero||a.k||a.kind?null:companyRig(a);
  if(source){
   if(!ranged&&typeof foley==='function')foley('grunt',a.x,a.y);
@@ -102,7 +102,7 @@ function combatFX(a,b,n,meta){
  victims.sort((p,q)=>p.index-q.index);
  const struck=meta?.point?{x:meta.point[0],y:meta.point[1]}:n?detached[detached.length-n]:victims[0]||b;
  
- burst(struck.x,struck.y,b===keep||b.kind?'wood':ranged?'arrowhit':a.type==='Axes'||hero&&a.weapon==='axe'?'axe':'steel',hitAt-animClock,b===keep?'−6 hall':b.kind?'Breach':n?'−'+n:'Hit');
+ burst(struck.x,struck.y,b===keep||b.kind||b.k?'wood':ranged?'arrowhit':a.type==='Axes'||hero&&a.weapon==='axe'?'axe':'steel',hitAt-animClock,b===keep?'−6 hall':b.kind||b.k?'Breach':n?'−'+n:'Hit');
  if(victims.length||n){const e=effects[effects.length-1];if(e)e.hurt=true}
  if(b===keep&&!s.hall)burst(keep.x,keep.y,'crash',.36);
  if(!hero&&source&&!ranged)for(let j=1;j<Math.min(5,victims.length);j++)
@@ -198,8 +198,9 @@ function nearbyChest(h){
 function startAction(kind,aim){
  const h=s.hero;
  if(!exploring||paused||heroAct||h.wildAction||h.z||h.vz||modal)return;
- const chest=kind==='loot'?nearbyChest(h):null,post=kind==='loot'&&!chest?waypostAt(h):null;
- if(kind==='loot'&&!chest&&(!post||h.visited.includes(post.id))){
+ const field=kind==='loot'&&typeof inventory19!=='undefined'?inventory19.nearby(s,h,62):null;
+ const chest=kind==='loot'&&!field?nearbyChest(h):null,post=kind==='loot'&&!field&&!chest?waypostAt(h):null;
+ if(kind==='loot'&&!field&&!chest&&(!post||h.visited.includes(post.id))){
   note(post?post.name+' is open for construction.':'Move beside a chest or waystation.');return
  }
  const isAttack=kind==='attack',spec=isAttack&&typeof weaponSpec==='function'?weaponSpec(h):{range:56,cost:10,duration:.706,contact:.54,clip:'attack',foley:'swish'};
@@ -211,9 +212,9 @@ function startAction(kind,aim){
   if(spec.id!=='bow')soundAt(h.x,h.y,spec.foley)
  }
  h.mounted=false;h.vx=h.vy=0;h.stepping=false;
- let target=chest||post||aim;
+ let target=field||chest||post||aim;
  if(target)h.heading=headingTo(h,target);
- heroAct={kind:isAttack?spec.clip:kind,chest,post,time:0,duration:kind==='loot'?1.18:spec.duration,contact:kind==='loot'?.54:spec.contact,resolved:false,weapon:isAttack?spec.id:undefined}
+ heroAct={kind:isAttack?spec.clip:kind,chest,post,field19:field?.id,time:0,duration:kind==='loot'?1.18:spec.duration,contact:kind==='loot'?.54:spec.contact,resolved:false,weapon:isAttack?spec.id:undefined}
 }
 function actionTick(dt){
  const a=heroAct,h=s.hero;if(!a)return;
@@ -241,6 +242,9 @@ function actionTick(dt){
     }
    }
    }
+  }else if(a.field19!==undefined){
+   const why=inventory19.collect(s,'host',h,'hero',a.field19);
+   if(why)note(why);else{burst(h.x,h.y,'coins',0,'Cargo collected');refresh(true);save('auto')}
   }else if(a.chest&&s.caches.includes(a.chest)){
    const reward=a.chest.spoils?{gold:8,gear:2}:{gold:6};
    if(typeof relicLoot15==='function')relicLoot15(s,a.chest);

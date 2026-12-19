@@ -1,6 +1,14 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=18) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=18) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=18) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=18)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=19) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=19) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=19) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=19)
+
+## V19 · Spoils of War
+- Timber, food, grain, stone, iron, arms and crowns now physically belong to completed halls, granaries and town centres. Real stocks remain visible over each storage building (wood and food counts), with crates, sacks and logs on the ground. Open **Stores → Stockpiles** to see each resource and locate its warehouse.
+- The settlement's top resource bar counts stored goods only. The lord can carry 36 units; companies carry four per living soldier, up to 400. **F** explores, **E** plays the loot animation beside a drop, and **I** opens inventory. Choose deposits, withdrawals (10 units), and drops. Army orders in **Muster → Company cargo** collect nearby, march to a pile, toggle auto-looting, transfer to the lord or deliver to a selected store. Right-click a pile or completed storage building with a loaded company selected to send it there.
+- Raiders can steal actual supplies, loot dropped cargo, destroy granaries, and retreat with their plunder. Destroyed or dismantled warehouses spill their contents, fallen companies and wounded lords drop cargo, and cleared outposts leave their one-time resource rewards on the ground. Captured outposts still generate daily income.
+- Campaign/co-op only: PvP remains its separate seasonal economy. Host-authoritative transfers verify distance, ownership, capacity and available goods. Guests have private packs, can collect and deposit, and cannot withdraw shared goods or take army cargo for themselves. Host-approved Commanders can give recovery and delivery orders. Both clients need V19 and a fresh room invite.
+- Existing campaign saves migrate without resetting the stored totals; inventories and piles persist in normal saves and portable backups. The economy remains pooled for production/consumption; villagers do not yet simulate every individual delivery trip. Stored goods may exceed the current staffing-adjusted global cap following a capacity loss; existing goods are preserved, but additional deposits are limited.
+- Regression: `node Tests/inventory19.cjs` tests conservation, range/capacity, destruction/theft, concurrent claims, casualty spills, storage selection, save and packet validation; old network tests use the V19 protocol.
 
 ## V18 · Living Earth
 - Original 1536×1536 photo-style material atlas for grass, gravel roads, weathered oak, plaster, masonry, clay shingles, bark, oak foliage and pine needles. The GPU renders the atlas with mipmaps and anisotropic filtering; the original geometry renderer remains the offline fallback.
@@ -15,7 +23,7 @@
 ## V17 · The Iron Roads
 - No automatic roads: only roads you plan and complete become visible travel routes. Villagers choose faster connected roads using weighted pathfinding; without roads they walk off-road at 73% base speed. Road ends and plots snap to four access points, including quarter-turn rotation. Construction, upgrades and removal refresh routes.
 - Repeated woodland and distant animated soldier meshes use GPU instancing; nearby characters retain individual articulated rigs. Timber framing, roof tiles, stone foundations and clothing retain detail farther out. Graphics remain original procedural assets, not photogrammetry.
-- In Co-op or PvP choose **Quick host** and share the private room code or link in Discord. Friends open the matching mode and join with the code. Quick join uses PeerJS public signaling; both peers must be on V17. Manual WebRTC invites and optional TURN configuration remain available. The two modes are separate, with host-controlled co-op and a separate duel ruleset.
+- In Co-op or PvP choose **Quick host** and share the private room code or link in Discord. Friends open the matching mode and join with the code. Quick join uses PeerJS public signaling; both peers must use the same current version. Manual WebRTC invites and optional TURN configuration remain available. The two modes are separate, with host-controlled co-op and a separate duel ruleset.
 - **Campaign and co-op combat:** select a company in Muster, choose a role and elemental coating (fire, frost, poison or shock), supply arrows and repair equipment. On foot press **O** to guard; face the enemy and time the guard to parry. Proficiency, fatigue, morale, terrain line-of-sight, environmental hazards, reinforcement waves and a rolling combat report now affect tactical decisions.
 
 ## V16 · The Living Landscape
@@ -36,7 +44,7 @@
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V18**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=18&online=coop) · [**PvP V18**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=18&online=pvp)
+[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=19&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=19&online=pvp)
 
 ## V14 · Foundations and Frontiers
 

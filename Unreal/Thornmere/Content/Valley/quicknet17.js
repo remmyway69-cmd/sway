@@ -2,7 +2,7 @@
 // PeerJS brokers the direct encrypted WebRTC link; no game state is stored
 // on the broker. Loaded only when a player chooses quick multiplayer.
 // The original ICE-code exchange remains available for restricted networks.
-const quickPrefix17='thornmere-v17-';
+const quickPrefix17='thornmere-v19-';
 let peerLibrary17=null;
 function quickRoom17(input){
  const match=String(input||'').trim().replace(/^<|>$/g,'').match(/(?:^|#room=|[?&]room=)([CP])-([a-f0-9]{20})(?:$|[&#])/i);
@@ -11,7 +11,7 @@ function quickRoom17(input){
 }
 function quickId17(code){return quickPrefix17+code.toLowerCase()}
 function quickLink17(code,mode,base=location.href){
- const u=new URL(base);u.searchParams.set('mode','realm');u.searchParams.set('v','18');u.searchParams.set('online',mode==='duel'?'pvp':'coop');
+ const u=new URL(base);u.searchParams.set('mode','realm');u.searchParams.set('v','19');u.searchParams.set('online',mode==='duel'?'pvp':'coop');
  u.searchParams.delete('menu');u.searchParams.delete('start');u.hash='room='+code;return u.href
 }
 function loadPeer17(){
@@ -69,7 +69,7 @@ async function quickHost17(room){
   peer.on('open',()=>{if(netState!==room){peer.destroy();return}room.roomCode17=code;room.status='Private room ready. Copy the link to Discord. Friends join without sending an answer.';netRefreshLobby()});
   peer.on('connection',conn=>{
    const m=conn.metadata;
-   if(netState!==room||!room.quick17||conn.label!=='thornmere17-'+room.mode||
+   if(netState!==room||!room.quick17||conn.label!=='thornmere19-'+room.mode||
       !m||m.v!==NET_VERSION||m.mode!==room.mode||m.code!==code||!(/^[a-f0-9]{24}$/.test(m.id||''))||
       room.peers.has(m.id)||room.peers.size>=(room.mode==='duel'?1:NET_MAX)){conn.close();return}
    const p=netMakePeer(m.id,{close:()=>conn.close()});room.peers.set(p.id,p);
@@ -89,13 +89,13 @@ async function quickGuest17(name,code,mode){
  netState=room;paused=true;keys={};netRefreshLobby();
  peer.on('open',()=>{
   if(netState!==room){peer.destroy();return}
-  const conn=peer.connect(quickId17(parsed.code),{label:'thornmere17-'+mode,serialization:'none',reliable:true,metadata:{v:NET_VERSION,mode,code:parsed.code,id}});
+  const conn=peer.connect(quickId17(parsed.code),{label:'thornmere19-'+mode,serialization:'none',reliable:true,metadata:{v:NET_VERSION,mode,code:parsed.code,id}});
   quickBind17(room,room.peer,conn)
  });
  peer.on('error',err=>{
   if(netState!==room||room.ready)return;
   room.status='Could not join room: '+String(err?.message||'network error').slice(0,130)+'. Confirm the host is online and the code is current.';netRefreshLobby()
  });
- setTimeout(()=>{if(netState===room&&!room.ready&&!room.peer.open){room.status='Still waiting for the host. Confirm both players use V18, then retry or use Manual connection.';netRefreshLobby()}},20000)
+ setTimeout(()=>{if(netState===room&&!room.ready&&!room.peer.open){room.status='Still waiting for the host. Confirm both players use V19, then retry or use Manual connection.';netRefreshLobby()}},20000)
 }
 if(typeof module!=='undefined')module.exports={quickRoom17,quickId17,quickLink17,quickAdapter17};

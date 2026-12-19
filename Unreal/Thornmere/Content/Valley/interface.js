@@ -69,12 +69,13 @@ function initUI(){
  el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+'<span>'+title+'</span><kbd>'+controls[k]+'</kbd>'+(k==='council'?'<b id="request"></b>':k==='realm'?'<b id="notice"></b>':'')+'</button>').join('');
  el('time').innerHTML='<small id="tempo"></small><button class="pause" title="Pause / resume (Space)" data-cmd="pause"></button>'+[1,2,4].map(v=>'<button data-cmd="speed:'+v+'">'+v+'×</button>').join('')+'<button title="Save, load and settings (Esc)" class="gear" data-cmd="menu">'+icon('menu')+'</button>';ink()
 }
-let latest='',timer,ledgerMode='trade',sortBy='name';
+let latest='',timer,ledgerMode='physical',sortBy='name';
 function note(msg){el('note').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>el('note').textContent='',3600)}
 function showStock(k){
  let text=k==='folk'?'Population '+s.pop+' / '+beds(s)+' beds · '+spare(s)+' workers free':k==='mood'?'Loyalty · '+s.mood+'% · New households arrive at 60%':resources[k]+' · '+s.inv[k]+(k!=='gold'?' / '+cap(s):'')+' · Last day '+changeText(s.delta[k]||0);el('tip').textContent=text
 }
 function refresh(force=false){
+ if(s.inventory19&&typeof inventory19!=='undefined'&&(typeof netGuest!=='function'||!netGuest()))inventory19.sync(s);
  for(let k in resources)el('v'+k).textContent=s.inv[k];el('vfolk').textContent=s.pop;el('vmood').textContent=s.mood+'%';
  el('rank').textContent=s.pop>=60?'Chartered town':s.pop>=45?'Market borough':'Village of the ford';
  el('when').innerHTML=seasons[season(s)]+' · Day '+((s.day-1)%10+1)+'<small>Year '+year(s)+' &nbsp; '+s.weather+'</small>';
@@ -164,12 +165,13 @@ function drawPanel(){
  else if(b.breaking)html+='<p>Dismantling · '+b.breaking.toFixed(1)+' s remaining</p>';
  else if(!b.build){if(w)html+=btn(b.open?'Release staff':'Resume work','toggle:'+b.id,false,'primary');if(typeof buildingUpgradeQuote==='function'){const q=buildingUpgradeQuote(s,b);html+=section(buildingTierName(b.k,b.lv))+'<p>'+buildingTierBenefit(b)+'</p>';if(q.price)html+=btn('Upgrade to '+q.name+' · '+costs(q.price),'upgrade',false,'primary')+'<p>'+q.benefit+(q.error?'<br><span class="bad">'+q.error+'</span>':'')+'</p>'}else if(b.lv<2)html+=btn('Upgrade · 14 wood, 8 stone, 12 crowns','upgrade',false,'primary');
  if(b.k==='towncentre'&&s.army.some(a=>a.centre===b.id))html+='<p>Companies remain pledged here; this seat cannot be dismantled.</p>';else html+=btn('Dismantle · recover half the timber','remove',false,'primary')}
+ if(typeof inventoryStorePanel19==='function')html+=inventoryStorePanel19(s,b);
  if(!b.staff&&(b.open&&w||b.build))html+='<p>Needs labour. Release workers in Stores.</p>'
  }
  if(panel==='ledger'){
  subtitle=spare(s)+' free workers · '+cap(s)+' capacity per good';title='Estate ledger';
- html='<div class="actions">'+btn('Trade','view:trade',ledgerMode==='trade')+btn('Workplaces','view:work',ledgerMode==='work')+btn('Treasury','view:treasury',ledgerMode==='treasury')+'</div>';
- if(ledgerMode==='treasury'){html+=typeof economyPanel15==='function'?economyPanel15(s):'';}else if(ledgerMode==='work'){
+ html='<div class="actions">'+btn('Stockpiles','view:physical',ledgerMode==='physical')+btn('Trade','view:trade',ledgerMode==='trade')+btn('Workplaces','view:work',ledgerMode==='work')+btn('Treasury','view:treasury',ledgerMode==='treasury')+'</div>';
+ if(ledgerMode==='physical'&&typeof inventoryLedger19==='function'){html+=inventoryLedger19(s)}else if(ledgerMode==='treasury'){html+=typeof economyPanel15==='function'?economyPanel15(s):'';}else if(ledgerMode==='work'){
  html+='<p>Close a workplace to free its staff. Earlier sites have priority.</p>';
  for(let b of s.sites)if(plans[b.k][2])html+='<div class="row">'+txt(plans[b.k][0],b.build?'Building':b.staff+' / '+plans[b.k][2]+' assigned')+btn('Find','find:'+b.id)+(b.build?'':btn(b.open?'Close':'Staff','toggle:'+b.id))+'</div>'
  }else{
@@ -199,6 +201,7 @@ function drawPanel(){
  if(s.realm?.field&&unitID)html+=btn('Send to field marker','dispatch',false,'primary');
  html+=(typeof armyBatchPanel15==='function'?armyBatchPanel15(s,musterSeat12):'<div class="actions">'+['Pikes','Bows','Axes'].map(t=>btn('+ '+t,'raise:'+t+(musterSeat12?'@'+musterSeat12:''))).join('')+'</div>');
  if(!s.battle)html+=btn('War reliquary · equipment','reliquary15',false,'primary');
+ if(typeof inventoryArmyPanel19==='function')html+=inventoryArmyPanel19(s,s.army.find(a=>a.id===unitID));
  html+=section('Companies · '+s.army.reduce((n,a)=>n+a.n,0)+' soldiers')+banners;
  if(typeof combatPanel17==='function')html+=combatPanel17(s,s.army.find(a=>a.id===unitID));
  html+=btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';

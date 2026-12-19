@@ -124,7 +124,11 @@ const beds=s=>s.sites.reduce((a,b)=>a+(b.k==='home'&&!b.build?6*b.lv:0),0)+(town
 const workers=s=>Math.max(0,Math.floor(s.pop*.68)-s.army.reduce((v,m)=>v+Math.ceil(m.n/5),0)),
  spare=s=>workers(s)-s.sites.reduce((v,b)=>v+(b.build?1:b.staff),0)-(typeof wildLabor==='function'?wildLabor(s):0);
 const can=(s,c)=>Object.entries(c).every(([k,v])=>s.inv[k]>=v);
-function change(s,c,f=1){for(let k in c)s.inv[k]=Math.max(0,Math.min(k==='gold'?99999:cap(s),s.inv[k]+c[k]*f))}
+function change(s,c,f=1){for(let k in c){
+ const ceiling=k==='gold'?99999:cap(s),old=s.inv[k],delta=c[k]*f;
+ // Physical stocks survive staffing and capacity loss; only new gains are capped.
+ s.inv[k]=Math.max(0,Math.min(s.inventory19?Math.max(old,ceiling):ceiling,old+delta))
+}}
 function log(s,t){s.log.unshift({d:s.day,t});s.log.length=Math.min(s.log.length,45)}
 function assign(s){
  if(typeof assignNPCWorkers==='function'&&assignNPCWorkers(s))return;
@@ -536,6 +540,7 @@ function ruinGround(s,b){
  s.remains.push({x:b.x,y:b.y,born:s.clock,...(b.kind?{kind:b.kind,cross:!!b.cross}:{})});if(s.remains.length>60)s.remains.shift()
 }
 function salvage(s,b){
+ if(s.inventory19&&typeof inventory19!=='undefined')inventory19.spill(s,b);
  ruinGround(s,b);
  s.sites.splice(s.sites.indexOf(b),1);assign(s);
  const recovered=Math.floor(plans[b.k][3].wood/2);
@@ -607,9 +612,12 @@ function combat(s,dt,fx){
  if(a.grit<21&&!a.red){
   if(typeof escortCancel12==='function')escortCancel12(a);
   if(a.raidCamp!==undefined)delete a.raidCamp;
-  a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
+  delete a.pickup19;delete a.delivery19;a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
  }
- let move=a.to||(escort&&a.grit>=21?(foe&&dist(a,foe)<=range?null:escort.move):null)||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
+ const plunder19=s.inventory19&&typeof inventory19!=='undefined'&&a.red&&!foe?inventory19.raidTarget(s,a):null;
+ if(a.escape19&&dist(a,a.escape19)<38&&!foe){delete s.inventory19.packs[inventory19.armyKey(a)];a.n=0;log(s,'Raiding company escaped with its plunder.');continue}
+ let move=a.to||(escort&&a.grit>=21?(foe&&dist(a,foe)<=range?null:escort.move):null)||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(plunder19||a.sentry||keep):null);
+ if(plunder19&&!a.escape19&&dist(a,plunder19)<=113)move=null;
  if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1)*(typeof relicPace15==='function'?relicPace15(s,a):1)*(typeof tactics17!=='undefined'?tactics17.pace(a):1),query);
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
@@ -620,7 +628,13 @@ function combat(s,dt,fx){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
  const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:(.82+s.mood/285)*(1+.08*(s.realm?.ranks[2]||0)+.1*(a.veteran||0)));
  (ranged?shoot:hit)(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
- }else if(a.red&&!a.sentry&&!foe&&dist(a,keep)<86&&a.cool<=0){
+ }else if(plunder19&&!a.escape19&&dist(a,plunder19)<=113&&a.cool<=0){
+  a.cool=1.65;fx(a,plunder19,0);
+  if(inventory19.plunder(s,a,plunder19,log)==='destroy'){
+   ruinGround(s,plunder19);s.sites.splice(s.sites.indexOf(plunder19),1);assign(s);fx({...plunder19,event:'break'},null,0)
+  }
+ }else if(a.red&&!a.sentry&&!a.escape19&&!foe&&dist(a,keep)<86&&a.cool<=0){
+  if(s.inventory19&&typeof inventory19!=='undefined'&&a.id%2===1)inventory19.plunder(s,a,s.sites[0],log);
  s.hall=Math.max(0,s.hall-6);a.cool=1.3;fx(a,keep,0);if(!s.hall)s.over='The high hall has fallen.'
  }
  }
@@ -634,12 +648,14 @@ function combat(s,dt,fx){
    if(!wet(x,y)||bridge(y)){u.x=x;u.y=y}
   }
  }
+ if(s.inventory19&&typeof inventory19!=='undefined')for(const u of [...s.army,...s.foes])if(!u.n)inventory19.drop(s,inventory19.armyKey(u),u);
  s.army=s.army.filter(u=>u.n);s.foes=s.foes.filter(u=>u.n);
  if(s.battle&&prior&&!s.foes.length&&!s.over){s.victory=true;s.seen=false;s.awards.push('The Bell Siege')}
  if(prior&&!s.foes.some(a=>a.campRaid===undefined)&&!s.combat17?.waves?.length){s.won++;if(typeof relicAward15==='function')relicAward15(s,'raid',s.won,Math.min(3,1+Math.floor(s.won/3)));change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
 }
 function step(s,dt,fx=()=>{}){
  if(s.over||s.realm?.ready||s.battle&&s.victory)return;
+ if(s.inventory19&&typeof inventory19!=='undefined')inventory19.sync(s);
  s.clock+=dt;s.time+=dt;
  if(s.remains?.length&&s.clock-s.remains[0].born>120)s.remains.shift();
  for(let i=s.sites.length-1;i>=0;i--){
@@ -657,9 +673,10 @@ function step(s,dt,fx=()=>{}){
  if(typeof wildlifeStep==='function')wildlifeStep(s,dt,typeof netVisiblePeers==='function'?netVisiblePeers().map(p=>p.h):[]);
  if(typeof roadTick12==='function')roadTick12(s,dt);
  if(s.camps)campStep(s,dt,true,fx);
+ if(s.inventory19&&typeof inventory19!=='undefined')inventory19.tick(s,cap(s),log,dt);
  if(s.realm&&inBattle&&!s.foes.length&&!s.combat17?.waves?.length)assize(s);
  if(s.realm?.ready||s.over)return;
- if(s.time>=10-1e-9){s.time-=10;s.day++;daily(s)}
+ if(s.time>=10-1e-9){s.time-=10;s.day++;daily(s);if(s.inventory19&&typeof inventory19!=='undefined')inventory19.sync(s)}
 }
 if(typeof module!=='undefined')module.exports={newGame,step,build,assign,number,keep,muster,reply,cap,upgrade,trade,raid,check,walk,wet,bridge,spare,season,plans,blocked,workers,active,beds,plotPlan13,quotePlots13,buildBatch13,plotBounds13,plotOffset13};
 
@@ -1021,7 +1038,7 @@ function orderCampRaid(s,campId,unitId){
  if(!can(s,pay))return 'Prepare supplies · '+costs(pay);
  change(s,pay,-1);
  if(typeof escortCancel12==='function')escortCancel12(a);
- a.raidCamp=c.id;a.to={x:c.x,y:c.y};a.stance='Advance';
+ delete a.pickup19;delete a.delivery19;a.raidCamp=c.id;a.to={x:c.x,y:c.y};a.stance='Advance';
  if(c.state==='open')c.state='march';
  log(s,a.type+' company dispatched to '+c.name+(pay.food?' · '+costs(pay):''));return ''
 }
@@ -1053,14 +1070,14 @@ function releaseCamp(s,c){
 }
 function winCamp(s,c,troops,fx){
  c.state='captured';c.scouted=true;c.remaining=0;c.hold=0;c.capturedDay=s.day;
- change(s,c.reward);if(typeof relicAward15==='function')relicAward15(s,'camp',c.id,c.tier);s.campWins=(s.campWins||0)+1;s.mood=Math.min(100,s.mood+2);
+ if(s.inventory19&&typeof inventory19!=='undefined')inventory19.pile(s,c,c.reward);else change(s,c.reward);if(typeof relicAward15==='function')relicAward15(s,'camp',c.id,c.tier);s.campWins=(s.campWins||0)+1;s.mood=Math.min(100,s.mood+2);
  for(let a of troops){
   delete a.raidCamp;a.grit=100;a.veteran=Math.min(3,(a.veteran||0)+1);
   if(dist(a,c)<220){a.to=null;a.stance='Guard'}
  }
  if(s.realm){s.realm.score+=45*c.tier;treaty(s,2,3)}
  for(const [n,title] of [[1,'Breaker of camps'],[8,'Rider of the borderlands'],[20,'Master of the marches'],[40,'Peace across the frontier']])if(s.campWins===n&&!s.awards.includes(title))s.awards.push(title);
- log(s,c.name+' secured · '+costs(c.reward)+' · field supplies now arriving daily');
+ log(s,c.name+' secured · '+costs(c.reward)+(s.inventory19?' dropped at camp':'')+' · field supplies now arriving daily');
  fx({...c,event:'crash'},null,0);assign(s);check(s)
 }
 // Combat movement runs continuously in the same simulation. The pre-pass

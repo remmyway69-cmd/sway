@@ -324,7 +324,7 @@ function works3D(detail){
 function scene3(dt){
  M.begin();skyDome13();view3.shadowFirst15=M.count()*3;landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
- works3D(detail);if(typeof detailScene15==='function')detailScene15(s);
+ works3D(detail);if(typeof inventoryScene19==='function')inventoryScene19(s);if(typeof detailScene15==='function')detailScene15(s);
  for(let o of walkers){
   if(!onScene(o.x,o.y,40))continue;
   let z=groundZ(o.x,o.y),d=closeUp(o)?2:nearDetail13(o,detail);
@@ -383,6 +383,7 @@ function ring3(o,r,color){
 }
 function worldHUD(){
  const c=ctx;badges=[];
+ if(typeof inventoryHUD19==='function')inventoryHUD19(s);
  if(view3.street){
   for(const o of walkers){
    if(!onScene(o.x,o.y,20)||Math.hypot(o.x-s.hero.x,o.y-s.hero.y)>110)continue;

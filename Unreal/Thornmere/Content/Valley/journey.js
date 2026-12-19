@@ -25,7 +25,9 @@ function walkHint(){
  let h=s.hero,o=waypostAt(h),w=farPosts[h.target],owned=o&&h.visited.includes(o.id);
  const chest=nearbyChest(h),target=!!w&&!o&&!chest&&!heroAct;
  let label=o?(owned?'Claimed · '+o.name:'E  ·  Claim '+o.name):w?w.name+' · '+Math.round(dist(h,w)/10)*10+' paces':'Every road is open';
+ const field=typeof inventory19!=='undefined'&&inventory19.nearby(s,h,62);
  if(chest)label=chest.spoils?'E  ·  Loot fallen company':'E  ·  Open travel chest';
+ if(field)label='E · Loot '+inventory19.describe(field.goods);
  if(heroAct)label=heroAct.kind!=='loot'?(typeof heroWeaponLabel==='function'?heroWeaponLabel(h):'Sword')+' attack':heroAct.post?'Opening the road':'Searching chest';
  if(paused)label='Paused · P to resume';
  if(label!==lastHint){el('bearing').textContent=label;lastHint=label}
@@ -115,6 +117,7 @@ function cartography(target,large=false){
   let point=unproject(...xy);c.lineTo(x(point),y(point))
  }
  c.closePath();c.stroke();
+ for(const p of s.inventory19?.loot||[]){c.fillStyle='#f0bb55';c.fillRect(x(p)-u*1.5,y(p)-u*1.5,3*u,3*u)}
  for(let f of s.forts||[])oval(c,x(f),y(f),u,u,'#ffecac');
  let me=s.hero;
  oval(c,x(me),y(me),4*u,4*u,'#102834');oval(c,x(me),y(me),2.6*u,2.6*u,'#94f7ff');

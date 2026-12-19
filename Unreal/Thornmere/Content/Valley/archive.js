@@ -6,6 +6,7 @@ function checksum(body){
  return (h>>>0).toString(16)
 }
 function pack(state){
+ if(state.inventory19&&typeof inventory19!=='undefined')inventory19.sync(state);
  let body=JSON.stringify(state);return JSON.stringify({format:'Thornmere 2',check:checksum(body),body})
 }
 function unpack(data){
@@ -38,6 +39,7 @@ function unpack(data){
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
  if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8)))reject();
  if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>68||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
+ if(g.inventory19&&!(typeof inventory19!=='undefined'?inventory19:require('./inventory19.js')).valid(g,border))reject();
  const ids=new Set();
  function entity(b){
   if(!pos(b)||!valid(b.id,1,g.serial)||ids.has(b.id))reject();

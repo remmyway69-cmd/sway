@@ -19,7 +19,7 @@ function orderEscort12(g,a,stance,peer='host'){
   if(a.raidCamp!==undefined){const err=recallCampRaid(g,a.id);if(err)return err}
   a.to=null;
  }
- a.stance=stance;a.to=null;delete a.escortPace;
+ delete a.pickup19;delete a.delivery19;a.stance=stance;a.to=null;delete a.escortPace;
  if(isEscort12(a))a.escortPeer=peer;else delete a.escortPeer;
  return '';
 }
@@ -67,6 +67,10 @@ function heroVitals12(g,dt,emit=()=>{}){
   h.vitality=Math.max(0,h.vitality-hit);h.hurtTime=1.25;h.energy=Math.max(0,h.energy-hit*.6);
   emit(h,hit,covered);
   if(h.vitality<=0){
+   if(g.inventory19&&typeof inventory19!=='undefined'){
+    const peer=h===g.hero?'host':typeof netVisiblePeers==='function'?netVisiblePeers().find(p=>p.h===h)?.id:null;
+    if(peer)inventory19.drop(g,inventory19.heroKey(peer),h)
+   }
    h.vitality=65;h.safeTime=8;h.hurtTime=1.25;h.x=keep.x;h.y=keep.y+62;h.vx=h.vy=h.vz=h.z=0;h.mounted=false;h.stepping=false;h.wildAction=null;
    if(typeof heroAct!=='undefined'&&h===g.hero)heroAct=null;
    log(g,'The wounded lord was carried back to the high hall.');
