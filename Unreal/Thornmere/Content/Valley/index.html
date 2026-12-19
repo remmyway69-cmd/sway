@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Raise a medieval town in 3D. Lead a dynasty through the Hundred Shires, fortify the high hall and march across 25 districts against raider strongholds.">
 <title>Thornmere · The Hundred Shires</title>
-<link rel="stylesheet" href="game.css?v=10"></head>
+<link rel="stylesheet" href="game.css?v=11"></head>
 <body>
 <canvas id="world" aria-label="Thornmere in 3D"></canvas><div id="shade"></div>
 <div id="ui">
@@ -16,8 +16,10 @@
     <button data-cmd="focusNpc" title="Inspect a nearby villager (N)">Follow · N</button>
     <button data-cmd="survey" title="View the whole valley">Map · Tab</button>
     <button data-cmd="heraldry" title="Choose your lord’s heraldry (Y)">Heraldry · Y</button>
+    <button id="netButton" data-cmd="multiplayer" title="Host or join a co-op realm">Co-op</button>
     <button id="song" data-cmd="musicQuick" title="Toggle ambient music">♫</button>
   </nav>
+  <div id="skyStatus" class="plate"><button id="usClock" data-cmd="skyToggle" title="Toggle real-world daylight">US time</button><button data-cmd="skyZone" title="Change US time zone">Zone</button></div>
   <section id="inspect" class="plate" hidden aria-labelledby="inspectTitle">
     <button class="close" data-cmd="unpin" title="Stop following (Esc)" aria-label="Close inspector">×</button>
     <small>Field report</small>
@@ -29,7 +31,8 @@
     <p>WASD move · Shift sprint · P pause</p>
     <div class="actions"><button class="act" data-cmd="strike"><kbd>X</kbd> Strike</button><button class="act" data-cmd="claim"><kbd>E</kbd> Loot / claim</button></div>
     <div class="actions"><button class="act" id="mount" data-cmd="mount">Q Mount</button><button class="act" data-cmd="jump"><kbd>Space</kbd> Jump</button></div>
-      <button class="act" id="armor" data-cmd="heraldry" title="Cycle four lord designs (Y)">Heraldry · Y</button>
+      <button class="act" id="weapon" data-cmd="weapon" title="Change weapon (T)">Weapon · T</button>
+    <button class="act" id="armor" data-cmd="heraldry" title="Cycle four lord designs (Y)">Heraldry · Y</button>
   </section>
   <section id="mission" class="plate"></section>
   <button id="danger" data-cmd="alert" hidden title="Locate the threat"></button>
@@ -56,26 +59,32 @@
   <div id="veil" hidden><section class="plate" id="modal"></section></div>
   <div id="intro" hidden><span>The Hundred Shires</span><h1>Thornmere</h1><div id="story"></div><button data-cmd="skip">Return to the valley</button></div>
 </div>
+<dialog id="netDialog" aria-labelledby="netTitle"></dialog>
 <input type="file" id="backup" accept=".json,application/json" hidden>
-<script src="archive.js?v=10"></script>
-<script src="sim.js?v=10"></script>
-<script src="traveller.js?v=10"></script>
-<script src="landscape.js?v=10"></script>
-<script src="atlas.js?v=10"></script>
-<script src="wilds.js?v=10"></script>
-<script src="journey.js?v=10"></script>
-<script src="sound.js?v=10"></script>
-<script src="interface.js?v=10"></script>
-<script src="motion.js?v=10"></script>
-<script src="terrain3.js?v=10"></script>
-<script src="engine3.js?v=10"></script>
-<script src="architecture.js?v=10"></script>
-<script src="actors3d.js?v=10"></script>
-<script src="village.js?v=10"></script>
-<script src="particles3.js?v=10"></script>
-<script src="forest3.js?v=10"></script>
-<script src="inspect3.js?v=10"></script>
-<script src="camps3.js?v=10"></script>
-<script src="world3.js?v=10"></script>
-<script src="play.js?v=10"></script>
+<script src="archive.js?v=11"></script>
+<script src="points.js?v=11"></script>
+<script src="sim.js?v=11"></script>
+<script src="traveller.js?v=11"></script>
+<script src="landscape.js?v=11"></script>
+<script src="atlas.js?v=11"></script>
+<script src="wilds.js?v=11"></script>
+<script src="journey.js?v=11"></script>
+<script src="sound.js?v=11"></script>
+<script src="interface.js?v=11"></script>
+<script src="weapons.js?v=11"></script>
+<script src="motion.js?v=11"></script>
+<script src="climate.js?v=11"></script>
+<script src="terrain3.js?v=11"></script>
+<script src="engine3.js?v=11"></script>
+<script src="architecture.js?v=11"></script>
+<script src="actors3d.js?v=11"></script>
+<script src="npcorders.js?v=11"></script>
+<script src="village.js?v=11"></script>
+<script src="particles3.js?v=11"></script>
+<script src="forest3.js?v=11"></script>
+<script src="inspect3.js?v=11"></script>
+<script src="camps3.js?v=11"></script>
+<script src="world3.js?v=11"></script>
+<script src="multiplayer.js?v=11"></script>
+<script src="play.js?v=11"></script>
 </body></html>

@@ -77,10 +77,18 @@ const updateInspector=(()=>{
    const count=s.forts.filter(o=>o!==f&&o.kind==='keg'&&wallGap(f,o)<110).length;
    detail='Blast radius 128 paces. '+(count?count+' nearby '+(count===1?'cask can':'casks can')+' ignite. ':'')+'Keep your troops clear.';
    if(!f.fuse)actions+=btn('Light fuse','useFort',true)
+  }else if(f.kind==='ballista'){
+   const range=s.weather==='Mist'?290:430;
+   const enemies=s.foes.filter(a=>a.n&&dist(a,f)<range).length;
+   activity=f.cool?'Reloading · '+timeLeft(f.cool):enemies?'Target acquired':'Bolt ready';
+   detail=range+'-pace range · '+enemies+' enemy '+(enemies===1?'company':'companies')+' within reach. Automatically attacks.'
+  }else if(f.kind==='stakes'){
+   activity=f.cool?'Trap recovering · '+timeLeft(f.cool):'Stakes ready';
+   detail='Damages raiders within 64 paces. Place across an approach, away from the work yards.'
   }else{
    const attackers=s.foes.filter(u=>wallGap(u,f)<30).length;
    activity=attackers?'Under assault':'Holding the line';
-   detail=f.cross?'64 paces · north to south':'64 paces · east to west'
+   detail=(f.kind==='stonewall'?'Stonework · ':'')+(f.cross?'64 paces · north to south':'64 paces · east to west')
   }
   if(!f.fuse){
    if(f.hp<info.hp)actions+=btn('Repair · 3 timber','fixFort');
@@ -114,14 +122,15 @@ const updateInspector=(()=>{
   const destination=f.activity?.site,walking=f.path?.length;
   const site=destination?.k?label(destination):'Shelter';
   const detail='Home · '+label(f.home)+'   /   '+(f.job?'Post · '+label(f.job):'Household duties');
+  const actions=typeof npcActions==='function'?npcActions(s,f):'';
   if(walking){
    let last=f,d=0;
    for(const p of f.path){d+=dist(last,p);last=p}
    if(observed!==f.path){observed=f.path;remaining=Math.max(d,.01)}
-   show(f.name,f.trade,f.where,site,Math.round(d)+' paces',100*(1-d/remaining),detail,'',f.flee)
+   show(f.name,f.trade,f.where,site,Math.round(d)+' paces',100*(1-d/remaining),detail,actions,f.flee)
   }else{
    if(observed!==f.path){observed=f.path;remaining=Math.max(f.wait,.01)}
-   show(f.name,f.trade,f.where,site,timeLeft(Math.max(0,f.wait))+' left',100*(1-f.wait/remaining),detail,'',f.flee)
+   show(f.name,f.trade,f.where,site,timeLeft(Math.max(0,f.wait))+' left',100*(1-f.wait/remaining),detail,actions,f.flee)
   }
  }
  return function updateInspector(){

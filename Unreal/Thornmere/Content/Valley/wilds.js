@@ -63,6 +63,11 @@ function buildFrontierRoads(camps){
   }
  }
  const nodes=[...anchors,...frontier];
+ // Connect every new landmark to the established network by an actual road.
+ for(let p of farPosts.slice(12)){
+  let near=nodes.slice().sort((a,b)=>dist(a,p)-dist(b,p)).find(a=>dist(a,p)>50);
+  connect(p,near);nodes.push(p)
+ }
  for(let p of camps||[]){
   let near=nodes.slice().sort((a,b)=>dist(a,p)-dist(b,p)).find(a=>dist(a,p)>50);
   connect(p,near);nodes.push(p)
@@ -161,7 +166,7 @@ function indexWilds(){
   if(s.scars?.some(p=>dist(o,p)<79)||s.forts?.some(f=>wallGap(o,f)<16))continue;
   if(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)continue;
   if(bridge(o.y)&&Math.abs(o.x-river(o.y))<146)continue;
-  if(hidden(o)||roadNear(o.x,o.y,40)||farPosts.some(p=>dist(o,p)<112))continue;
+  if(hidden(o)||roadNear(o.x,o.y,40)||farPosts.some(p=>dist(o,p)<(p.id>=12?116:112)))continue;
   if(plots(o.x,o.y,138,114).some(p=>Math.abs(o.x-p.x)/123+Math.abs(o.y-p.y)/94<p.z))continue;
   let id=Math.floor(o.x/36)+1024*Math.floor(o.y/36);
   if(trunks.has(id))continue;

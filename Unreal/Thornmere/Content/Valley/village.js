@@ -1,13 +1,13 @@
 'use strict';
-// Residents illustrate the existing labour ledger. Their routes have no effect
-// on production, random numbers or replay state. Distances are in world units.
+// Residents perform the actual staffing schedule. Explicit work orders
+// reserve named crew slots in the economy and redirect their 3D routes.
 const villageLife=(()=>{
  const step=9,nx=Math.ceil(borderland.width/step),ny=Math.ceil(borderland.height/step),n=nx*ny;
  const cell=(x,y)=>Math.floor((y-borderland.top)/step)*nx+Math.floor((x-borderland.left)/step);
  const point=k=>({x:(k%nx+.5)*step+borderland.left,y:(Math.floor(k/nx)+.5)*step+borderland.top});
  const blocked=new Uint8Array(n),closed=new Int32Array(n),seen=new Int32Array(n),
    previous=new Int32Array(n),cost=new Float32Array(n);
- let generation=0,version='',terrainIndex=null,owner=null,town=null,hours=0;
+ let generation=0,version='',layoutVersion='',terrainIndex=null,owner=null,town=null,hours=0;
  const directions=[1,-1,nx,-nx,nx+1,nx-1,1-nx,-nx-1];
  const family=['Weaver','Fletcher','Nash','Reeve','Mason','Ward','Wells','Baker','Marsh','Ford','Pike','Hill'];
  const width=b=>({hall:78,tower:30,shrine:61,mill:34}[b.k]||39)*(b.lv>1?1.14:1);
@@ -121,7 +121,8 @@ const villageLife=(()=>{
   store:['Keeper','loot','Sorting provisions','rustle'],tower:['Lookout','wave','Signalling the watch'],
   barracks:['Armourer','hammer','Mending shields','hammer'],shrine:['Almoner','wave','Welcoming travellers'],
   frame:['Carpenter','hammer','Joining the frame','wood'],home:['Tenant','idle','Resting at home'],
-  hall:['Courier','wave','Reporting at the high hall']
+  hall:['Courier','wave','Reporting at the high hall'],well:['Water carrier','loot','Filling water buckets','rustle'],
+  inn:['Innkeeper','wave','Welcoming guests'],workshop:['Joiner','hammer','Crafting tools and crates','hammer']
  };
  function household(){
   town={jobs:[],homes:[],worksites:[],hall:s.sites[0]};
@@ -132,12 +133,13 @@ const villageLife=(()=>{
    else if(b.open&&b.staff)town[b.k]=b;
    for(let slot=0;slot<b.staff;slot++)town.jobs.push({b,slot})
   }
+  if(typeof npcJobList==='function')town.jobs=npcJobList(s)
  }
  function register(o){
   const duty=town.jobs[o.i];
   o.home=town.homes[o.i%town.homes.length]||town.hall;
   o.job=duty?.b||null;o.slot=duty?.slot??o.i;
-  o.trade=o.job?roles[o.job.build?'frame':o.job.k][0]:['Baker','Tenant','Courier','Herbalist'][o.i%4]
+  o.trade=o.job?(roles[o.job.build?'frame':o.job.k]||roles.hall)[0]:['Baker','Tenant','Courier','Herbalist'][o.i%4]
  }
  function task(o,stop){
   const duty=o.job,home=o.home,sale=town.market||town.hall;
@@ -145,7 +147,7 @@ const villageLife=(()=>{
   const base=duty?.build?'frame':duty?.k;
   if(stop===0){
    if(duty){
-    [,clip,where,sound]=roles[base];prop=base;
+    [,clip,where,sound]=roles[base]||roles.hall;prop=base==='workshop'?'frame':base==='well'||base==='inn'?'store':base;
     if(base==='farm'&&season(s)===3){clip='loot';where='Storing winter seed';prop='store'}
     going='Walking to '+plans[duty.k][0].toLowerCase()
    }else{
@@ -244,15 +246,20 @@ const villageLife=(()=>{
   journey(o,task(o,o.stop))
  }
  function tick(dt){
-  if(owner!==s){owner=s;version='';hours=0;walkers.length=0}
+  if(owner!==s){owner=s;version='';layoutVersion='';hours=0;walkers.length=0}
   const index=typeof allTerrain==='function'?allTerrain:null;
-  const revision=s.sites.map(b=>b.id+'-'+b.lv+'-'+b.staff+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open).join();
-  if(version!==revision||terrainIndex!==index){
-   version=revision;terrainIndex=index;survey();household();
+  const layout=s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open).join();
+  const mapChanged=layoutVersion!==layout||terrainIndex!==index;
+  const revision=layout+'|'+s.sites.map(b=>b.staff).join()+'|'+(typeof npcOrderStamp==='function'?npcOrderStamp(s):'');
+  if(version!==revision||mapChanged){
+   version=revision;
+   if(mapChanged){layoutVersion=layout;terrainIndex=index;survey()}
+   household();
    for(let o of walkers){
-    const old=o.job;register(o);
-    if(old!==o.job||o.path.length||blocked[cell(o.x,o.y)]){
-     o.flee=false;if(old!==o.job)o.stop=0;
+    const old=o.job,slot=o.slot;register(o);
+    const reassigned=old!==o.job||slot!==o.slot;
+    if(reassigned||mapChanged&&(o.path.length||blocked[cell(o.x,o.y)])){
+     o.flee=false;if(reassigned)o.stop=0;
      journey(o,task(o,o.stop))
     }
    }
@@ -263,7 +270,7 @@ const villageLife=(()=>{
   if(walkers.length<count){
    let reserved=new Set(walkers.map(o=>cell(o.x,o.y)));
    for(let i=walkers.length;i<count;i++){
-    const o={i,kind:i%2?'porter':'wright',name:jobs[i%jobs.length]+' '+family[Math.floor(i/jobs.length)%family.length]+(i>=jobs.length*family.length?' the Younger':''),
+    const o={i,kind:i%2?'porter':'wright',name:typeof npcName==='function'?npcName(i):jobs[i%jobs.length]+' '+family[Math.floor(i/jobs.length)%family.length]+(i>=jobs.length*family.length?' the Younger':''),
      size:12.1+(i*73%17)*.083,stop:0,trip:0,stride:i*.618%1,alert:i*.173%1,heading:0};
     register(o);
     if(!o.job)o.stop=o.trip=i%4;

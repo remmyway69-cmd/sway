@@ -49,6 +49,7 @@ function onScene(x,y,r=100,z=undefined){
 const M=(()=>{
  let tx=0,ty=0,tz=0,co=1,si=0,k=1,len=0;
  let buf=new Float32Array(1024*1024),colors=new Uint32Array(buf.buffer);
+ const fixedSun=[-.567,.252,.784];
  const LUT=Array.from({length:33},(_,n)=>Array.from({length:n},(_,i)=>[Math.cos(2*Math.PI*i/n),Math.sin(2*Math.PI*i/n)]));
  function base(x=0,y=0,z=0,yaw=0,scale=1){
   tx=x;ty=y;tz=z;co=Math.cos(yaw)*scale;si=Math.sin(yaw)*scale;k=scale
@@ -61,16 +62,18 @@ const M=(()=>{
   let inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+.00000001);
   // Winding-independent two-sided shading. The visible side faces the camera.
   if((nx*view3.sin+ny*view3.cos)*view3.back+nz*view3.up<0)inv=-inv;
-  let dot=(-.567*nx+.252*ny+.784*nz)*inv;
-  let q=material>=2?1:.60+.13*Math.max(0,nz*inv)+.45*Math.max(0,dot)+.072*Math.min(0,dot);
+  const l=typeof sky!=='undefined'&&sky.sun?sky.sun:fixedSun;
+  let dot=(l[0]*nx+l[1]*ny+l[2]*nz)*inv;
+  let q=material===2||material===3?1:.60+.13*Math.max(0,nz*inv)+.45*Math.max(0,dot)+.072*Math.min(0,dot);
+  if(material===4||material===6)q=Math.max(.73,q);
   let c=(Math.min(255,((color>>>16)&255)*q)|0)|(Math.min(255,((color>>8)&255)*q)<<8)|(Math.min(255,(color&255)*q+5-4*dot)<<16)|(material<<24);
   vertex(ax,ay,az,c);vertex(bx,by,bz,c);vertex(cx,cy,cz,c)
  }
  function put(x,y,z){return [tx+x*co-y*si,ty+x*si+y*co,tz+z*k]}
  function local(a){return put(a[0],a[1],a[2])}
  function triangle(a,b,c,col,mat){tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],col,mat)}
- function face(a,b,c,col){triangle(local(a),local(b),local(c),col)}
- function quad(a,b,c,d,col){triangle(a,b,c,col);triangle(c,d,a,col)}
+ function face(a,b,c,col,mat=0){triangle(local(a),local(b),local(c),col,mat)}
+ function quad(a,b,c,d,col,mat=0){triangle(a,b,c,col,mat);triangle(c,d,a,col,mat)}
  function box(x,y,z,w,d,h,col,angle=0){
   let u=Math.cos(angle)*w*.5,v=Math.sin(angle)*w*.5,a=-Math.sin(angle)*d*.5,b=Math.cos(angle)*d*.5;
   let p=z-h*.5,l=z+h*.5;
@@ -78,7 +81,7 @@ const M=(()=>{
     E=put(x-u-a,y-v-b,l),F=put(x+u-a,y+v-b,l),G=put(x+u+a,y+v+b,l),H=put(x-u+a,y-v+b,l);
   quad(E,F,G,H,col);quad(A,B,F,E,col);quad(B,C,G,F,col);quad(C,D,H,G,col);quad(D,A,E,H,col)
  }
- function rod(a,b,r,col,end=r,n=5){
+ function rod(a,b,r,col,end=r,n=5,mat=0){
   let dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.sqrt(dx*dx+dy*dy+dz*dz);
   if(!l||l<1e-5)return;
   dx/=l;dy/=l;dz/=l;
@@ -88,24 +91,24 @@ const M=(()=>{
   for(let i=0;i<=n;i++){
    const cs=LUT[n][i%n],u=cs[0],m=cs[1],x=u*ux-m*uy*dz,y=u*uy+m*ux*dz,z=m*v;
    const P=put(a[0]+x*r,a[1]+y*r,a[2]+z*r),Q=put(b[0]+x*end,b[1]+y*end,b[2]+z*end);
-   if(i){triangle(p,P,Q,col);if(end>0){triangle(Q,q,p,col);triangle(q,Q,B,col)}if(dz<.999)triangle(P,p,A,col)}
+   if(i){triangle(p,P,Q,col,mat);if(end>0){triangle(Q,q,p,col,mat);triangle(q,Q,B,col,mat)}if(dz<.999)triangle(P,p,A,col,mat)}
    p=P;q=Q
   }
  }
- function gem(x,y,z,rx,ry,rz,col,n=6){
+ function gem(x,y,z,rx,ry,rz,col,n=6,mat=0){
   let top=put(x,y,z+rz),btm=put(x,y,z-rz),a,b;
   n=Math.max(3,Math.min(32,n|0));
   for(let i=0;i<=n;i++){
    const cs=LUT[n][i%n];
    let p=put(x+rx*cs[0],y+ry*cs[1],z+rz*.25),q=put(x+rx*(.71*cs[0]-.43*cs[1]),y+ry*(.71*cs[1]+.43*cs[0]),z-rz*.51);
-   if(i){triangle(top,a,p,col);quad(a,p,q,b,col);triangle(btm,b,q,col)}
+   if(i){triangle(top,a,p,col,mat);quad(a,p,q,b,col,mat);triangle(btm,b,q,col,mat)}
    a=p;b=q
   }
  }
  return {base,box,rod,gem,face,tri,begin(){base();len=0},data:()=>buf.subarray(0,len),count:()=>len/12}
 })();
 
-// Material byte: 0=opaque mesh, 1=terrain, 2=emissive particle, 3=water.
+// Material byte: 0 mesh, 1 terrain, 2 emissive, 3 water, 4 foliage, 5 bark, 6 grass.
 // A normalized byte attribute preserves true RGB color in WebGL. The shader
 // expands only the fourth component back to its integer material identifier.
 function gpuRenderer(surface){
@@ -120,18 +123,18 @@ function gpuRenderer(surface){
  }
  shader(gl.VERTEX_SHADER,`
  layout(location=0) in vec3 p;layout(location=1) in vec4 col;
- uniform vec3 center;uniform vec4 camera;uniform vec2 scale;uniform float extent;
+ uniform vec3 center;uniform vec4 camera;uniform vec2 scale;uniform float extent;uniform vec2 sunLean;
  flat out vec4 tint;out vec3 sun;out vec3 pos;out float distanceY;
  void main(){
   vec3 d=p-center;
   float fx=dot(d.xy,camera.xy),fy=dot(d.xy,vec2(-camera.y,camera.x));
   gl_Position=vec4(fx*scale.x,(d.z*camera.w-fy*camera.z)*scale.y,-(fy*camera.w+d.z*camera.z)/16384.,1.);
-  vec3 sc=vec3((d.xy+vec2(.724,-.322)*d.z)/extent,-d.z/2048.);
+  vec3 sc=vec3((d.xy+sunLean*d.z)/extent,-d.z/2048.);
   tint=col;pos=p;sun=.5+.5*sc;distanceY=fy*scale.y;
  }`);
  shader(gl.FRAGMENT_SHADER,`
  flat in vec4 tint;in vec3 sun;in vec3 pos;in float distanceY;
- uniform float stamp;uniform float mist;
+ uniform float stamp;uniform float mist;uniform float wetness;uniform float shadowPower;
  uniform sampler2D earth;uniform highp sampler2DShadow depthMap;
  uniform vec4 bounds;uniform vec3 daylight;
  out vec4 result;
@@ -174,6 +177,33 @@ function gpuRenderer(surface){
    rgb*=1.+coarse+turf+fine;
    float roughness=noise2(pos.xy*.50);
    rgb+=vec3(.021,.018,.012)*roughness*(1.-smoothstep(.7,2.1,span));
+   // Shallow, irregular saturated soil patches and sky reflections in rain.
+   float puddle=smoothstep(.51,.79,noise2(pos.xy*.075))*wetness;
+   rgb*=1.-.23*wetness-.10*puddle;
+   rgb=mix(rgb,vec3(.38,.47,.49),puddle*.20);
+  }else if(material==4.){
+   // Layered mottled foliage with individual leaflet-shaped flecks. The grain
+   // follows the world rather than the camera, and fades in distant canopies.
+   vec2 uv=vec2(pos.x+pos.z*.63,pos.y-pos.z*.31);
+   float span=max(length(dFdx(uv)),length(dFdy(uv)));
+   float cluster=noise2(uv*.225);
+   float leaves=noise2(uv*vec2(1.08,.74));
+   float leafmask=1.-smoothstep(.7,2.4,span);
+   float fleck=smoothstep(.46,.80,leaves)*leafmask;
+   rgb*=.78+.37*cluster+.31*fleck;
+   rgb+=vec3(.045,.056,.013)*fleck*(1.+wetness*.45);
+   rgb*=1.-.12*wetness;
+  }else if(material==5.){
+   // Weathered longitudinal bark ridges and fine breaks in the grooves.
+   vec2 uv=vec2(pos.x*.8+pos.y*.76,pos.z);
+   float span=max(length(dFdx(uv)),length(dFdy(uv)));
+   float groove=noise2(uv*vec2(1.2,.071));
+   float crack=smoothstep(.27,.61,groove);
+   float ridges=mix(.93,.73+.37*crack,1.-smoothstep(.85,3.2,span));
+   rgb*=ridges*(1.-.18*wetness);
+  }else if(material==6.){
+   rgb*=.86+.24*noise2(pos.xy*.36+pos.z*.19);
+   rgb+=vec3(.022,.034,.013)*wetness;
   }else if(material==3.){
    float wa=sin(pos.y*.255+stamp*1.75+sin(pos.x*.081)*1.8);
    float wb=cos(pos.x*.19-stamp*.88+sin(pos.y*.112));
@@ -182,12 +212,14 @@ function gpuRenderer(surface){
    float flow=noise2(pos.xy*.029+vec2(0.,stamp*.11));
    rgb*=.87+.25*flow;
    rgb+=vec3(.35,.48,.46)*ripples*rippleMask;
+   rgb+=vec3(.065,.085,.1)*wetness*noise2(pos.xy*.5+stamp*.8);
    rgb=mix(rgb,vec3(.40,.58,.63),.12+.10*flow);
   }
   if(material!=2.){
    float lit=shadowFactor();
-   rgb*=mix(vec3(.53,.60,.72),vec3(1.),lit);
+   rgb*=mix(vec3(1.)-vec3(.47,.40,.28)*shadowPower,vec3(1.),lit);
    rgb*=daylight;
+   if(material==0.)rgb*=1.-.11*wetness;
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
   rgb=rgb*vec3(1.02,1.,.96)+.010*(grain-.5);
@@ -201,21 +233,21 @@ function gpuRenderer(surface){
  const shadowProgram=gl.createProgram();
  shader(gl.VERTEX_SHADER,`
  layout(location=0) in vec3 p;layout(location=1) in vec4 col;
- uniform vec3 center;uniform float extent;flat out float material;
+ uniform vec3 center;uniform float extent;uniform vec2 sunLean;flat out float material;
  void main(){
   vec3 d=p-center;
-  gl_Position=vec4((d.xy+vec2(.724,-.322)*d.z)/extent,-d.z/2048.,1.);
+  gl_Position=vec4((d.xy+sunLean*d.z)/extent,-d.z/2048.,1.);
   material=floor(col.a*255.+.5);
  }`,shadowProgram);
  shader(gl.FRAGMENT_SHADER,`
  flat in float material;
- void main(){if(material>=2.)discard;}
+ void main(){if(material==2.||material==3.||material==6.)discard;}
  `,shadowProgram);
  gl.linkProgram(shadowProgram);if(!gl.getProgramParameter(shadowProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shadowProgram));
- const shadowCenter=gl.getUniformLocation(shadowProgram,'center'),shadowSpan=gl.getUniformLocation(shadowProgram,'extent');
+ const shadowCenter=gl.getUniformLocation(shadowProgram,'center'),shadowSpan=gl.getUniformLocation(shadowProgram,'extent'),shadowLean=gl.getUniformLocation(shadowProgram,'sunLean');
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
  const uniform=k=>gl.getUniformLocation(program,k),vbo=gl.createBuffer(),loc={};
- for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds'])loc[key]=uniform(key);
+ for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower'])loc[key]=uniform(key);
  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
@@ -262,11 +294,16 @@ function gpuRenderer(surface){
   gl.uniform2f(loc.scale,2*zoom/sx,2*zoom/sy);
   gl.uniform1f(loc.extent,shadowExtent());
   gl.uniform4f(loc.bounds,borderland.left,borderland.top,borderland.width,borderland.height);
-  gl.uniform1f(loc.stamp,animClock);gl.uniform1f(loc.mist,s.weather==='Mist'?1.44:s.weather==='Rain'?.64:.19);
+  const sun=shadowVector(),wet=typeof sky!=='undefined'?sky.wetness||sky.rain:s.weather==='Rain'?1:0;
+  gl.uniform1f(loc.stamp,typeof sky!=='undefined'?sky.t:animClock);
+  gl.uniform1f(loc.mist,s.weather==='Mist'?1.44:.19+.50*wet);
+  gl.uniform1f(loc.wetness,wet);
+  gl.uniform1f(loc.shadowPower,shadowStrength());
+  gl.uniform2f(loc.sunLean,...sun);
   gl.uniform3f(loc.daylight,...lightTint());
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(shadowProgram);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());
+  gl.useProgram(shadowProgram);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
   gl.drawArrays(gl.TRIANGLES,0,data.length/4);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,depth);
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(.52,.62,.61,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -276,7 +313,10 @@ function gpuRenderer(surface){
 function shadowExtent(){
  return Math.max(300,Math.hypot(sx,sy/view3.up)/zoom*.56+210)
 }
+function shadowVector(){return typeof sky!=='undefined'&&sky.lean?sky.lean:[.724,-.322]}
+function shadowStrength(){return typeof sky!=='undefined'?.35+.65*sky.light*(1-(sky.rain||0)*.58):1}
 function lightTint(){
+ if(typeof skyTint==='function')return skyTint();
  let p=((s.clock||0)%10)/10,dawn=Math.pow(Math.cos(Math.PI*p),6);
  if(s.weather==='Mist'||s.weather==='Rain')return [.91,.96,1.04];
  return [1.06+.06*dawn,1.01-.03*dawn,.94-.08*dawn]
@@ -305,16 +345,18 @@ function softRenderer(surface){
   }
   const v=view3,A=v.cos,B=v.sin,U=v.up,T=v.back,offX=cam.x-borderland.left,offY=cam.y-borderland.top,Z=v.z,
    tsX=iw/borderland.width,tsY=ih/borderland.height;
-  const shadowScale=S/(2*shadowExtent()),scale=zoom*u;
+  const shadowScale=S/(2*shadowExtent()),scale=zoom*u,sun=shadowVector(),power=shadowStrength();
+  const wet=typeof sky!=='undefined'?sky.wetness||sky.rain:s.weather==='Rain'?1:0;
+  const stamp=typeof sky!=='undefined'?sky.t:animClock;
   const colors=new Uint32Array(data.buffer);
   pixels.fill(0xffa39a97);shadowZ.fill(-8192);depth.fill(-10000);materials.fill(2);
   for(let pass=0;pass<2;pass++){
    const Wd=pass?w:S,Ht=pass?h:S,zbuf=pass?depth:shadowZ,sc=pass?scale:shadowScale;
-   const px=pass?A:1,py=pass?-B:0,pz=pass?0:.724;
-   const qx=pass?B*U:0,qy=pass?A*U:1,qz=pass?-T:-.322;
+   const px=pass?A:1,py=pass?-B:0,pz=pass?0:sun[0];
+   const qx=pass?B*U:0,qy=pass?A*U:1,qz=pass?-T:sun[1];
    const dx=pass?B*T:0,dy=pass?A*T:0,dz=pass?U:1;
    for(let i=0;i<data.length;i+=12){
-    const col=colors[i+3],mat=col>>>24;if(!pass&&mat>=2)continue;
+    const col=colors[i+3],mat=col>>>24;if(!pass&&(mat===2||mat===3||mat===6))continue;
     let x=data[i]-cam.x,y=data[i+1]-cam.y,z=data[i+2]-Z,
      a=Wd*.5+sc*(x*px+y*py+z*pz),b=Ht*.5+sc*(x*qx+y*qy+z*qz),d=x*dx+y*dy+z*dz;
     x=data[i+4]-cam.x;y=data[i+5]-cam.y;z=data[i+6]-Z;
@@ -365,24 +407,33 @@ function softRenderer(surface){
     if(mat===2)continue;
     const rx=(i-w*.5)*invScale,ry=wx+z*T,z0=z*U-dy*T;
     const px=rx*A+ry*B,py=ry*A-rx*B;
-    let X=(S*.5+(px+z0*.724)*shadowScale)|0,Y=(S*.5+(py-z0*.322)*shadowScale)|0;
+    let X=(S*.5+(px+z0*sun[0])*shadowScale)|0,Y=(S*.5+(py+z0*sun[1])*shadowScale)|0;
     let lit=1;
     if(X>0&&X<S-1&&Y>0&&Y<S-1){
      let at=X+Y*S;
      let limit=z0+2.75;
      lit=1-.25*((shadowZ[at]>limit)+(shadowZ[at+1]>limit)+(shadowZ[at+S]>limit)+(shadowZ[at+S+1]>limit))
     }
-    const m=pixels[idx],shadow=1-lit;
+    const m=pixels[idx],shadow=(1-lit)*power;
     let r=(m&255),g=(m>>8)&255,b=(m>>16)&255;
     if(mat===1){
      let tx=(offX+px)*tsX,ty=(offY+py)*tsY;
      const t=fineTexture?filtered(tx,ty):tex[Math.max(0,Math.min(ih-1,ty|0))*iw+Math.max(0,Math.min(iw-1,tx|0))];
-     r*= (t&255)/255;g*=((t>>8)&255)/255;b*=((t>>16)&255)/255
+     r*= (t&255)/255;g*=((t>>8)&255)/255;b*=((t>>16)&255)/255;
+     const damp=1-.23*wet;r*=damp;g*=damp;b*=damp
+    }else if(mat===4||mat===5||mat===6){
+     // Integer grain on the same world positions keeps fallback foliage
+     // textured as it passes through the view without per-pixel trig.
+     const a=mat===5?((px+py)*1.55)|0:((px+z0*.63)*.72)|0;
+     const b0=mat===5?(z0*.18)|0:((py-z0*.31)*.73)|0;
+     const hash=(Math.imul(a+511,374761393)^Math.imul(b0+733,668265263))>>>0;
+     const mottled=.82+(hash%211)/620,shade=mottled*(1-wet*(mat===5?.18:.10));
+     r*=shade;g*=shade;b*=shade
     }else if(mat===3){
-     const wa=Math.sin((cam.y+py)*.255+animClock*1.75)*Math.cos((cam.x+px)*.19-animClock*.88);
+     const wa=Math.sin((cam.y+py)*.255+stamp*1.75)*Math.cos((cam.x+px)*.19-stamp*.88);
      const shine=wa>.61?(wa-.61)*(wa-.61)*180:0;
      r+=shine*.8;g+=shine;b+=shine*.92
-    }
+    }else if(wet){r*=1-.11*wet;g*=1-.11*wet;b*=1-.11*wet}
     pixels[idx]=0xff000000|(Math.min(255,r*tint[0]*(1-.47*shadow))|0)|((Math.min(255,g*tint[1]*(1-.40*shadow))|0)<<8)|((Math.min(255,b*tint[2]*(1-.28*shadow))|0)<<16)
    }
   }

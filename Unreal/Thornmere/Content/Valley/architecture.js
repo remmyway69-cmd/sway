@@ -278,6 +278,36 @@ const masonry=(()=>{
    if(d&&p>.84){barrel(17,-14,d);barrel(-5,17,d)}
    return
   }
+  if(k==='well'){
+   // Open masonry rim; individual voussoirs surround a dark shaft and water.
+   const n=d===2?18:12,h=10*stage(p,.05,.42);
+   if(!h)return;
+   box(0,0,-1,40,36,3,base);
+   for(let j=0;j<n;j++){
+    let a=j*tau/n,X=Math.cos(a),Y=Math.sin(a);
+    box(X*13.3,Y*13.3,h*.5,8.6,5.8,h,j%3===0?0xbaac90:j%3===1?stone:0x827e70,a+tau*.25);
+    if(p>.26)box(X*13.5,Y*13.5,h,8.9,7,1.8,chalk,a+tau*.25)
+   }
+   if(p>.36)pole(0,0,1,.5,9.4,0x325f72);
+   let q=stage(p,.39,.7),rise=39*q;
+   if(!q)return;
+   for(let x of [-18,18]){
+    box(x,0,rise*.5,3.9,3.9,rise,pine);
+    for(let sign of [-1,1])rod([x,0,rise*.63],[x+sign*3.8,sign*7,rise*.91],.78,oak)
+   }
+   if(p<.72)return;
+   box(0,0,32,41,3.4,3.4,honey);
+   rod([-20,0,24],[20,0,24],2,oak,2,7);
+   const angle=work?t*1.2:0,dx=5*Math.sin(angle),dy=5*Math.cos(angle);
+   rod([20,0,24],[23,dy,24+dx],.8,iron);
+   rod([23,dy,24+dx],[27,dy,24+dx],1.15,honey);
+   let bz=work?13+6*Math.cos(t*.81):15;
+   rod([0,0,26],[0,0,bz+6],.46,linen);
+   pole(0,0,bz,5,3.9,pine);pole(0,0,bz+4.4,.9,4.08,iron);
+   if(p>.84)gable(0,0,38,45,30,13,0x627384,d,0,stage(p,.84,.98));
+   if(d){barrel(-23,13,d);M.gem(21,15,3,3,4,2.6,base,5)}
+   return
+  }
   if(k==='tower'){
    const h=73*stage(p,.21,.64);if(!h)return;
    for(let x of [-1,1])for(let y of [-1,1]){
@@ -324,7 +354,9 @@ const masonry=(()=>{
    wood:[48,29,24,19,0x694132,0xa36642],
    store:[66,35,42,23,verm,0xc1854d],
    barracks:[73,37,38,22,slate,stone],
-   forge:[52,34,29,17,0x4b5156,0x9e6f56]
+   forge:[52,34,29,17,0x4b5156,0x9e6f56],
+   inn:[76,36,37,24,0x7d423c,0xe2bf8b],
+   workshop:[56,33,26,18,0x3d6460,0xc7aa76]
   }[k];
   if(!type)return;
   let [w,l,h,r,col,fill]=type;
@@ -363,6 +395,42 @@ const masonry=(()=>{
     box(24*s,24,10,19,2.82,2.9,oak);
     for(let i=0;i<4;i++)rod([s*(17+4*i),23,0],[s*(17+4*i),26,25+i],.81,iron,.37,5)
    }
+  }else if(k==='inn'){
+   // Half-timbered upper floor; a swinging sign, sheltered ale benches and barrels.
+   box(0,0,h*.57,w+4,l+4,3.2,oak);
+   stack(-23,-9,h+r+10,t,d,work,true);
+   let front=l*.5+13;
+   box(-19,front,2,32,20,3,base);
+   for(let x of [-34,-5])pole(x,front+7,1,18,1.4,pine);
+   gable(-19,front,18,34,25,7,verm,d,0);
+   box(-19,front+2,7,22,8,2.6,honey);box(-19,front+9,4,24,3.6,2.2,oak);
+   for(let x of [-28,-10])rod([x,front+2,2],[x,front+2,6],1.25,pine);
+   barrel(28,front,d);barrel(36,front-9,d);barrel(21,front+9,d);
+   rod([27,l*.5+1,h*.77],[27,l*.5+14,h*.77],1.0,iron);
+   let swing=.6*Math.sin(t*1.6);
+   box(27+swing,l*.5+13,h*.65,9.4,2.2,13.4,oak);
+   // Tiny painted tankard crest on the signboard.
+   box(27+swing,l*.5+14.3,h*.65,5.6,.7,7.3,gilt);
+   box(27+swing+3.9,l*.5+14.4,h*.65,2.2,.7,4.1,honey);
+  }else if(k==='workshop'){
+   // Covered outdoor bench and racks for bows, shafts and wooden shields.
+   const y=23;
+   for(let x of [-27,25])pole(x,y+12,0,23,1.85,pine);
+   quad([-30,18,23],[30,18,23],[30,39,18],[-30,39,18],teal);
+   for(let x of [-22,-5])pole(x,y+7,0,7,1.5,oak);
+   box(-13,y+7,8,26,9,2.8,honey);
+   for(let i=0;i<4;i++){
+    rod([-24+i*6,y+4,10],[-18+i*6,y+12,10],.36,iron,.36,4);
+    if(d)box(-22+i*6,y+12,10,2,3,.91,verm)
+   }
+   for(let j=0;j<4;j++){
+    let x=7+j*5;
+    rod([x,y+3,0],[x,y+6,22],.42,oak,.32,4);
+    rod([x,y+6,22],[x-1.8,y+6,24],.76,iron,.05,3);
+   }
+   const target=(r,col,offset)=>rod([34,y+3+offset,13],[34,y+3.5+offset,13],r,col,r,10);
+   target(9.7,oak,0);target(8.1,linen,.51);target(5.1,verm,1.01);target(2.2,chalk,1.5);
+   for(let i=0;i<3;i++)rod([31,y+3,9+i*3],[44,y+3,9+i*3],.8,honey,.8,4);
   }else if(k==='forge'){
    stack(-16,-4,h+r+16,t,d,work,true);
    box(-16,17,9,17,10,18,ash);box(-16,22,9,12,1,10,work?0xff7120:iron);
@@ -377,14 +445,14 @@ const masonry=(()=>{
  function site(o,z,p,d,t){
   let k=o.k;
   M.base(o.x,o.y,z,0,o.lv>1?1.12:1);
-  if(p<.955){
-   const wide=k==='shrine'||k==='hall',high=k==='mill'||k==='tower';
+  if(p<.955&&k!=='well'){
+   const wide=k==='shrine'||k==='hall'||k==='inn',high=k==='mill'||k==='tower';
    skeleton(wide?92:high?34:57,wide?40:32,high?57:31,high?17:21,p,d)
   }
   finishSite(o,d,t,p)
  }
  function fort(o,z,p,d,t){
-  M.base(o.x,o.y,z,o.cross?tau*.25:0,1);
+  M.base(o.x,o.y,z,o.kind==='ballista'&&Number.isFinite(o.angle)?o.angle:o.cross?tau*.25:0,1);
   if(o.kind==='keg'){
    const h=13*p+.15;pole(0,0,0,h,5.9,verm);
    for(let i of [.15,.8])pole(0,0,i*h,1.45,6.25,iron);
@@ -395,6 +463,70 @@ const masonry=(()=>{
      for(let j=0;j<6;j++)M.gem(2+4*Math.sin(t*23+j),1+4*Math.cos(j*5),h+5+(t*25+j*8)%11,.66,.66,.86,0xffdf74,4)
     }
    }
+  }else if(o.kind==='stonewall'){
+   const max=286,integrity=Math.min(1,(o.hp??max)/max);
+   const lift=stage(p,.03,.28);
+   if(!lift)return;
+   box(0,0,1.2,64,13,3.4,base);
+   // Staggered masonry, contrasting coping stones and alternating battlements.
+   const rows=d===2?4:3;
+   for(let row=0;row<rows;row++){
+    let r=stage(p,.17+row*.13,.39+row*.13);
+    if(!r)continue;
+    const full=6.1*(4/rows),z=2+row*full;
+    for(let j=0;j<8;j++){
+     let h=full*r,seed=(row*17+j*19+Math.round(o.x))&15;
+     if(integrity<.78&&(seed/16)>integrity+.22&&!row)continue;
+     if(integrity<.55&&seed/16>integrity+.2)h*=.27;
+     let x=-28+j*8+(row%2?1.15:0);
+     box(x,0,z+h*.5,7.78,10.8-(row*.35),Math.max(.15,h-.11),[0x9a968c,0x888477,0xb8b2a2,stone][seed%4]);
+    }
+   }
+   const cap=stage(p,.69,.86);
+   if(cap)box(0,0,27,64*cap,12,2.6,chalk);
+   if(p>.84)for(let j=0;j<5;j++){
+    let height=8.2*stage(p,.84+j*.022,.96+j*.009)*((j*7%5)<integrity*5?1:.27),x=-26+j*13;
+    if(height)box(x,0,28+height/2,8.6,13,height,stone);
+    if(height>2)box(x,0,28+height,9.5,13.7,1.7,chalk)
+   }
+  }else if(o.kind==='stakes'){
+   const r=stage(p,.03,.48),integrity=(o.hp??88)/88;
+   if(!r)return;
+   for(let i=0;i<9;i++){
+    if((i*7%9)/9>integrity+.18)continue;
+    const x=-28+i*7,hi=stage(p,.04+i*.044,.35+i*.055),z=19*hi;
+    // Crossed and sharpened timber; alternating slant resists charges.
+    for(let sign of [-1,1]){
+     rod([x,-sign*5,-.5],[x,sign*6,z*.8],1.62,pine,1.35,5);
+     rod([x,sign*6,z*.8],[x,sign*8,z+3*hi],1.35,honey,.08,5);
+    }
+   }
+   box(0,0,7,64*r,4.6,3.8,oak);
+   if(p>.75&&d)for(let j=0;j<7;j++)box(-26+j*8.65,0,8,2,5,4,linen)
+  }else if(o.kind==='ballista'){
+   let rise=stage(p,.04,.48);
+   if(!rise)return;
+   // Wooden cruciform trail, iron-trimmed turntable and elevation frame.
+   box(0,0,2,34*rise,7,4,pine);
+   box(-3,0,2,8,29*rise,4,pine);
+   for(let x of [-13,8])for(let y of [-9,9])rod([x,y,2],[-1,0,13*rise],1.7,oak);
+   pole(-1,0,2,11*rise,4,iron);
+   if(p<.48)return;
+   let height=17,charge=clamp((o.cool||0)/4.2,0,1),recoil=charge>.9?(charge-.9)*34:0;
+   box(-2-recoil,0,height,31,6,4,oak);box(-2-recoil,0,height+2.2,31,1.6,1,iron);
+   for(let a of [-1,1]){
+    rod([3-recoil,0,height],[0-recoil,a*10,height],2.05,honey,1.55,6);
+    rod([0-recoil,a*10,height],[-5-recoil,a*18,height+1.6],1.55,oak,.93,5);
+    rod([-5-recoil,a*18,height+1.6],[-10-recoil,a*22,height+2],.93,honey,.6,5);
+    rod([-10-recoil,a*22,height+2],[-7-charge*8-recoil,0,height+3],.4,linen,.4,3);
+    if(d)for(let j=0;j<3;j++)pole(3-j*.9-recoil,a*(3+j*1.1),height-3+j*.4,4,.95,iron)
+   }
+   if(p>.77&&charge<.9){
+    rod([-11,0,height+3],[16,0,height+3],.72,oak,.65,5);
+    rod([16,0,height+3],[19,0,height+3],1.55,iron,.05,5);
+    if(d)for(let j of [-1,1])box(-8,j*.85,height+3.2,5,.5,1.6,verm)
+   }
+   if(d)for(let x of [-12,-4,4])box(x,-9,6,7,5,2.2,base)
   }else if(o.kind==='bell'){
    let rise=.1+34*stage(p,0,.49);
    for(let x of [-8,8]){

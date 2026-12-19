@@ -1,0 +1,614 @@
+'use strict';
+// Private friend-to-friend cooperative play for the static Pages build.
+// One host owns the simulation. Guests send input and checked strategy orders,
+// not gold, positions, damage, scripts, or arbitrary modifications.
+const NET_VERSION=11,NET_MAX=3,NET_CHUNK=8000,NET_LIMIT=1800000;
+let netState=null,netHits=[],netStamp=0,netDialogBound=false;
+const netGuest=()=>netState?.role==='guest';
+const netSession=()=>!!netState;
+const netCanSave=()=>!netGuest();
+const netRenderStamp=()=>netState?netStamp:0;
+const netNow=()=>typeof performance!=='undefined'?performance.now():Date.now();
+const netOwn=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
+const netName=v=>String(v||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,20)||'Companion';
+const netPos=(p,b)=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=b.left&&p.x<=b.right&&p.y>=b.top&&p.y<=b.bottom;
+const netInt=(n,a=0,b=1e8)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
+const netNonce=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return Array.from(a,n=>n.toString(16).padStart(2,'0')).join('')};
+const netEsc=x=>String(x).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]));
+function netBase64(b){
+ let out='';for(let i=0;i<b.length;i+=8192)out+=String.fromCharCode(...b.subarray(i,i+8192));
+ return btoa(out).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+}
+function netUnbase64(s){return Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0))}
+async function netEncode(type,id,sdp){
+ let data=new TextEncoder().encode(JSON.stringify({v:NET_VERSION,type,id,sdp})),tag='u';
+ if(typeof CompressionStream!=='undefined'){
+  const gz=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  if(gz.length<data.length){data=gz;tag='z'}
+ }
+ return 'TM11-'+tag+netBase64(data)
+}
+async function netDecode(input,expected){
+ let str=String(input||'').trim();
+ const found=str.match(/TM11-([zu])([A-Za-z0-9_-]+)/);
+ if(!found||found[0].length>60000)throw Error('Invalid Thornmere connection code.');
+ let bytes=netUnbase64(found[2]);
+ if(found[1]==='z'){
+  if(typeof DecompressionStream==='undefined')throw Error('Update your browser to read compressed invitations.');
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  let chunks=[],size=0;
+  while(true){const v=await reader.read();if(v.done)break;size+=v.value.length;if(size>90000){await reader.cancel();throw Error('Connection code too large.')}chunks.push(v.value)}
+  bytes=new Uint8Array(size);let i=0;for(const a of chunks){bytes.set(a,i);i+=a.length}
+ }
+ const r=JSON.parse(new TextDecoder().decode(bytes));
+ if(r.v!==NET_VERSION||r.type!==expected||typeof r.id!=='string'||!/^[a-f0-9]{24}$/.test(r.id)||typeof r.sdp!=='string'||r.sdp.length>80000||!r.sdp.startsWith('v=0'))throw Error('Connection code is for the wrong player or game version.');
+ return r
+}
+function netDialog(){return document.getElementById('netDialog')}
+function netShow(msg){if(netState)netState.status=msg;const o=document.getElementById('netStatus');if(o)o.textContent=msg}
+function netSetButton(){
+ const b=document.getElementById('netButton');if(!b)return;
+ if(!netState){b.textContent='Co-op';return}
+ if(netGuest()){b.textContent=netState.ready?'Co-op · Guest':'Co-op · Joining';return}
+ b.textContent='Co-op · '+(1+[...netState.peers.values()].filter(p=>p.open).length)+'/4'
+}
+function netLobby(prefill=''){
+ const d=netDialog();if(!d)return;
+ let body='<header style="position:static;height:auto;display:flex;justify-content:space-between"><small>THORNMERE • PRIVATE CO-OP</small><button class="act" data-net="close">Close ×</button></header><h2 id="netTitle">Gather your warband</h2>';
+ const r=netState;
+ if(!r){
+  body+='<p>Play the same town, build defenses, share armies and explore with up to three friends. The host runs the world and keeps the campaign save. No Discord account or bot is needed.</p><label for="netName">Your player name</label><input id="netName" maxlength="20" value="Player"><div class="actions"><button class="act active" data-net="host">Host this world</button></div><label for="netInput">Or paste a friend’s invite link / offer code</label><textarea id="netInput" spellcheck="false" placeholder="Paste Discord invitation here">'+netEsc(prefill)+'</textarea><div class="actions"><button class="act" data-net="join">Join friend</button></div><p>Direct peer-to-peer connections use standard WebRTC. Some strict networks require a TURN relay; no relay service is bundled. Only share these invitations with people you trust.</p>'
+ }else if(r.role==='host'){
+  const peers=[...r.peers.values()].filter(p=>p.open),pending=r.pending;
+  body+='<div class="netPlayers"><span>'+netEsc(r.name)+' · Host</span>'+peers.map(p=>'<span>'+netEsc(p.name)+' · Connected</span>').join('')+'</div><p>Friends share this world and resources. Guests may build, move armies, explore and fight; the host controls time and save files. Keep this game tab open.</p>';
+  if(pending){
+   if(r.offerCode){
+    const link=netInviteLink(r.offerCode);
+    body+='<label for="netOffer">1. Send your friend this invite link in Discord</label><textarea id="netOffer" readonly spellcheck="false">'+netEsc(link)+'</textarea><div class="actions"><button class="act active" data-net="copyOffer">Copy invite link</button><button class="act" data-net="copyCode">Copy raw code</button></div><label for="netInput">2. Paste their answer code here</label><textarea id="netInput" spellcheck="false" placeholder="TM11-..."></textarea><div class="actions"><button class="act active" data-net="answer">Connect friend</button><button class="act" data-net="cancelInvite">Cancel invitation</button></div>'
+   }else body+='<p>Preparing a direct connection. Gathering network candidates may take several seconds.</p><div class="actions"><button class="act" data-net="cancelInvite">Cancel invitation</button></div>'
+  }else if(peers.length<NET_MAX)body+='<div class="actions"><button class="act active" data-net="invite">Invite a friend</button></div>';
+  else body+='<p>Your four-player warband is full.</p>';
+  for(const p of peers)body+='<div class="actions"><button class="act" data-net="kick:'+p.id+'">Disconnect '+netEsc(p.name)+'</button></div>';
+  body+='<div class="actions"><button class="act" data-net="close">Return to game</button><button class="act" data-net="leave">Close room</button></div>'
+ }else{
+  body+='<p>'+ (r.ready?'You are a guest in your friend’s world. Their computer controls the simulation. Your local game and saves are untouched.':'You are joining a private world. Send the answer code back to the host in Discord, then wait for the host to accept it.')+'</p>';
+  if(r.answerCode&&!r.ready)body+='<label for="netAnswer">Your answer code</label><textarea id="netAnswer" readonly spellcheck="false">'+netEsc(r.answerCode)+'</textarea><div class="actions"><button class="act active" data-net="copyAnswer">Copy answer code</button></div>';
+  if(r.ready)body+='<div class="actions"><button class="act active" data-net="close">Return to game</button></div>';
+  body+='<div class="actions"><button class="act" data-net="leave">Leave co-op & return to my game</button></div>'
+ }
+ body+='<div id="netStatus" role="status">'+netEsc(r?.status||'Ready to host or join.')+'</div>';
+ d.innerHTML=body;
+ if(!d.open)d.showModal();
+ if(!netDialogBound){netDialogBound=true;d.addEventListener('click',e=>{const b=e.target.closest('[data-net]');if(b){e.preventDefault();netLobbyAction(b.dataset.net)}})}
+ keys={};
+}
+function netRefreshLobby(){if(netDialog()?.open)netLobby();netSetButton()}
+function netClose(){const d=netDialog();if(d?.open)d.close()}
+function netInviteLink(code){
+ if(typeof location==='undefined')return code;
+ const u=new URL(location.href);u.searchParams.set('v',String(NET_VERSION));u.hash='join='+code;return u.href
+}
+async function netCopy(value,field){
+ try{if(navigator.clipboard){await navigator.clipboard.writeText(value);netShow('Copied. Send it privately in Discord.');return}}catch(_){}
+ const e=document.getElementById(field);if(e){e.focus();e.select();try{if(document.execCommand('copy')){netShow('Copied. Send it privately in Discord.');return}}catch(_){}}
+ netShow('Select and copy the code with Ctrl+C, then paste into Discord.')
+}
+async function netLobbyAction(action){
+ try{
+  if(action==='close'){netClose();return}
+  if(action==='host'){
+   if(typeof RTCPeerConnection==='undefined')throw Error('WebRTC unavailable in this browser. Use desktop Chrome, Edge or Firefox.');
+   netState={role:'host',name:netName(document.getElementById('netName')?.value),peers:new Map(),pending:null,offerCode:'',status:'Room ready. Preparing the first invitation…',world:s,epoch:1,lastState:0,lastPose:0,fx:[],fxSeq:0};
+   netRefreshLobby();await netOffer();return
+  }
+  if(action==='invite'){await netOffer();return}
+  if(action==='cancelInvite'){
+   if(netState?.pending){netDropHost(netState.pending);netState.status='Invitation canceled.';netRefreshLobby()}return
+  }
+  if(action==='join'){const name=netName(document.getElementById('netName')?.value),code=document.getElementById('netInput')?.value;await netJoin(name,code);return}
+  if(action==='answer'){await netAccept(document.getElementById('netInput')?.value);return}
+  if(action==='leave'){netLeave();return}
+  if(action==='copyOffer'){await netCopy(netInviteLink(netState.offerCode),'netOffer');return}
+  if(action==='copyCode'){await netCopy(netState.offerCode,'netOffer');return}
+  if(action==='copyAnswer'){await netCopy(netState.answerCode,'netAnswer');return}
+  if(action.startsWith('kick:')){const p=netState?.peers.get(action.slice(5));if(p){netDropHost(p);netState.status='Companion disconnected.';netRefreshLobby()}return}
+ }catch(err){netShow(err.message||'Could not create a direct connection.')}
+}
+function netNewPeerConnection(){
+ if(typeof RTCPeerConnection==='undefined')throw Error('WebRTC unavailable in this browser.');
+ // STUN discovers public endpoints; it is not a game server or TURN relay.
+ return new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}],iceCandidatePoolSize:1})
+}
+async function netGather(pc){
+ if(pc.iceGatheringState==='complete')return;
+ await new Promise(resolve=>{
+  let timer;
+  function done(){clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',change);resolve()}
+  function change(){if(pc.iceGatheringState==='complete')done()}
+  pc.addEventListener('icegatheringstatechange',change);timer=setTimeout(done,8500);change()
+ })
+}
+function netSend(p,m){
+ const dc=p?.dc;if(!dc||dc.readyState!=='open')return false;
+ let data;try{data=JSON.stringify(m);if(data.length>30000||dc.bufferedAmount>1000000)return false;dc.send(data);return true}catch(_){return false}
+}
+function netSendParts(p,raw,epoch){
+ if(raw.length>NET_LIMIT||!p.dc||p.dc.bufferedAmount>350000)return;
+ const total=Math.ceil(raw.length/NET_CHUNK),seq=++p.sequence;
+ for(let i=0;i<total;i++)if(!netSend(p,{t:'part',seq,i,total,epoch,data:raw.slice(i*NET_CHUNK,(i+1)*NET_CHUNK)}))return
+}
+function netMakePeer(id,pc){
+ return {id,pc,dc:null,name:'Companion',open:false,h:null,act:null,input:{x:0,y:0,fast:false,at:0},time:0,sequence:0,rxAt:0,rxCount:0}
+}
+function netSpawnHero(index){
+ const h=newTraveller();h.x=keep.x+90+(index%2)*28;h.y=keep.y+80+Math.floor(index/2)*32;h.style=(index+1)%4;h.netHero=true;h.heading=0;
+ h.visited=s.hero.visited;return h
+}
+function netBindPeer(p,dc,room){
+ p.dc=dc;
+ dc.onopen=()=>{
+  if(netState!==room){dc.close();return}
+  if(p.open)return;p.open=true;
+  if(room.role==='host'){
+   room.pending=null;room.offerCode='';p.h=netSpawnHero([...room.peers.values()].indexOf(p));
+   room.lastState=0;room.status='Companion connected. You can invite another friend.';netNotify('A companion joined your world.');
+   netSend(p,{t:'welcome',v:NET_VERSION,id:p.id,name:room.name});netBroadcastState(true)
+  }else{
+   room.status='Secure peer link established. Receiving the host world…';
+   netSend(p,{t:'hello',v:NET_VERSION,name:room.name})
+  }
+  netRefreshLobby()
+ };
+ dc.onmessage=e=>{
+  if(netState!==room||typeof e.data!=='string'||e.data.length>30000)return;
+  try{const m=JSON.parse(e.data);if(!m||typeof m.t!=='string')return;
+   if(room.role==='host')netReceiveHost(room,p,m);else netReceiveGuest(room,p,m)
+  }catch(err){console.warn('Ignored co-op message',err?.message)}
+ };
+ dc.onclose=()=>netPeerLost(room,p,'Connection closed.');
+ dc.onerror=()=>netPeerLost(room,p,'Direct connection error.');
+ p.pc.onconnectionstatechange=()=>{
+  const state=p.pc.connectionState;
+  if(state==='failed'||state==='closed')netPeerLost(room,p,'Direct connection failed. A restrictive network may need a TURN relay.');
+  else if(state==='disconnected'&&netState===room)netShow('Connection interrupted. WebRTC is attempting to reconnect…')
+ }
+}
+function netNotify(t){if(typeof note==='function')note(t)}
+async function netOffer(){
+ const room=netState;
+ if(room?.role!=='host'||room.pending)return;
+ if(room.peers.size>=NET_MAX)throw Error('The room is full.');
+ const id=netNonce(),pc=netNewPeerConnection(),peer=netMakePeer(id,pc);
+ room.peers.set(id,peer);room.pending=peer;room.offerCode='';room.status='Gathering connection candidates…';
+ netBindPeer(peer,pc.createDataChannel('thornmere-'+NET_VERSION,{ordered:true}),room);netRefreshLobby();
+ try{
+  await pc.setLocalDescription(await pc.createOffer());await netGather(pc);
+  if(netState!==room||room.pending!==peer)return;
+  room.offerCode=await netEncode('offer',id,pc.localDescription.sdp);
+  room.status='Send the invite to one friend, then paste their answer code.';
+  netRefreshLobby()
+ }catch(err){if(netState===room&&room.pending===peer){netDropHost(peer);room.status='Could not generate invite: '+err.message;netRefreshLobby()}}
+}
+async function netAccept(code){
+ const room=netState,p=room?.pending;if(!p)throw Error('Create an invitation first.');
+ const d=await netDecode(code,'answer');
+ if(netState!==room||room.pending!==p)return;
+ if(d.id!==p.id)throw Error('This answer belongs to a different invitation.');
+ await p.pc.setRemoteDescription({type:'answer',sdp:d.sdp});
+ if(!p.open)netShow('Answer accepted. Connecting directly…');
+ if(!p.open)setTimeout(()=>{if(netState===room&&room.pending===p&&!p.open)netShow('Still connecting. Both players must keep the page open. Strict NAT or firewalls may need a TURN relay.')},15000)
+}
+async function netJoin(name,code){
+ if(netState)throw Error('Leave your current co-op room before joining another.');
+ const d=await netDecode(code,'offer'),pc=netNewPeerConnection(),p=netMakePeer(d.id,pc);
+ const room={role:'guest',name,peer:p,id:d.id,status:'Gathering your connection candidates…',ready:false,backup:JSON.stringify(s),backupPaused:paused,backupSpeed:speed,backupStored:stored,
+  avatarMap:new Map(),epoch:0,lastInput:0,incoming:null,lastFx:0,inputSeq:0,answerCode:'',worldPaused:true,worldSpeed:1};
+ netState=room;paused=true;keys={};
+ netRefreshLobby();pc.ondatachannel=e=>netBindPeer(p,e.channel,room);
+ pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))netPeerLost(room,p,'Direct connection failed. A restrictive network may need a TURN relay.')};
+ try{
+  await pc.setRemoteDescription({type:'offer',sdp:d.sdp});await pc.setLocalDescription(await pc.createAnswer());await netGather(pc);
+  if(netState!==room)return;
+  room.answerCode=await netEncode('answer',d.id,pc.localDescription.sdp);
+  room.status='Copy your answer and send it to the host. Waiting for them to accept.';
+  netRefreshLobby()
+ }catch(err){if(netState===room){netLeave(false);netLobby();netShow('Could not join: '+err.message)}}
+}
+function netDropHost(p){
+ const r=netState;if(r?.role!=='host')return;
+ r.peers.delete(p.id);if(r.pending===p){r.pending=null;r.offerCode=''}
+ p.open=false;
+ try{p.dc?.close();p.pc.close()}catch(_){}
+ netStamp++
+}
+function netPeerLost(room,p,msg){
+ if(netState!==room||p.closed)return;
+ p.closed=true;
+ if(room.role==='host'){if(!room.peers.has(p.id))return;netDropHost(p);room.status=msg;netNotify(msg);netRefreshLobby()}
+ else{
+  room.ready=false;room.status=msg+' Leave co-op to restore your local world.';paused=true;keys={};netNotify(msg);netLobby()
+ }
+}
+function netLeave(show=true){
+ const room=netState;if(!room)return;
+ netState=null;netHits.length=0;netStamp++;keys={};
+ if(room.role==='host'){
+  for(const p of room.peers.values())try{netSend(p,{t:'bye'});p.dc?.close();p.pc.close()}catch(_){}
+  netNotify('Co-op room closed.')
+ }else{
+  try{room.peer.dc?.close();room.peer.pc.close()}catch(_){}
+  // Guest never commits a host snapshot into their normal save slots.
+  enter(JSON.parse(room.backup));paused=room.backupPaused;speed=room.backupSpeed;stored=room.backupStored;refresh(true);
+  netNotify('Your local world has been restored.')
+ }
+ netSetButton();if(show)netClose()
+}
+function netReady(){
+ netSetButton();
+ const match=(location.hash||'').match(/(?:^#|&)join=(TM11-[zu][A-Za-z0-9_-]+)/);
+ if(match){
+  const link=match[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+  netLobby(link);netShow('Invitation loaded. Enter your name and choose Join friend.')
+ }
+}
+function netHeroPose(h){
+ return {x:h.x,y:h.y,z:h.z||0,vz:h.vz||0,vx:h.vx||0,vy:h.vy||0,heading:h.heading||0,energy:h.energy,phase:h.phase||0,
+  stepping:!!h.stepping,running:!!h.running,mounted:!!h.mounted,style:h.style||0,weapon:h.weapon||'sword',ground:h.ground||'Road',target:h.target??0}
+}
+function netActPose(a){return a?{kind:a.kind,time:a.time,duration:a.duration}:null}
+function netAvatars(room){
+ const a=[{id:'host',name:room.name,h:netHeroPose(s.hero),act:netActPose(heroAct)}];
+ for(const p of room.peers.values())if(p.open&&p.h)a.push({id:p.id,name:p.name,h:netHeroPose(p.h),act:netActPose(p.act)});
+ return a
+}
+function netBroadcastState(force=false){
+ const r=netState;if(r?.role!=='host')return;
+ const ps=[...r.peers.values()].filter(p=>p.open);
+ if(!ps.length)return;
+ const now=netNow();
+ if(!force&&now-r.lastState<250)return;
+ r.lastState=now;
+ const raw=JSON.stringify({v:NET_VERSION,epoch:r.epoch,world:s,paused:!!(paused||modal||oldCam),speed,avatars:netAvatars(r),fx:r.fx.slice(-32),fxSeq:r.fxSeq});
+ for(const p of ps)netSendParts(p,raw,r.epoch)
+}
+function netCombatFX(a,b,n){
+ const r=netState;if(r?.role!=='host')return;
+ const event={seq:++r.fxSeq,aid:a.id||0,bid:b?.id||0,x:a.x,y:a.y,bx:b?.x,by:b?.y,n:Math.max(0,Math.floor(n||0)),event:a.event||'',kind:a.k||a.kind||'',weapon:a.weapon||'',hero:!!(a===s.hero||a.netHero),type:a.type||''};
+ r.fx.push(event);if(r.fx.length>64)r.fx.shift()
+}
+// State packets arrive only from the host selected via the invitation. Reject
+// unsafe markup and unexpected object prototype keys before data reaches UI.
+function netSafeParse(raw){
+ if(typeof raw!=='string'||raw.length>NET_LIMIT)throw Error('World packet too large.');
+ return JSON.parse(raw,(k,v)=>{
+  if(k==='__proto__'||k==='constructor'||k==='prototype'||/[<>]/.test(k)||typeof v==='string'&&(/[<>]/.test(v)||v.length>20000)||typeof v==='number'&&!Number.isFinite(v))throw Error('Unsafe world packet');
+  return v
+ })
+}
+function netValidateWorld(g){
+ if(!g||g.schema!==3||!g.hero||!g.inv||!netInt(g.day,1,1e8)||!Number.isFinite(g.clock)||!netInt(g.pop,0,100000)||!netPos(g.hero,borderland)||!Array.isArray(g.sites)||g.sites.length===0||g.sites.length>3000||g.sites[0].k!=='hall')return false;
+ if(!Array.isArray(g.army)||g.army.length>32||!Array.isArray(g.foes)||g.foes.length>120||!Array.isArray(g.forts)||g.forts.length>160||!Array.isArray(g.hero.visited)||g.hero.visited.length>100)return false;
+ if(!Object.keys(resources).every(k=>Number.isFinite(g.inv[k])&&g.inv[k]>=0))return false;
+ if(!['Clear','Rain','Mist','Frost','Snow'].includes(g.weather))return false;
+ if(!g.sites.every(o=>netPos(o,borderland)&&netInt(o.id,1)&&netOwn(plans,o.k)))return false;
+ if(!g.forts.every(o=>netPos(o,borderland)&&netInt(o.id,1)&&netOwn(works,o.kind)))return false;
+ return [...g.army,...g.foes].every(o=>netPos(o,borderland)&&netInt(o.id,1)&&netInt(o.n,0,100)&&['Pikes','Bows','Axes'].includes(o.type))
+}
+function netReconcile(old,list){
+ const map=new Map((old||[]).map(o=>[o.id,o]));
+ return list.map(n=>{const o=map.get(n.id);if(!o)return n;for(const k of Object.keys(o))if(!netOwn(n,k))delete o[k];return Object.assign(o,n)})
+}
+function netLandKey(g){return g.sites.map(o=>[o.id,o.lv,!!o.breaking]).join(';')+'|'+g.forts.map(f=>f.id+':'+!!f.open).join(';')+'|'+(g.scars||[]).length+'|'+(g.remains||[]).length+'|'+(g.camps||[]).map(c=>c.state).join(',')}
+function netReceiveGuest(room,p,m){
+ if(m.t==='bye'){netPeerLost(room,p,'The host closed the room.');return}
+ if(m.t==='result'){netNotify(String(m.text||'').slice(0,180));return}
+ if(m.t==='welcome'){if(m.v!==NET_VERSION||m.id!==room.id)return;room.status='Receiving the host world…';return}
+ if(m.t==='poses'&&room.ready&&m.epoch===room.epoch){netApplyAvatars(room,m.avatars,false);return}
+ if(m.t!=='part'||!netInt(m.seq,1)||!netInt(m.i,0,NET_LIMIT/NET_CHUNK)||!netInt(m.total,1,Math.ceil(NET_LIMIT/NET_CHUNK))||m.i>=m.total||typeof m.data!=='string'||m.data.length>NET_CHUNK||!netInt(m.epoch,1))return;
+ if(m.i===0)room.incoming={seq:m.seq,total:m.total,parts:[],epoch:m.epoch};
+ const q=room.incoming;
+ if(!q||q.seq!==m.seq||q.total!==m.total||q.parts.length!==m.i||q.epoch!==m.epoch){room.incoming=null;return}
+ q.parts.push(m.data);
+ if(q.parts.length===q.total){
+  room.incoming=null;
+  const packet=netSafeParse(q.parts.join(''));
+  if(packet.v===NET_VERSION&&packet.epoch===q.epoch&&netValidateWorld(packet.world))netApplySnapshot(room,packet)
+ }
+}
+function netValidPose(a){
+ return a&&typeof a.id==='string'&&(a.id==='host'||/^[a-f0-9]{24}$/.test(a.id))&&netPos(a.h,borderland)&&Number.isFinite(a.h.heading)&&Number.isFinite(a.h.energy)&&Number.isFinite(a.h.z)&&a.h.z>=0&&a.h.z<=300&&Number.isFinite(a.h.phase)&&Number.isFinite(a.h.vx)&&Number.isFinite(a.h.vy)&&Number.isFinite(a.h.vz)&&netInt(a.h.style,0,3)
+}
+function netApplyAvatars(room,list,snap){
+ if(!Array.isArray(list)||list.length<1||list.length>4||!list.every(netValidPose))return;
+ const seen=new Set();
+ for(const a of list){
+  seen.add(a.id);let e=room.avatarMap.get(a.id);
+  const h=netHeroPose(a.h),act=a.act&&['attack','spearAttack','bowAttack','axeAttack','loot'].includes(a.act.kind)&&Number.isFinite(a.act.time)&&Number.isFinite(a.act.duration)&&a.act.duration>.1&&a.act.duration<3?{kind:a.act.kind,time:clamp(a.act.time,0,a.act.duration),duration:a.act.duration}:null;
+  h.weapon=['sword','spear','bow','axe'].includes(h.weapon)?h.weapon:'sword';h.ground=['Road','Grass','Sand','Snow','Mud','Heather'].includes(h.ground)?h.ground:'Road';
+  if(!e){e={name:netName(a.name),current:{...h},goal:h,act};room.avatarMap.set(a.id,e)}
+  e.name=netName(a.name);e.goal=h;e.act=act;
+  if(snap||Math.hypot(e.current.x-h.x,e.current.y-h.y)>300)Object.assign(e.current,h)
+ }
+ for(const id of room.avatarMap.keys())if(!seen.has(id))room.avatarMap.delete(id);
+ const mine=room.avatarMap.get(room.id);
+ if(mine&&snap){const target=s.hero?.target;Object.assign(s.hero,mine.current);if(target!==undefined)s.hero.target=target}
+ netStamp++
+}
+function netApplySnapshot(room,packet){
+ const world=packet.world,claimed=world.hero.visited.slice(),first=!room.ready||room.epoch!==packet.epoch;
+ room.worldPaused=!!packet.paused;room.worldSpeed=[1,2,4].includes(packet.speed)?packet.speed:1;
+ if(first){
+  room.epoch=packet.epoch;room.avatarMap.clear();room.lastFx=packet.fxSeq||0;
+  enter(world);room.ready=true;oldCam=null;openModal('');paused=room.worldPaused;speed=room.worldSpeed;
+  netApplyAvatars(room,packet.avatars,true);
+  if(packet.avatars?.some(a=>a.id===room.id)) {
+   const p=s.hero;center(p,4.3);
+   startWalk();paused=room.worldPaused;speed=room.worldSpeed
+  }
+  room.status='Connected to your friend. The host owns this world. F explores / returns to strategy.';netSetButton();
+  netClose();netNotify('Co-op connected · F to explore or return to strategy')
+ }else{
+  const oldLand=netLandKey(s),oldHero=s.hero;
+  const oldEntities=new Map([...s.army,...s.foes,...s.forts,...s.sites].map(o=>[o.id,o]));
+  const oldLog=s.log?.[0]?.t,oldDay=s.day,oldHall=s.hall;
+  for(const key of ['sites','army','foes','forts','camps'])if(Array.isArray(world[key]))world[key]=netReconcile(s[key],world[key]);
+  world.hero=oldHero;
+  oldHero.visited=claimed;
+  for(const k of Object.keys(s))if(!netOwn(world,k))delete s[k];
+  Object.assign(s,world);
+  if(netLandKey(s)!==oldLand){dirty=true;landStamp=''}
+  if(unitID&&!s.army.some(b=>b.id===unitID))unitID=0;
+  if(plotID&&!s.sites.some(b=>b.id===plotID))plotID=0;
+  netApplyAvatars(room,packet.avatars,false);
+  netReplayFX(room,packet.fx,oldEntities);
+  if(oldLog!==s.log?.[0]?.t||oldDay!==s.day||oldHall!==s.hall)refresh()
+ }
+ paused=room.worldPaused;speed=room.worldSpeed;
+ // Refresh resource values at snapshot cadence; avoid replacing active menus.
+ if(first)refresh(true);else {
+  for(const k of Object.keys(resources))el('v'+k).textContent=s.inv[k];
+  el('vfolk').textContent=s.pop;el('vmood').textContent=s.mood+'%';
+  el('tempo').textContent=paused?'Paused · host':speed+'× · host';
+  if(typeof drawPanel==='function'&&panel&&!el('panel').matches(':hover')&&!modal&&netNow()-(room.lastPanel||0)>1000){room.lastPanel=netNow();drawPanel()}
+ }
+}
+function netReplayFX(r,list,oldEntities){
+ if(!Array.isArray(list))return;
+ for(const e of list){
+  if(!e||!netInt(e.seq,1)||e.seq<=r.lastFx)continue;r.lastFx=e.seq;
+  if(e.event&&netPos(e,borderland)){if(['blast','crash','wood','arrowhit','steel','hammer','break'].includes(e.event))burst(e.x,e.y,e.event);continue}
+  const a=e.hero&&netPos(e,borderland)?{netHero:true,weapon:e.weapon,x:e.x,y:e.y}:oldEntities.get(e.aid),b=oldEntities.get(e.bid);
+  if(b&&a&&netInt(e.n,0,100)){try{combatFX(a,b,e.n)}catch(_){}}
+  else if(Number.isFinite(e.bx)&&Number.isFinite(e.by)&&netPos({x:e.bx,y:e.by},borderland)){burst(e.bx,e.by,e.type==='Bows'?'arrowhit':'steel')}
+ }
+}
+function netReceiveHost(room,p,m){
+ if(!p.open)return;
+ const now=netNow();if(now-p.rxAt>=1000){p.rxAt=now;p.rxCount=0}
+ if(++p.rxCount>45)return;
+ if(m.t==='hello'&&m.v===NET_VERSION&&!p.named){p.named=true;p.name=netName(m.name);room.status=p.name+' connected.';netRefreshLobby();return}
+ if(m.t==='input'){
+  if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.abs(m.x)>1.5||Math.abs(m.y)>1.5)return;
+  p.input={x:clamp(m.x,-1,1),y:clamp(m.y,-1,1),fast:m.fast===true,at:now};return
+ }
+ if(m.t==='act'){if(now-(p.lastAction||-1000)<100)return;p.lastAction=now;const err=netRemoteAction(p,m);if(err)netSend(p,{t:'result',text:err});return}
+ if(m.t==='order'){
+  if(now-(p.lastOrder||-1000)<160)return;p.lastOrder=now;const err=netOrder(p,m);netSend(p,{t:'result',text:err||'Order accepted by host.'});if(!err){check(s);refresh();netBroadcastState(true)}
+ }
+}
+function netRemoteAction(p,m){
+ const h=p.h;if(!h||s.over||s.realm?.finished||s.battle&&s.victory)return 'The current realm is not active.';
+ if(m.action==='heraldry'){h.style=((h.style||0)+1)%4;return ''}
+ if(m.action==='weapon'){if(p.act)return 'Finish the attack first.';if(typeof setHeroWeapon!=='function')return 'Weapon selection unavailable.';return setHeroWeapon(h,typeof m.arg==='string'?m.arg:'')?'':'Unknown weapon.'}
+ if(paused||modal||oldCam)return 'The host has paused the world.';
+ if(p.act||h.z||h.vz)return 'Finish the current movement or action.';
+ if(m.action==='mount'){h.mounted=!h.mounted;return ''}
+ if(m.action==='jump'){return vault(h)?'':'Not ready to jump.'}
+ if(m.action==='strike'){
+  const w=typeof weaponSpec==='function'?weaponSpec(h):{range:50,cost:10,duration:.706,contact:.54,clip:'attack',foley:'swish',damage:13};
+  if(h.energy<w.cost)return 'Rest to regain stamina.';
+  const aim=netPos(m.aim,borderland)?m.aim:s.foes.filter(b=>dist(b,h)<w.range+75).sort((a,b)=>dist(a,h)-dist(b,h))[0];
+  h.energy-=w.cost;h.mounted=false;h.vx=h.vy=0;h.stepping=false;if(aim)h.heading=headingTo(h,aim);
+  p.act={kind:w.clip,time:0,duration:w.duration,contact:w.contact,damage:w.damage,range:w.range,resolved:false,weapon:w.id||'sword'};
+  if(w.id!=='bow'&&typeof foley==='function')foley(w.foley||'swish',h.x,h.y);return ''
+ }
+ if(m.action==='claim'){
+  h.visited=s.hero.visited;
+  const chest=s.caches?.filter(c=>dist(c,h)<31).sort((a,b)=>dist(a,h)-dist(b,h))[0],post=!chest?waypostAt(h):null;
+  if(!chest&&(!post||h.visited.includes(post.id)))return 'Move beside an unclaimed chest or landmark.';
+  h.mounted=false;h.vx=h.vy=0;h.stepping=false;h.heading=headingTo(h,chest||post);
+  p.act={kind:'loot',time:0,duration:1.18,contact:.54,resolved:false,chest,post};return ''
+ }
+ return 'Unknown player action.'
+}
+function netTickRemote(p,dt){
+ const h=p.h;if(!h)return;h.visited=s.hero.visited;
+ if(!p.act){
+  const input=netNow()-p.input.at<750?p.input:{x:0,y:0,fast:false};
+  const event=travelTick(h,input,{sites:s.sites,weather:s.weather,near:allTerrain,roads:segments,forts:s.forts,paths:paths3},dt);
+  if(event&&typeof footfall==='function'&&typeof cam!=='undefined'&&dist(h,cam)<250)footfall(event,h);
+  return
+ }
+ const a=p.act;a.time+=dt;
+ if(!a.resolved&&a.time>=a.duration*a.contact){
+  a.resolved=true;
+  if(a.kind==='loot'){
+   if(a.chest&&s.caches.includes(a.chest)&&dist(h,a.chest)<31){
+    const reward=a.chest.spoils?{gold:8,gear:2}:{gold:6};
+    change(s,reward);s.caches.splice(s.caches.indexOf(a.chest),1);log(s,p.name+' salvaged · '+costs(reward));burst(a.chest.x,a.chest.y,'coins');netNotify(p.name+' found supplies.')
+   }else if(a.post&&dist(h,a.post)<115&&!h.visited.includes(a.post.id)){
+    // Visit uses the same shared world, inventory and once-only claim list.
+    const main=s.hero;s.hero=h;try{const err=visitPost(s);if(err)netSend(p,{t:'result',text:err})}finally{s.hero=main}
+    netNotify(p.name+' discovered '+a.post.name);netSend(p,{t:'result',text:'Discovered '+a.post.name+' · shared supplies earned'})
+   }
+  }else{
+   let target=typeof getWeaponTarget==='function'?getWeaponTarget(h):s.foes.filter(g=>dist(h,g)<=a.range&&Math.cos(headingTo(h,g)-(h.heading||0))>.29).sort((a,b)=>dist(h,a)-dist(h,b))[0];
+   if(target&&target.n>0)netHits.push({hero:{...h,netHero:true},id:target.id,damage:a.damage})
+  }
+ }
+ if(a.time>=a.duration)p.act=null
+}
+function netOrder(p,m){
+ if(s.over||s.realm?.ready||s.realm?.finished||s.battle&&s.victory)return 'The world is not accepting new orders.';
+ const action=m.action,arg=m.arg,id=m.id;
+ const unit=netInt(id)?s.army.find(a=>a.id===id):null,b=netInt(id)?s.sites.find(a=>a.id===id):null,f=netInt(id)?s.forts.find(a=>a.id===id):null;
+ if(action==='build'){
+  if(typeof arg!=='string'||arg==='hall'||!netOwn(plans,arg)||!netPos(m.point,borderland))return 'Invalid building location or plan.';
+  const q=m.point;if([...netState.peers.values()].some(p=>p.h&&dist(p.h,q)<77))return 'Move companions clear of this plot.';
+  const fail=build(s,arg,q.x,q.y);if(!fail){clearTrees(q.x,q.y,90);dirty=true;foley('hammer',q.x,q.y)}return fail
+ }
+ if(action==='fort'){
+  if(!netOwn(works,arg)||!netPos(m.a,borderland)||!netPos(m.b,borderland))return 'Invalid defensive plan.';
+  const parts=fortLine(arg,m.a,m.b,m.cross===true);
+  if(parts.some(f=>[...netState.peers.values()].some(p=>p.h&&wallGap(p.h,f)<11)))return 'Move companions clear of the building site.';
+  const fail=erect(s,parts);if(!fail){for(const f of parts)clearTrees(f.x,f.y,34);dirty=true;foley('hammer',m.b.x,m.b.y)}return fail
+ }
+ if(action==='move'){
+  if(!unit||!netPos(m.point,borderland))return 'Select a friendly company and a valid destination.';
+  const q=m.point,c=campAt(s,q.x,q.y,120);
+  if(c&&c.state!=='captured')return orderCampRaid(s,c.id,unit.id);
+  if(wet(q.x,q.y)&&!bridge(q.y))return 'Choose dry land beyond the ford.';
+  if(unit.raidCamp!==undefined){const fail=recallCampRaid(s,unit.id);if(fail)return fail}
+  unit.to={x:q.x,y:q.y};return ''
+ }
+ if(action==='npcWork')return typeof assignNPCOrder==='function'&&netInt(id,0,479)&&netInt(m.site,0)?assignNPCOrder(s,id,m.site):'Invalid worker order.';
+ if(action==='raidGo')return unit&&netInt(arg,0,1000)?orderCampRaid(s,arg,unit.id):'Select a friendly company and camp.';
+ if(action==='raidRecall')return unit?recallCampRaid(s,unit.id):'Select a friendly company.';
+ if(action==='raise')return ['Pikes','Bows','Axes'].includes(arg)?muster(s,arg):'Invalid company type.';
+ if(action==='stance'){if(!unit||!['Guard','Advance','Hold'].includes(arg))return 'Invalid unit or stance.';unit.stance=arg;unit.to=null;return ''}
+ if(action==='shape'){if(!unit||!['Line','Square','Ranks'].includes(arg))return 'Invalid unit or formation.';unit.shape=arg;return ''}
+ if(action==='refill'){
+  if(!unit||!can(s,{gear:5,gold:8})||unit.n>=unit.max||spare(s)<1)return 'Requires casualties, 5 arms, 8 crowns and a free worker.';
+  unit.n=Math.min(unit.n+5,unit.max);unit.grit=100;change(s,{gear:5,gold:8},-1);assign(s);return ''
+ }
+ if(action==='upgrade')return b?upgrade(s,b):'Select a building.';
+ if(action==='toggle'){const plot=s.sites.find(o=>o.id===arg);if(!plot)return 'Select a building.';plot.open=!plot.open;assign(s);return ''}
+ if(action==='confirmremove'){if(!b||b.k==='hall'||!dismantle(s,b))return 'This building cannot be dismantled.';dirty=true;return ''}
+ if(action==='buy'||action==='sell')return ['wood','grain','food','stone','iron','gear'].includes(arg)?trade(s,arg,action==='buy'):'Invalid commodity.';
+ if(action==='fixFort'||action==='useFort'||action==='removeFort'){
+  if(!f)return 'Select a defence.';
+  const fail=operate(s,f,action==='fixFort'?'repair':action==='removeFort'?'salvage':'use');if(!fail){dirty=true;landStamp='';if(action==='removeFort')burst(f.x,f.y,'break');else foley(action==='fixFort'?'hammer':f.kind==='bell'?'peal':f.kind==='keg'?'fuse':'wood',f.x,f.y)}return fail
+ }
+ if(action==='repair'){
+  if(s.hall===100)return 'The hall is already sound';
+  if(s.inv.stone<8)return 'Repairs require 8 stone';
+  s.hall=Math.min(100,s.hall+35);s.inv.stone-=8;return ''
+ }
+ return 'Only the host may issue this order.'
+}
+function netGuestSend(m){
+ if(!netState?.ready||!netSend(netState.peer,m)){netNotify('Not connected to the host.');return false}
+ return true
+}
+function netIssue(key){
+ if(key==='multiplayer'){netLobby();return true}
+ const r=netState;if(!r)return false;
+ const [cmd,arg,arg2]=key.split(':');
+ if(r.role==='host'){
+  if(['load','start','long','resetRealm','dynasty','importNow','importFile'].includes(cmd)){netNotify('Close the co-op room before replacing the current world.');return true}
+  return false
+ }
+ if(cmd==='resume'&&(s.over||s.realm?.ready||s.battle&&s.victory)){openModal('');return true}
+ if(['skyToggle','skyZone','multiplayer','turnL','turnR','pitch','hud','home','alert','in','out','unpin','focusNpc','survey','goHall','back','menu','resume','sound','music','musicQuick','nature','realm','build','ledger','council','army','raids','chronicle','help','writ','tab','marker','select','find','sort','view','raidFocus','raidRegion','raidSelect','unitFocus','buildTab','fortify','place','rotate','remove','npcTalk','npcAssign'].includes(cmd))return false;
+ if(!r.ready){netNotify('Wait for the host connection.');return true}
+ if(cmd==='wander'||cmd==='goWalk'){
+  if(cmd==='goWalk')openModal('');
+  if(exploring&&cmd==='wander')endWalk();else{startWalk();paused=r.worldPaused;speed=r.worldSpeed;walkHint()}return true
+ }
+ if(['mount','jump','claim','strike','heraldry','weapon'].includes(cmd)){
+  if(cmd!=='heraldry'&&cmd!=='weapon'&&!exploring){netNotify('Press F to explore first.');return true}
+  netGuestSend({t:'act',action:cmd,arg});if(cmd==='heraldry'&&!exploring){startWalk();paused=r.worldPaused;speed=r.worldSpeed}return true
+ }
+ if(cmd==='npcWork'){netGuestSend({t:'order',action:cmd,id:Number(arg),site:Number(arg2)});return true}
+ if(['raidGo','raidRecall','raise','stance','shape','refill','upgrade','toggle','confirmremove','buy','sell','fixFort','useFort','removeFort','repair'].includes(cmd)){
+  const id=cmd==='raidRecall'?Number(arg):['upgrade','confirmremove','toggle'].includes(cmd)?plotID:['fixFort','useFort','removeFort'].includes(cmd)?follow?.id:unitID;
+  netGuestSend({t:'order',action:cmd,id,arg:['raidGo','toggle'].includes(cmd)?Number(arg):arg});
+  if(cmd==='confirmremove')openModal('');return true
+ }
+ netNotify('Only the host may issue this order.');return true
+}
+function netInteract(o,right,repeat,individual){
+ if(!netGuest())return false;
+ if(!netState.ready)return true;
+ if(exploring){
+  const box=nearbyChest(s.hero),post=waypostAt(s.hero);
+  if(right)endWalk();
+  else if(box&&dist(o,box)<24||post&&dist(o,post)<63)netGuestSend({t:'act',action:'claim'});
+  else netGuestSend({t:'act',action:'strike',aim:o});return true
+ }
+ if(right&&!buildKey&&unitID){netGuestSend({t:'order',action:'move',id:unitID,point:o});return true}
+ if(!right&&buildKey){
+  if(netOwn(works,buildKey))netGuestSend({t:'order',action:'fort',arg:buildKey,a:drag?.lay||o,b:o,cross:crossWall});
+  else netGuestSend({t:'order',action:'build',arg:buildKey,point:o});
+  if(!repeat){buildKey='';openPanel('')}return true
+ }
+ return false
+}
+function netEasePose(current,goal,dt){
+ const k=1-Math.exp(-Math.min(.15,Math.max(0,dt))*14);
+ for(const t of ['x','y','z','vx','vy','vz'])current[t]+=(goal[t]-current[t])*k;
+ current.heading+=Math.atan2(Math.sin(goal.heading-current.heading),Math.cos(goal.heading-current.heading))*k;
+ const dp=((goal.phase-current.phase+1.5)%1)-.5;current.phase=(current.phase+dp*k+1)%1;
+ for(const t of ['energy','stepping','running','mounted','style','ground','weapon'])current[t]=goal[t]
+}
+function netFrame(dt,dx=0,dy=0){
+ const r=netState;if(!r)return;
+ const now=netNow();
+ if(r.role==='host'){
+  if(r.world!==s){
+   r.world=s;r.epoch++;r.fx=[];r.fxSeq=0;netHits.length=0;
+   for(const [i,p] of [...r.peers.values()].entries()){p.h=netSpawnHero(i);p.act=null;p.time=0}
+   netBroadcastState(true)
+  }
+  const running=!paused&&!modal&&!oldCam&&!s.over&&!s.realm?.ready&&!s.realm?.finished&&!(s.battle&&s.victory);
+  for(const p of r.peers.values())if(p.open&&p.h&&running){
+   p.time+=Math.min(.15,dt);
+   while(p.time>=PHYSICS_DT){netTickRemote(p,PHYSICS_DT);p.time-=PHYSICS_DT}
+  }
+  if(now-r.lastPose>85){
+   r.lastPose=now;const packet={t:'poses',epoch:r.epoch,avatars:netAvatars(r)};
+   for(const p of r.peers.values())if(p.open)netSend(p,packet);netStamp++
+  }
+  netBroadcastState();return
+ }
+ if(!r.ready){paused=true;return}
+ paused=r.worldPaused;speed=r.worldSpeed;
+ const active=exploring&&!modal&&!netDialog()?.open&&!paused;
+ if(now-r.lastInput>65){
+  r.lastInput=now;netSend(r.peer,{t:'input',x:active?dx:0,y:active?dy:0,fast:active&&keys.shift===true})
+ }
+ let mine=r.avatarMap.get(r.id);
+ for(const e of r.avatarMap.values())netEasePose(e.current,e.goal,dt);
+ if(mine){
+  const target=s.hero.target;Object.assign(s.hero,mine.current);s.hero.target=target;
+  heroAct=mine.act?{kind:mine.act.kind,time:mine.act.time,duration:mine.act.duration}:null;
+  if(exploring){
+   const h=s.hero,k=1-Math.exp(-dt*9);
+   cam.x+=(h.x+.16*h.vx-cam.x)*k;cam.y+=(h.y-12*view3.cos+.16*h.vy-cam.y)*k;confine();walkHint()
+  }
+ }
+ netStamp++
+}
+function netVisiblePeers(){
+ if(!netState)return [];
+ if(netGuest())return [...netState.avatarMap.entries()].filter(([id])=>id!==netState.id).map(([id,e])=>({id,name:e.name,h:e.current,act:e.act}));
+ return [...netState.peers.values()].filter(p=>p.open&&p.h)
+}
+function netDraw(){
+ for(const e of netVisiblePeers()){
+  const h=e.h;if(!onScene(h.x,h.y))continue;
+  const m=h.mounted,a=e.act;let clip='idle',phase=(animClock*.56)%1;
+  if(a){clip=a.kind;phase=clamp(a.time/a.duration,0,1)}
+  else if(h.z>0){clip='jump';phase=clamp(.5-.5*(h.vz||0)/(m?71:58),0,1)}
+  else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase||0}
+  actor3D(m?'charger':'sovereign',h.x,h.y,groundZ(h.x,h.y)+(h.z||0),h.heading||0,19,clip,phase,2,h.style||0,'',h.weapon||'sword')
+ }
+}
+function netHUD(){
+ for(const e of netVisiblePeers()){
+  const h=e.h;if(!onScene(h.x,h.y))continue;
+  const p=project(h.x,h.y,groundZ(h.x,h.y)+(h.z||0)+(h.mounted?72:52));
+  badge3(p[0],p[1],e.name,'#17413def','#d2ffde')
+ }
+}
+if(typeof module!=='undefined')module.exports={netEncode,netDecode,netSafeParse,netReconcile,netEasePose,netPos,netName,netInt,NET_CHUNK,NET_MAX,NET_VERSION};

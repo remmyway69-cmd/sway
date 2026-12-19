@@ -9,6 +9,7 @@ function tone(hz,d=.28,gain=.055,type='sine',delay=0){
 }
 function chime(){tone(440,.5);tone(659,.65,.035,'sine',.16);tone(880,.8,.016,'sine',.31)}
 function save(key='manual'){
+ if(typeof netCanSave==='function'&&!netCanSave())return;
  try{localStorage.setItem(stored+key,JSON.stringify(s));if(key==='manual')note('Game saved · Day '+s.day)}
  catch(_){note('Local saves unavailable in this window. Try a regular browser.')}
 }
@@ -65,6 +66,10 @@ function selectUnit(u,focus){
  plotID=0;unitID=u.id;panel='army';el('panel').scrollTop=0;buildKey='';if(focus)center(u);refresh(true)
 }
 function issue(key){
+ if(typeof netIssue==='function'&&netIssue(key))return;
+ if(typeof npcIssue==='function'&&npcIssue(key))return;
+ if(typeof weaponIssue==='function'&&weaponIssue(key))return;
+ if(key==='skyToggle'){skyToggle();return}if(key==='skyZone'){skyCycle();return}
  let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
  if(special3(cmd,arg))return;
  if(travelAction(cmd))return;
@@ -141,6 +146,8 @@ function layout(){
 const hitPlot=pickPlot3;
 const hitUnit=o=>bannerAt(o)||s.army.slice().sort((a,b)=>dist(o,a)-dist(o,b)).find(b=>dist(b,o)<43);
 function interact(o,right,repeat,individual=false){
+ if(exploring&&individual&&!right){const person=pickPerson(o,true);if(person&&!person.unit){pin3(person);return}}
+ if(typeof netInteract==='function'&&netInteract(o,right,repeat,individual))return;
  if(exploring){
   const box=nearbyChest(s.hero),post=waypostAt(s.hero);
   if(right)endWalk();else if(box&&dist(o,box)<24||post&&dist(o,post)<63)travelAction('claim');
@@ -178,7 +185,7 @@ function interact(o,right,repeat,individual=false){
  else{unpin3();openPanel('')}
 }
 window.addEventListener('resize',layout);
-window.addEventListener('blur',()=>{keys={};drag=null;if(!modal&&!oldCam&&atlas.complete&&el('vfolk')){paused=true;refresh(true)}});
+window.addEventListener('blur',()=>{keys={};drag=null;if(!modal&&!oldCam&&atlas.complete&&el('vfolk')&&!(typeof netSession==='function'&&netSession())){paused=true;refresh(true)}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerdown',e=>{audioStart();if(e.target.closest('button'))tone(328,.13,.025,'triangle')});
 document.addEventListener('click',e=>{let t=e.target.closest('[data-cmd]');if(t)issue(t.dataset.cmd)});
@@ -190,7 +197,7 @@ canvas.onpointerdown=e=>{
  if(e.button===1)e.preventDefault();
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
-  turn:e.button===1,angle:turnTo,tilt:tiltTo,lay:buildKey==='wall'&&e.button===0?point(e.clientX,e.clientY):null}
+  turn:e.button===1,angle:turnTo,tilt:tiltTo,lay:['wall','stonewall','stakes'].includes(buildKey)&&e.button===0?point(e.clientX,e.clientY):null}
 };
 canvas.onpointermove=e=>{
  if(drag?.turn&&e.buttons){
@@ -214,17 +221,18 @@ canvas.onpointerup=e=>{
  drag=null
 };
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
+ if(document.getElementById('netDialog')?.open||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
  const k=e.key.toLowerCase();if(k===' '||k==='f5'||k==='tab'&&(!modal||modal==='survey'))e.preventDefault();if(e.repeat)return;audioStart();
  if(oldCam){issue('skip');return}
  if(k==='tab'&&(!modal||modal==='survey')){issue('survey');return}
  if(k==='escape'&&exploring&&!modal){endWalk();return}
  if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
- if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',y:'heraldry',h:'hud',z:'rotate',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+ if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',t:'weapon',y:'heraldry',h:'hud',z:'rotate',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
  let dt=Math.min(.15,(ms-lastStamp)/1000);lastStamp=ms;now=ms/1000;
+ let netDX=0,netDY=0;const guest=typeof netGuest==='function'&&netGuest();
  if(oldCam){
  minute+=dt;let x=minute/13;
  cam.x=2150-700*Math.min(x*1.4,1);cam.y=720+226*x;cam.z=.86+.55*x;confine();
@@ -233,9 +241,10 @@ function frame(ms){
  }else if(!modal){
  let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
  let dx=x*view3.cos+y*view3.sin,dy=-x*view3.sin+y*view3.cos;
- if(exploring||s.hero.z>0)walkFrame(dt,exploring?dx:0,exploring?dy:0);
+ netDX=dx;netDY=dy;
+ if(!guest&&(exploring||s.hero.z>0))walkFrame(dt,exploring?dx:0,exploring?dy:0);
  if(!exploring&&(x||y)){unpin3();cam.x+=dx*dt*587/zoom;cam.y+=dy*dt*587/zoom;confine()}
- if(!paused&&!s.realm?.finished){
+ if(!guest&&!paused&&!s.realm?.finished){
  let sites=s.sites.length,forts=s.forts.length,day=s.day,stage=s.stage,raids=s.raid,prior=s.log[0];
  simTime+=dt*speed;
  while(simTime>=.05){
@@ -255,6 +264,9 @@ function frame(ms){
  if((panel==='plot'||panel==='army')&&Math.floor(ms/650)!==Math.floor((ms-dt*1000)/650)&&!el('panel').matches(':hover'))drawPanel();
  }
  }
+ if(typeof netFrame==='function')netFrame(dt,netDX,netDY);
+ if(typeof climateFrame==='function')climateFrame(dt);
+ if(exploring&&typeof heroWeaponLabel==='function'){const w=el('weapon'),label='T · '+heroWeaponLabel(s.hero);if(w.textContent!==label)w.textContent=label}
  const running=!modal&&(!paused||oldCam),elapsed=running?dt*(oldCam?1:speed):0;
  if(dirty||season(s)!==terrain)makeLayer();
  refreshLand();
@@ -267,6 +279,7 @@ atlas.onload=()=>{layout();initRenderer();initUI();loadPreferences();loadArt();
  if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
  else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
  else {enter(newGame());if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
+ if(typeof netReady==='function')netReady();
  requestAnimationFrame(frame)};
 atlas.onerror=()=>note('Missing valley.webp. Open the fully extracted game folder.');
 function prefix(g){return g.realm?'thornmere.5.realm.':g.battle?'thornmere.3.skirmish.':'thornmere.3.'}

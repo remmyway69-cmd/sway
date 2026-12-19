@@ -1,12 +1,12 @@
 'use strict';
 // Articulated characters. Local units are metres. X points down the stride,
 // Y towards the sword hand, Z up. The origin sits between planted feet.
-function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
+function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='sword'){
  M.base(x,y,z,angle,size);
  const {sin,cos,PI,sqrt}=Math, tau=PI*2;
  const horse=kind==='charger',royal=horse||kind==='sovereign',
-       worker=kind==='wright'||kind==='porter',bow=kind.endsWith('bows'),
-       pike=kind.endsWith('pikes'),enemy=kind.startsWith('red');
+       worker=kind==='wright'||kind==='porter',bow=kind.endsWith('bows')||royal&&weapon==='bow',
+       pike=kind.endsWith('pikes')||royal&&weapon==='spear',heavy=royal&&weapon==='axe',enemy=kind.startsWith('red');
  const close=detail>1,near=detail>0,n=close?6:near?4:3;
  seed=Math.abs(seed|0);
  // Stable appearance. Separate rolls keep e.g. red hair independent of
@@ -42,15 +42,15 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
          courier?(seed%2?'hood':'cap'):['bare','cap','straw','hood','bare'][headgear];
  const run=clip==='run',carry=clip==='carry',walk=clip==='walk'||run||carry,
        dead=clip==='fall',harvest=clip==='harvest',chop=clip==='chop',
-       attack=clip==='attack'||chop||clip==='hammer',working=worker&&attack,
+       attack=['attack','spearAttack','bowAttack','axeAttack'].includes(clip)||chop||clip==='hammer',working=worker&&attack,
        loot=clip==='loot'||harvest;
  t=Math.max(0,Math.min(1,t||0));
  const ease=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
  const arc=(a,b,c)=>ease((t-a)/(b-a))*(1-ease((t-b)/(c-b)));
  const wave=u=>sin(tau*u);
  const leap=clip==='jump'?sin(PI*t):0,bend=loot?arc(0,.40,.98):0,
-       recovery=loot?arc(.52,.73,.99):0,wind=attack?arc(.01,.33,.55):0,
-       strike=attack?arc(.32,.55,.99):0,focus=bow&&attack?arc(0,.33,.96):0,
+       recovery=loot?arc(.52,.73,.99):0,wind=attack?(royal&&bow?arc(.03,.54,.65):heavy?arc(.01,.4,.59):arc(.01,.33,.55)):0,
+       strike=attack?(royal&&bow?arc(.57,.65,.99):heavy?arc(.39,.58,.99):arc(.32,.55,.99)):0,focus=bow&&attack?(royal?arc(0,.48,.98):arc(0,.33,.96)):0,
        recoil=clip==='stun'?arc(0,.23,1):dead?arc(0,.28,.78):0,
        crash=dead?ease((t-.08)/.74):0;
  const add=(p,a=0,b=0,c=0)=>[p[0]+a,p[1]+b,p[2]+c];
@@ -396,14 +396,23 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
  }else if(royal)oval(add(crown,-.05,0,.14),style===3?.23:.14,.15,.115,steel,4);
  // Grip positions lead each stroke. The elbows bend away from the torso.
  let grip,off;
- for(let side=-1;side<=1;side+=2){
+ const pitch=pike?(royal?1.19-.74*wind-1.20*strike:1.29-.943*wind-1.287*strike):heavy?1.02+1.72*wind-1.93*strike:working?1.245+1.034*wind-1.68*strike:1.049+1.394*wind-1.392*strike;
+ function reach(side){
   const arm=walk?-cos(tau*(t+(run?.07:-.037)))*side:0;
   const shoulder=add(neck,arm*.064+side*(strike-wind)*.091,.236*side*breadth,-.055);
   let fist=add(shoulder,.107+.234*arm,.066*side,-.564+Math.abs(arm)*.125);
   if(run)fist=add(fist,.122,0,.211+.099*arm);
   if(!worker)fist=add(fist,side<0&&!bow?.175:.122,0,.20);
   if(leap)fist=add(fist,-.21*leap,.26*side*leap,.329*leap);
-  if(attack&&!bow){
+  if(royal&&pike&&attack){
+   const ready=add(neck,-.16,.163*side,-.27),
+         finish=add(neck,side>0?.603:.31,.135*side,-.23);
+   fist=mix(mix(fist,ready,wind),finish,strike);
+  }else if(royal&&heavy&&attack){
+   const ready=add(neck,-.23,.128*side,.58),
+         finish=add(neck,.58,.13*side,-.38);
+   fist=mix(mix(fist,ready,wind),finish,strike);
+  }else if(attack&&!bow){
    const ready=add(neck,pike?-.235:-.18,.258*side,pike?-.213:.459);
    const finish=add(neck,.519,.15*side,working?-.421:-.224);
    if(side>0)fist=mix(mix(fist,ready,wind),finish,strike);
@@ -416,6 +425,16 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
   if(carry)fist=add(chest,.342,.186*side,-.238);
   if(recoil||dead)fist=add(fist,.22*recoil,(.254*recoil+.191*crash)*side,(.19+.236*side)*recoil);
   if(horse)fist=add(reins,0,.132*side);
+  // Pole and axe are really held in two hands. The support fist rides the
+  // same shaft (with a separate elbow IK solve), not an imaginary shield.
+  if(side<0&&royal&&!horse&&!loot&&(pike||heavy)){
+   const right=reach(1).fist,gap=pike?.34:.25;
+   fist=add(right,cos(pitch)*gap,-.018,sin(pitch)*gap);
+  }
+  return {fist,shoulder}
+ }
+ for(let side=-1;side<=1;side+=2){
+  const {fist,shoulder}=reach(side);
   if(near){
    const elbow=hinge(shoulder,fist,-.731,.414*side,-.657,.323);
    bone(shoulder,elbow,.108*breadth,dye,.078*breadth);
@@ -443,7 +462,28 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
   }
   return
  }
- if(horse||dead||loot&&!harvest||worker&&!attack&&!harvest)return;
+ // Mounted weapons are carried on the saddle rather than disappearing.
+ if(horse){
+  const stow=add(hip,-.38,.3,-.11);
+  if(bow){
+   const a=add(stow,-.17,0,.44),b=add(stow,.16,0,-.56),m=add(stow,.10);
+   bone(a,m,.035,oak,.034);bone(m,b,.034,oak,.015);bone(a,b,.009,linen,.009,3);
+   if(near){bone(add(stow,-.20,0,-.24),add(stow,-.28,0,.4),.091,leather,.112,5);for(let j=0;j<3;j++)bone(add(stow,-.29,0,.39),add(stow,-.32,.025*j,.58),.012,oak)}
+  }else if(pike){
+   bone(add(stow,-.58,0,-.19),add(stow,.47,0,1.42),.03,oak,.025,4);
+   bone(add(stow,.47,0,1.42),add(stow,.62,0,1.65),.069,edge,0,5)
+  }else if(heavy){
+   const top=add(stow,-.18,0,.27);bone(add(stow,.49,0,-.69),top,.038,oak);
+   bone(top,add(top,-.14,0,.13),.086,steel,.09,4);
+   if(near)flat(add(top,-.14,0,.20),top,add(top,-.31,0,-.09),edge)
+  }else {
+   bone(add(stow,.06,0,.3),add(stow,-.53,0,-.68),.08,leather,.045,5);
+   bone(add(stow,.06,0,.3),add(stow,.16,0,.46),.034,steel,.032,4);
+   bone(add(stow,.005,0,.39),add(stow,.168,0,.28),.022,gold,.023,4)
+  }
+  return
+ }
+ if(dead||loot&&!harvest||worker&&!attack&&!harvest)return;
  if(harvest){
   let hook=add(grip,.273,0,.018);
   bone(grip,hook,.028,oak);bone(hook,add(hook,.184,-.158,.012),.039,steel,.026);
@@ -459,7 +499,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
     bone(tip,draw,.008,linen)
    }else bone(off,tip,.033,oak,.012)
   }
-  if(wind>.016&&near){
+  if(wind>.016&&near&&(!royal||t<.63)){
    bone(draw,add(off,.172),.013,oak);
    if(close)bone(add(off,.171),add(off,.263),.029,edge,.001)
   }
@@ -469,7 +509,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
   }
   return
  }
- if(near&&!worker){
+ if(near&&!worker&&!(royal&&(pike||heavy))){
   // Curved heater shield with a point, raised brass edging and painted pale.
   const boss=add(off,.121,-.126,.049);
   if(close){
@@ -518,13 +558,34 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role=''){
    oval(point(0,royal?.07:0,.135),.081,.081,.083,gold,close?6:4)
   }else bone(boss,add(boss,.051,-.058),.316,trim,.281,5)
  }
- const pitch=pike?1.29-.943*wind-1.287*strike:working?1.245+1.034*wind-1.68*strike:1.049+1.394*wind-1.392*strike;
  const c=cos(pitch),s=sin(pitch);
  function tool(v,w=0,b=0){return add(grip,c*v-s*w,b,s*v+c*w)}
- if(pike){
+ if(pike&&royal){
+  // Tempered leaf-headed ash spear, bound grip, brass collar.
+  bone(tool(-.83),tool(1.39),.034,oak,.024,close?6:4);
+  bone(tool(-.83),tool(-.72),.041,steel,.035,4);
+  bone(tool(-.20),tool(.25),.046,leather,.042,6);
+  bone(tool(1.27),tool(1.44),.055,gold,.047,5);
+  const base=tool(1.4),tip=tool(1.77),left=tool(1.56,.111),right=tool(1.56,-.111);
+  flat(base,left,tip,steel);flat(base,tip,right,edge);
+  flat(base,tool(1.56,0,.031),tip,0x647985);flat(base,tip,tool(1.56,0,-.031),edge)
+ }else if(pike){
   bone(tool(-.71),tool(1.21),.027,oak,.022,near?4:3);
   bone(tool(1.21),tool(1.54),.067,edge,0,close?5:3);
   if(close)flat(tool(1.044),tool(1.213),tool(.86,-.176,.056*wave(t)),dye)
+ }else if(heavy){
+  // Long bearded axe, socket rivets and sharpened asymmetric crescent edge.
+  bone(tool(-.356),tool(.88),.043,oak,.036,close?6:4);
+  bone(tool(-.24),tool(.22),.052,leather,.047,5);
+  bone(tool(.70),tool(.91),.076,steel,.07,5);
+  const inner=[tool(.65,-.065),tool(.90,-.05)],
+   outer=[tool(.98,-.252),tool(.92,-.376),tool(.77,-.434),tool(.52,-.386),tool(.40,-.27)];
+  for(let j=0;j<outer.length-1;j++)flat(inner[0],outer[j],outer[j+1],j%2?steel:0x8498a3);
+  flat(inner[0],inner[1],outer[0],steel);
+  if(near){
+   for(let j=0;j<outer.length-1;j++)bone(outer[j],outer[j+1],.023,edge,.017,4);
+   oval(tool(.78,-.094,.017),.033,.031,.032,gold,4);
+  }
  }else if(royal){
   bone(tool(-.147),tool(.132),.031,leather);
   bone(tool(.134,-.213),tool(.134,.213),.028,gold);

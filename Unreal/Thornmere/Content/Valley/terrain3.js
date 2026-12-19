@@ -126,6 +126,8 @@ function refreshLand(){
   cleared.push({x:b.x,y:b.y,rad:p,z:naturalZ(b.x,b.y),factor:1})
  }
  for(let b of camps)cleared.push({x:b.x,y:b.y,rad:137,z:naturalZ(b.x,b.y),factor:1,ellipse:1,edge:37});
+ // Frontier monuments sit on walkable, vegetation-free, weathered pads.
+ for(let b of farPosts)if(b.id>=12)cleared.push({x:b.x,y:b.y,rad:114,z:naturalZ(b.x,b.y),factor:1,ellipse:1,edge:29});
  paths3=buildRoadSegments(lanes);
  // Broad, softly blended dirt shoulders and two worn wheel tracks.
  function paintTrack(track,width){
@@ -161,6 +163,12 @@ function refreshLand(){
   for(let i=0;i<65;i++){
    let a=r()*6.283,d=Math.sqrt(r())*101;oval(c,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,r()*5+1,r()*3+1,i%2?'#70564080':'#beae8777')
   }
+ }
+ for(let b of farPosts)if(b.id>=12){
+  let grad=c.createRadialGradient(b.x,b.y,22,b.x,b.y,111);
+  grad.addColorStop(0,'#a79a7c');grad.addColorStop(.68,'#9c9178bd');grad.addColorStop(1,'#a9987b00');
+  c.fillStyle=grad;c.fillRect(b.x-114,b.y-114,228,228);
+  for(let i=0;i<70;i++){let a=r()*6.283,d=Math.sqrt(r())*92;oval(c,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,r()*3.2+1,r()*1.7+.7,i%2?'#5d594c91':'#c8bea290')}
  }
  for(let f of s.forts||[]){let [w,h]=wallSize(f);c.fillStyle='#806340b8';c.fillRect(f.x-w-4,f.y-h-4,w*2+8,h*2+8)}
  for(let p of s.scars||[]){
@@ -208,7 +216,7 @@ function landMesh(){
    let p=height(x+a,y)+.12,q=height(x+b,y)+.12,r=height(X+b,Y)+.12,s=height(X+a,Y)+.12;
    M.tri(x+a,y,p,x+b,y,q,X+b,Y,r,tint,1);M.tri(x+a,y,p,X+b,Y,r,X+a,Y,s,tint,1)
   }
-  const low=-4.1,phase=animClock*1.5;
+  const low=-4.1,phase=(typeof sky!=='undefined'?sky.t:animClock)*1.5;
   for(let i=-3;i<3;i++){
    let a=x+i*20,b=X+i*20,wave=Math.sin(y*.13+phase+i*.79)*.18,endWave=Math.sin(Y*.13+phase+i*.79)*.18;
    let color=(i===-3||i===2)?0x528782:i===-2||i===1?0x3f767b:0x346a77;
@@ -241,8 +249,11 @@ function pasture(x,y,k,j){
   }
   if(zoom>1.75&&terrain!==3)for(let m=-len;m<len;m+=6.3*k){
    let A=p(m+2*r(),off+r()*3-1.5),h=(3.2+r()*3.8)*k;
-   M.rod(A,[A[0]+Math.sin(animClock*2+m)*.8,A[1]+.3,A[2]+h],.21*k,0x9c8841,.12*k,3);
-   M.gem(A[0],A[1],A[2]+h,.54*k,.50*k,1.32*k,grain,4)
+   const w=typeof windAt==='function'?windAt(A[0],A[1]):Math.sin(animClock*2+m);
+   const dx=w*.29*h*(typeof sky!=='undefined'?sky.dx:1),dy=w*.29*h*(typeof sky!=='undefined'?sky.dy:.22);
+   const mid=[A[0]+dx*.3,A[1]+dy*.3,A[2]+h*.59],tip=[A[0]+dx,A[1]+dy,A[2]+h*(1-.07*w)];
+   M.rod(A,mid,.22*k,0x9c8841,.17*k,3,6);M.rod(mid,tip,.17*k,0x9c8841,.1*k,3,6);
+   M.gem(tip[0],tip[1],tip[2],.54*k,.50*k,1.32*k,grain,4,6)
   }
  }
  if(zoom>.75)for(let sign of [-1,1]){
@@ -257,7 +268,7 @@ function pasture(x,y,k,j){
 }
 function flora3D(){
  const R=Math.min(10600,Math.hypot(sx,sy/view3.up)*.55/zoom+290);
- const quality=zoom<(view3.software?1.8:1.40)?0:zoom<2.7?1:2;
+ const quality=zoom<(view3.software?1.85:1.38)?0:zoom<(view3.software?3.5:2.62)?1:2;
  const clear=(x,y,r=0)=>terrainClears(x,y,146+r,146+r).some(b=>b.factor>.3&&Math.hypot(x-b.x,(y-b.y)*(b.ellipse||1.45))<b.rad+r);
  for(let y of ford)if(onScene(river(y),y,150))bridge3D(y,animClock);
  for(let o of fieldQuery(cam.x,cam.y,R,R))pasture(o.x,o.y,o.z,o.i);
@@ -299,8 +310,10 @@ function flora3D(){
   let dt=animClock-e.t;if(dt>=3.3)continue;
   tree3D(e.o,e.z,quality,animClock,clamp(dt*dt*1.14,0,1),e.dir)
  }
- if(zoom<1.22)return;
- const step=zoom>2.5?25:36;
+ if(zoom<(view3.software?1.4:.88))return;
+ // At strategy zoom each patch is a few blades; close views become a denser
+ // bent-blade meadow with coherent gusts rather than a moving green texture.
+ const step=zoom>2.75?17:zoom>1.6?26:44;
  // Tufts, flowering heather and reeds share the ground normal and sway. A
  // deterministic scatter makes camera motion stable and eliminates popping.
  for(let y=Math.floor((cam.y-R)/step)*step;y<cam.y+R;y+=step)for(let x=Math.floor((cam.x-R)/step)*step;x<cam.x+R;x+=step){
@@ -308,14 +321,27 @@ function flora3D(){
   let rnd=rng((x*4973+y)*719),A=x+step*rnd(),B=y+step*rnd();
   if(wet(A,B)||roadNear(A,B,20)||onPath(A,B,paths3,12)||clear(A,B,2))continue;
   if(fieldQuery(A,B,95,80).some(p=>dist({x:A,y:B},p)<80*p.z))continue;
-  const z=groundZ(A,B),reed=Math.abs(A-river(B))<92,wind=Math.sin(A*.021+B*.025+animClock*2.6);
-  const growth=terrain===3?.54:reed?2.3:.8+1.2*rnd();
-  const base=terrain===3?0xabaa96:reed?0x626c36:terrain===2?0x929453:0x657f3f;
-  const tip=terrain===3?0xcdd5bf:reed?0x9a9953:terrain===2?0xb4a66a:0x8ca150;
-  M.base(A,B,z-.22,rnd()*6.28);
-  for(let j=0;j<(quality===2?8:5);j++){
-   let dx=(rnd()-.5)*11,dy=(rnd()-.5)*11,h=(2+rnd()*4)*growth,lean=(dx*.18+wind*.9)*growth,w=reed?.5:.43;
-   M.face([dx-w,dy,0],[dx+w,dy,0],[dx+lean,dy+h*.15,h],j%3?base:tip)
+  const z=groundZ(A,B),reed=Math.abs(A-river(B))<92,climate=typeof sky!=='undefined'&&typeof windAt==='function';
+  const wind=climate?windAt(A,B):.8+.4*Math.sin(A*.021+B*.025+animClock*2.6);
+  const wx=climate?sky.dx:1,wy=climate?sky.dy:.25;
+  const growth=terrain===3?.48:reed?2.3:1.00+1.16*rnd();
+  const base=terrain===3?0x9a9e8c:reed?0x5a7139:terrain===2?0x89874f:0x526d37;
+  const tip=terrain===3?0xd4d9ca:reed?0xa5a75b:terrain===2?0xb5a568:0x9ab759;
+  M.base(A,B,z-.18);
+  const blades=quality===2?9:quality?6:4;
+  for(let j=0;j<blades;j++){
+   let dx=(rnd()-.5)*step*.30,dy=(rnd()-.5)*step*.30,h=(2.8+rnd()*4.6)*growth;
+   const angle=rnd()*Math.PI*2,c=Math.cos(angle),d=Math.sin(angle);
+   const w=(reed?.54:.40+rnd()*.20)*(quality?1:1.25),lean=h*(.18+.36*wind);
+   const bendX=wx*lean+c*h*.17,bendY=wy*lean+d*h*.17;
+   const left=[dx-d*w,dy+c*w,0],right=[dx+d*w,dy-c*w,0];
+   const middleLeft=[dx+bendX*.30-d*w*.57,dy+bendY*.30+c*w*.57,h*.58];
+   const middleRight=[dx+bendX*.30+d*w*.57,dy+bendY*.30-c*w*.57,h*.58];
+   const end=[dx+bendX,dy+bendY,h*(1-Math.min(.32,wind*.08))];
+   M.face(left,right,middleRight,base,6);M.face(left,middleRight,middleLeft,base,6);
+   M.face(middleLeft,middleRight,end,tip,6);
+   // Tall dune reeds or close blades reveal the sunlit spine.
+   if(quality===2&&j%3===0)M.face(middleLeft,[dx+bendX*.30,dy+bendY*.30,h*.59],end,tip,6)
   }
   if(quality===2&&terrain===0&&rnd()<.13){
    M.rod([2,1,0],[3,2,5],.21,base,.13,3);

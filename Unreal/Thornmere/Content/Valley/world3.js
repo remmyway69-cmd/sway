@@ -38,7 +38,7 @@ function begin3(){
  follow=prevFollow=null;turnTo=view3.yaw=-.29;tiltTo=view3.pitch=.827;pitchIndex=0;
  s.hero.style=Number.isInteger(s.hero.style)&&s.hero.style>=0&&s.hero.style<4?s.hero.style:0;
  s.warSeed??=(Math.random()*4294967296)>>>0;
- if(!s.forts)s.forts=[];
+ if(!s.forts)s.forts=[];if(s.hero&&!s.hero.weapon)s.hero.weapon='sword';
  treeFalls=[];landStamp='';badges=[];alerts=0;debris3D(-1);
  el('inspect').hidden=true;document.body.classList.remove('clean')
 }
@@ -189,7 +189,7 @@ function hero3(){
  else if(h.z>0){clip='jump';phase=clamp(.5-.5*h.vz/(m?71:58),0,1)}
  else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase}
  let z=groundZ(h.x,h.y);
- actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0)
+ actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0,'',h.weapon||'sword')
 }
 function works3D(detail){
  for(let b of s.sites){
@@ -226,7 +226,7 @@ function works3D(detail){
   }
  }
  for(let b of raidCamps(s))if(onScene(b.x,b.y,180))camp3D(b,groundZ(b.x,b.y),detail,animClock);
- for(let b of farPosts)if(onScene(b.x,b.y,160)){
+ for(let b of farPosts)if(b.id<12&&onScene(b.x,b.y,160)){
   const k=['market','tower','shrine','mill'][b.id%4];
   building3D({...b,k,lv:1,open:true,wind:animClock*.48},groundZ(b.x,b.y),1,detail,animClock)
  }
@@ -234,7 +234,7 @@ function works3D(detail){
  if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
 }
 function scene3(dt){
- M.begin();landMesh();flora3D();
+ M.begin();landMesh();flora3D();if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
  works3D(detail);
  for(let o of walkers){
@@ -243,7 +243,7 @@ function scene3(dt){
   actor3D(o.kind,o.x,o.y,z,o.heading,o.size,o.clip,o.phase,d,o.i,o.trade);
   workProps(o,z,d,animClock)
  }
- drawSoldiers3();hero3();
+ drawSoldiers3();hero3();if(typeof netDraw==='function')netDraw();
  for(let e of effects)if(e.kind==='arrow'&&animClock>=e.t){
   let u=clamp((animClock-e.t)/e.duration,0,1);
   const shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,(groundZ(e.x,e.y)+e.z)*(1-m)+(groundZ(e.tx,e.ty)+12)*m+103*m*(1-m)];
@@ -294,7 +294,7 @@ function worldHUD(){
   badges.push({u,x,y});badge3(x,y,u.type.charAt(0)+'  '+u.n,u.red?'#702c23ed':u.id===unitID?'#93692a':'#103543e8');
   c.fillStyle=u.red?'#f5876f':'#76dac8';c.fillRect(x-18,y+8,36*u.n/u.max,2)
  }
- if(follow)ring3(follow,works[follow.kind]?25:10,'#ffe0a5');
+ if(follow){ring3(follow,works[follow.kind]?25:10,'#ffe0a5');if(follow.kind==='ballista'){c.setLineDash([6,5]);ring3(follow,s.weather==='Mist'?290:430,'#b7e1b3a0');c.setLineDash([])}}
  let h=s.hero;
  if(!exploring&&!follow){
   let [x,y]=project(h.x,h.y,groundZ(h.x,h.y)+h.z+(h.mounted?62:47));
@@ -335,7 +335,7 @@ function worldHUD(){
     let [w,h]=wallSize(f);
     path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(f.x+x,f.y+y)),col,2)
    }
-   if(buildKey==='keg')ring3(cursor,128,'#ff9a57aa')
+   if(buildKey==='keg')ring3(cursor,128,'#ff9a57aa');if(buildKey==='ballista')ring3(cursor,s.weather==='Mist'?290:430,'#b7e1b3a0')
   }else ring3(cursor,56,col);
   badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(plan?plan.length+' × '+works[buildKey].name:'Build '+plans[buildKey][0]),'#14221ef2',col,14)
  }
@@ -345,19 +345,12 @@ function paint(dt,elapsed){
  refreshLand();camera3(dt);
  for(let e of treeFalls)if(!e.landed&&animClock-e.t>=.96){e.landed=true;foley('wood',e.o.x,e.o.y);burst(e.o.x,e.o.y,'step')}
  treeFalls=treeFalls.filter(e=>animClock-e.t<3.3);
- let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t].join('/');
+ let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
  if(signature!==lastDraw||elapsed){scene3(elapsed);lastDraw=signature}
  const c=ctx;
  c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,sx,sy);
  light(c,s.clock,terrain);
- if(s.weather==='Rain'||s.weather==='Snow'){
-  const snow=s.weather==='Snow',g=rng(947);
-  c.fillStyle=snow?'#eaf7ff1c':'#1b35562c';c.fillRect(0,0,sx,sy);
-  for(let i=0;i<270;i++){
-   let x=(g()*sx+s.clock*24)%sx,y=(g()*sy+s.clock*(snow?45:440))%sy;
-   if(snow)oval(c,x,y,1.6,1.6,'#ffffffe0');else line(c,x,y,x-2,y+10,'#bcf5fb85')
-  }
- }
- if(!document.body.classList.contains('clean')&&!oldCam)worldHUD();
+ if(typeof rainOverlay==='function')rainOverlay(c);
+ if(!document.body.classList.contains('clean')&&!oldCam){worldHUD();if(typeof netHUD==='function')netHUD()}
  drawMini();updateSiegeHUD();updateInspector();updateRaidHUD()
 }

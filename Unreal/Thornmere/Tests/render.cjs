@@ -2,7 +2,7 @@
 // land projection. The Canvas mock is only a pixel sink, not a fake renderer.
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const files=['archive','sim','traveller','landscape','atlas','wilds','journey','motion','terrain3','engine3','architecture','actors3d','village','particles3','forest3','camps3','world3'];
+const files=['archive','points','sim','traveller','landscape','atlas','wilds','journey','weapons','motion','climate','terrain3','engine3','architecture','actors3d','npcorders','village','particles3','forest3','camps3','world3'];
 const src=files.map(k=>fs.readFileSync(__dirname+'/../Content/Valley/'+k+'.js','utf8')).join('\n');
 function surface(w=32,h=32){
  let canvas={width:w,height:h,style:{},shot:null};
@@ -25,7 +25,7 @@ vm.runInNewContext(src+'\n('+verify.toString()+')()',{
  surface,note(){},refresh(){},save(){},chime(){},foley(){}
 });
 function verify(){
- s=pitchedBattle();s.hero=newTraveller();resetMotion();
+ s=pitchedBattle();s.hero=newTraveller();resetMotion();climateFrame(.1,Date.parse('2026-07-18T16:00:00Z'));
  // Even a smaller CSS viewport has an HD backing store, preserving aspect.
  for(let [w,h,dpr] of [[1920,1080,1],[1280,720,1],[1280,800,1],[1920,1080,2]]){
   innerWidth=w;innerHeight=h;devicePixelRatio=dpr;resize();
@@ -123,10 +123,10 @@ function pageHarness(mode){
  // Material rasterization has its own test above. Keep boot smoke focused on
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
- frame(16);assert(s.hero&&M.count()>1000);
+ frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert(raidCamps(s).length===40&&farPosts.length===30);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
  if(battleLink){
   assert(s.battle&&paused);issue('pause');frame(70);assert(animClock>0);
-  issue('fortify');assert(panel==='build'&&buildTab==='forts');
+  issue('fortify');assert(panel==='build'&&buildTab==='forts');assert(works.ballista&&works.stonewall&&works.stakes&&plans.inn&&plans.well&&plans.workshop);
  }else{
   assert(s.realm&&raidCamps(s).length>=25);issue('raids');assert(panel==='raids');
   const c=raidCamps(s).find(o=>o.x<-W);issue('raidFocus:'+c.id);

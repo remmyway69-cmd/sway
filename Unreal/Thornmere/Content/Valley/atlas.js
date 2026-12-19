@@ -74,18 +74,26 @@ function meadow(c,q){
  c.restore()
 }
 function light(c,t,q){
- let cold=q===3,clear=s.weather==='Clear',p=(t%10)/10;
- // A broad band of light rolls across the valley during each day.
+ let cold=q===3,clear=s.weather==='Clear';
+ const sync=typeof sky!=='undefined',light=sync?sky.light:1,tw=sync?sky.tw:Math.pow(Math.cos(Math.PI*(t%10)/10),6);
+ const time=sync?sky.t:t;
+ // A soft color cast supplements the directional world lighting. The
+ // moonlit night remains legible rather than hiding the people and orders.
  let sun=c.createLinearGradient(0,0,sx,sy);
- sun.addColorStop(0,cold?'#d8ebff32':clear?'#ffd68142':'#c3ddfc19');
- sun.addColorStop(.49,'#ffe3af02');sun.addColorStop(1,cold?'#30476841':'#0a20273b');
+ if(sync&&light<.38){
+  sun.addColorStop(0,'rgba(112,149,217,'+(.065*(1-light))+')');
+  sun.addColorStop(.5,'#b8c9df00');sun.addColorStop(1,'#0f253815')
+ }else{
+  sun.addColorStop(0,cold?'#d8ebff26':clear?'#ffd68126':'#c3ddfc15');
+  sun.addColorStop(.5,'#ffe3af02');sun.addColorStop(1,cold?'#30476830':'#0a202722')
+ }
  c.fillStyle=sun;c.fillRect(0,0,sx,sy);
- let dusk=Math.pow(Math.cos(Math.PI*p),6);
- c.fillStyle='rgba(76,42,47,'+(.105*dusk)+')';c.fillRect(0,0,sx,sy);
- if(!clear)return;
+ if(tw>.01){c.fillStyle='rgba(138,72,41,'+(.075*tw)+')';c.fillRect(0,0,sx,sy)}
+ if(!clear||light<.22)return;
+ // Slow moving cloud shadows, independent of the game's accelerated calendar.
  for(let j=0;j<3;j++){
- let x=(t*15+sx*j*.44)%(sx*1.6)-sx*.3,y=sy*(.2+.29*j);
- let g=c.createRadialGradient(x,y,10,x,y,.26*sx);g.addColorStop(0,'#27333821');g.addColorStop(1,'#27333800');c.fillStyle=g;c.fillRect(0,0,sx,sy)
+  let x=(time*12+sx*j*.44)%(sx*1.6)-sx*.3,y=sy*(.2+.29*j);
+  let g=c.createRadialGradient(x,y,10,x,y,.26*sx);g.addColorStop(0,'#27333818');g.addColorStop(1,'#27333800');c.fillStyle=g;c.fillRect(0,0,sx,sy)
  }
 }
 function freight(c,t){

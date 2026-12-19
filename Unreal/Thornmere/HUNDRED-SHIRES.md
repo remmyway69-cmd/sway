@@ -1,6 +1,6 @@
 # The Hundred Shires
 
-[Play the campaign](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=10) · [Open the short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=10) · [Play the Bell Siege](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=10)
+[Play the campaign](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=11) · [Open the short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=11) · [Play the Bell Siege](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=11)
 
 A generation ago, the river barons chained the river and collected a toll at every bridge. Each charter you earn frees a stretch of the road. Start in Alderwick. Finish in Crownmere.
 
@@ -42,7 +42,7 @@ Press **R** to open Realm. The first eight years use combinations of sixteen eco
 
 ## Waystations
 
-Explore on foot or by horse with **F**. Press **Tab** to pick a destination, then follow the compass and approach within 115 paces. On the ground, use **E** to claim the supplies and open the area for construction within 445 paces. The gift is paid once per location in each shire, subject to storage limits. All twelve earn the Keeper of the roads honour and 200 crowns. Your waystations and position are saved in the current shire. Each shire resets the twelve claims.
+Explore on foot or by horse with **F**. Press **Tab** to pick a destination, then follow the compass and approach within 115 paces. On the ground, use **E** to claim the supplies and open the area for construction within 445 paces. The gift is paid once per location in each shire, subject to storage limits. The original twelve earn the Keeper of the roads honour and 200 crowns. Claiming all thirty earns Trailblazer of the Shires, 400 crowns and 20 arms. Your waystations and position are saved in the current shire. Each shire resets the thirty claims.
 
 ## Field orders
 

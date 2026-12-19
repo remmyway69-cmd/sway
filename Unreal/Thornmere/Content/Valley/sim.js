@@ -18,6 +18,9 @@ const plans={
  shrine:['Abbey',12,2,{wood:24,stone:15,gold:25},'Raises loyalty through alms and worship.'],
  tower:['Watchtower',11,2,{wood:10,stone:12},'Automatically fires on raiders within 285 paces.'],
  barracks:['Garrison',13,3,{wood:26,stone:14},'Unlocks archers and increases company capacity.'],
+ well:['Stone well',19,1,{wood:10,stone:12},'Clean water saves up to 2 food from spoilage and raises loyalty.'],
+ inn:['Wayfarer inn',20,2,{wood:22,stone:8,gold:12},'Serves 2 food for 8 crowns and +2 loyalty daily.'],
+ workshop:['Fletcher workshop',21,2,{wood:16,stone:6},'Converts 2 timber into 1 arm and 3 crowns daily.'],
  hall:['High hall',0,0,{},'The seat of rule. Protect it from raiders.']
 };
 const rocks=[{x:1590,y:461},{x:725,y:1250},{x:2600,y:790}],woods=[{x:880,y:675},{x:1370,y:1440},{x:695,y:1100},{x:1740,y:630},{x:2470,y:1330},{x:1460,y:385}];
@@ -30,6 +33,8 @@ function regionId(x,y){
  const i=clamp(Math.floor(x/W),-2,2),j=clamp(Math.floor(y/H),-2,2);
  return districtCells.findIndex(([a,b])=>a===i&&b===j)
 }
+let additionalPosts=globalThis.thornmereAdditionalPosts;
+if(typeof module!=='undefined')try{additionalPosts=require('./points.js').additionalPosts}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e}
 const farPosts=[
  ['Tollgate Camp',358,1040,9,'The wool merchants offer a purse for reopening the west road.',{gold:55}],
  ['Elkwood Lodge',-1210,420,11,'The foresters lay in seasoned oak for the town.',{wood:64}],
@@ -43,7 +48,7 @@ const farPosts=[
  ['Willow Rest',520,2850,9,'The last river convoy has a cargo of lumber and arms.',{wood:35,gear:12}],
  ['The Low Chapel',-1610,3470,15,'The sisters offer bread for the journey home.',{food:65}],
  ['Briar Hollow',-2210,1850,8,'Charcoal burners teach the guild to smelt bog iron.',{iron:44}]
-].map(([name,x,y,pic,story,reward],id)=>({id,name,x,y,pic,story,reward}));
+].concat(additionalPosts||[]).map(([name,x,y,pic,story,reward,kind],id)=>({id,name,x,y,pic,story,reward,kind:kind||['camp','lodge','ruin','well','watch','ruin','lodge','chapel','quarry','camp','chapel','well'][id]}));
 const greatRoads=[
  [[0,1115],[-486,1010],[-820,656],[-1210,490],[-1690,-78],[-2070,-735],[-2520,-1290]],
  [[-2520,-1290],[-1450,-1070],[-650,-1160],[130,-1050],[705,-1140],[1570,-1350],[2070,-1350],[2800,-1350],[3020,-1300],[4060,-870],[5270,-680]],
@@ -93,6 +98,7 @@ const can=(s,c)=>Object.entries(c).every(([k,v])=>s.inv[k]>=v);
 function change(s,c,f=1){for(let k in c)s.inv[k]=Math.max(0,Math.min(k==='gold'?99999:cap(s),s.inv[k]+c[k]*f))}
 function log(s,t){s.log.unshift({d:s.day,t});s.log.length=Math.min(s.log.length,45)}
 function assign(s){
+ if(typeof assignNPCWorkers==='function'&&assignNPCWorkers(s))return;
  let a=workers(s);for(let b of s.sites)if(b.build){b.staff=0;if(a>0){b.staff=1;a--}}
  for(let b of s.sites)if(!b.build){const need=plans[b.k][2];b.staff=(b.open&&need<=a)?need:0;a-=b.staff}
 }
@@ -160,8 +166,13 @@ function daily(s){
  if(grain>0){v.grain-=grain;change(s,{food:grain*2})}
  let batches=Math.min(active(s,'forge'),Math.floor(v.iron/2),Math.floor(v.wood/2),Math.floor((cap(s)-v.gear)/3));
  if(batches>0){v.iron-=batches*2;v.wood-=batches*2;change(s,{gear:batches*3})}
+ const craft=Math.min(active(s,'workshop'),Math.floor(v.wood/2),cap(s)-v.gear);
+ if(craft>0){change(s,{wood:-2*craft,gear:craft,gold:3*craft})}
+ const inns=Math.min(active(s,'inn'),Math.floor(v.food/2));
+ if(inns>0){change(s,{food:-2*inns,gold:8*inns})}
+ const cleanWater=active(s,'well');
  const need=Math.ceil(s.pop*[.16,.24,.31][s.ration])+s.army.length,fire=Math.ceil(s.pop/(q===3?7:30))+(q===3&&biome===4?3:0),hungry=v.food<need,cold=v.wood<fire;
- v.food=Math.max(0,v.food-need-(active(s,'store')?0:Math.floor(v.food/40)));v.wood=Math.max(0,v.wood-fire);
+ v.food=Math.max(0,v.food-need-(active(s,'store')?0:Math.max(0,Math.floor(v.food/40)-2*cleanWater)));v.wood=Math.max(0,v.wood-fire);
  if(active(s,'market')&&s.book.food&&v.food<45)trade(s,'food',true);
  if(active(s,'market')&&s.book.wood&&v.wood>75)trade(s,'wood',false);
  v.gold=Math.max(0,v.gold+Math.floor(s.pop*s.tax/8)-s.army.length*2);
@@ -176,7 +187,7 @@ function daily(s){
  if(s.estates[2]<35)for(let a of s.army)a.grit=Math.max(0,a.grit-6);
  const dissent=s.estates.filter(n=>n<35).length;
  
- s.mood=clamp(s.mood-dissent*2+([2,0,-4][s.tax]+[-3,0,2][s.ration]+Math.min(3,active(s,'shrine')*2)+(bad?0:1)-(hungry?13:0)-(cold?8:0)-(crowd?7:0)-(v.gold===0?4:0)),0,100);
+ s.mood=clamp(s.mood-dissent*2+([2,0,-4][s.tax]+[-3,0,2][s.ration]+Math.min(3,active(s,'shrine')*2)+Math.min(3,cleanWater)+Math.min(4,inns*2)+(bad?0:1)-(hungry?13:0)-(cold?8:0)-(crowd?7:0)-(v.gold===0?4:0)),0,100);
  if(bad||s.mood<30){s.pop=Math.max(0,s.pop-2);log(s,(hungry?'Hunger':cold?'Lack of fuel':crowd?'Overcrowding':'Unrest')+' drove two villagers away.')}
  else if(s.mood>=60&&s.pop<beds(s)&&s.day%2===0){s.pop+=Math.min(3,beds(s)-s.pop);log(s,'New tenants moved into the valley.')}
  if(!s.battle&&s.day%6===1&&s.pet<0)s.pet=s.decree%petitions.length;
@@ -203,19 +214,22 @@ const works={
  wall:{name:'Oak palisade',hp:132,price:{wood:5},time:2.4,desc:'A 64-pace barricade. Drag to link sections.'},
  gate:{name:'Guard gate',hp:190,price:{wood:8,stone:4},time:3.3,desc:'Click once built to open or bar the road.'},
  bell:{name:'Lure bell',hp:90,price:{wood:9,iron:2},time:3.8,desc:'Ring to draw nearby bands for 12 seconds. Recharges in 30.'},
- keg:{name:'Powder cask',hp:15,price:{wood:3,gold:5},time:1.4,desc:'Click to light. Catches fire near raiders or another blast.'}
+ keg:{name:'Powder cask',hp:15,price:{wood:3,gold:5},time:1.4,desc:'Click to light. Catches fire near raiders or another blast.'},
+ stonewall:{name:'Stone rampart',hp:286,price:{wood:3,stone:9},time:4.5,desc:'A reinforced 64-pace barrier. Drag sections to seal roads.'},
+ stakes:{name:'Cheval-de-frise',hp:88,price:{wood:4},time:1.85,desc:'Pointed stake barrier. Damages approaching raiders every 2.3 seconds.'},
+ ballista:{name:'Siege ballista',hp:114,price:{wood:16,stone:4,gear:4,gold:12},time:5.1,desc:'Heavy repeating bolts strike enemy companies within 430 paces.'}
 };
 function defence(s){return s.forts||(s.forts=[])}
 function wallSize(f){
- const wide=f.kind==='wall'||f.kind==='gate';
- return wide?(f.cross?[6,32]:[32,6]):f.kind==='bell'?[10,10]:[6,6]
+ const wide=['wall','gate','stonewall','stakes'].includes(f.kind);
+ return wide?(f.cross?[6,32]:[32,6]):f.kind==='bell'?[10,10]:f.kind==='ballista'?[14,14]:[6,6]
 }
 function wallGap(p,f){
  let [w,h]=wallSize(f);
  return Math.hypot(Math.max(0,Math.abs(p.x-f.x)-w),Math.max(0,Math.abs(p.y-f.y)-h))
 }
 function fortLine(kind,a,b,cross=false){
- if(kind!=='wall')return [{x:a.x,y:a.y,kind,cross}];
+ if(!['wall','stonewall','stakes'].includes(kind))return [{x:a.x,y:a.y,kind,cross}];
  const dx=b.x-a.x,dy=b.y-a.y;
  if(Math.hypot(dx,dy)>14)cross=Math.abs(dy)>Math.abs(dx);
  const v=cross?dy:dx;
@@ -287,6 +301,15 @@ function siegeStep(s,dt,hit,fx){
   if(f.ring>0){
    for(let a of s.foes)if(!a.sentry&&dist(a,f)<680)a.decoy=f.id;
    if(Math.floor(f.ring/4)!==Math.floor((f.ring+dt)/4))event(f,'peal')
+  }
+  if(f.kind==='stakes'&&f.cool<=0){
+   const enemy=s.foes.find(a=>a.n&&wallGap(a,f)<35);
+   if(enemy){hit(f,enemy,18);f.cool=2.3}
+  }
+  if(f.kind==='ballista'&&f.cool<=0){
+   let enemy=null,d=s.weather==='Mist'?290:430;
+   for(let a of s.foes){if(a.n&&dist(a,f)<d){enemy=a;d=dist(a,f)}}
+   if(enemy){f.angle=Math.atan2(enemy.y-f.y,enemy.x-f.x);hit(f,enemy,43);f.cool=4.2}
   }
   if(f.kind!=='keg')continue;
   if(!f.fuse&&s.foes.some(a=>a.n&&dist(a,f)<50))f.fuse=.72;
@@ -409,9 +432,11 @@ function combat(s,dt,fx){
  if(s.forts?.length)siegeStep(s,dt,hit,fx);
  if(s.swordTarget){
   let victim=s.foes.find(o=>o.id===s.swordTarget);
-  if(victim&&s.hero&&dist(s.hero,victim)<=74)hit(s.hero,victim,13);
+  const spec=s.hero&&typeof weaponSpec==='function'?weaponSpec(s.hero):{range:56,damage:13};
+  if(victim&&victim.n&&s.hero&&dist(s.hero,victim)<=spec.range+18)hit(s.hero,victim,spec.damage);
   delete s.swordTarget
  }
+ if(typeof netHits!=='undefined')while(netHits.length){const q=netHits.shift(),victim=s.foes.find(o=>o.id===q.id);if(victim&&victim.n>0)hit(q.hero,victim,q.damage);}
  function target(a,list,r){let best;for(let o of list){let d=dist(a,o);if(d<r&&o.n>0){best=o;r=d}}return best}
  // The hall provides a last line of defence, strengthened by staffed towers.
  if(s.foes.length){
@@ -937,4 +962,4 @@ function campDaily(s){
   else if(c.state==='open'&&c.remaining<c.guards)c.remaining=Math.min(c.guards,c.remaining+1)
  }
 }
-if(typeof module!=='undefined')Object.assign(module.exports,{W,H,borderland,districtBounds,regionId,ford,river,raidCamps,campAt,campRaidCost,campRaidStatus,campRaidStrength,orderCampRaid,recallCampRaid,campStep,campDefinitions});
+if(typeof module!=='undefined')Object.assign(module.exports,{farPosts,W,H,borderland,districtBounds,regionId,ford,river,raidCamps,campAt,campRaidCost,campRaidStatus,campRaidStrength,orderCampRaid,recallCampRaid,campStep,campDefinitions});

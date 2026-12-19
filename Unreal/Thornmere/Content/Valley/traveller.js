@@ -4,7 +4,7 @@ const PHYSICS_DT=1/120, GRAVITY=9.81*18;
 function newTraveller(){
  return {x:1450,y:973,vx:0,vy:0,z:0,vz:0,energy:100,stride:0,face:1,mounted:false,visited:[],target:0,ground:'Road',tired:false}
 }
-function waypostAt(p){return farPosts.find(o=>dist(p,o)<115)}
+function waypostAt(p){return farPosts.reduce((best,o)=>dist(p,o)<(best?dist(p,best):115)?o:best,null)}
 function visitPost(g){
  const h=g.hero,o=waypostAt(h);
  if(!o)return 'Come within 115 paces of a waystation.';
@@ -14,7 +14,12 @@ function visitPost(g){
  let next=farPosts.filter(m=>!h.visited.includes(m.id)).sort((a,b)=>dist(h,a)-dist(h,b))[0];
  h.target=next?.id??-1;
  log(g,o.name+' · '+costs(o.reward));
- if(h.visited.length===farPosts.length){g.awards.push('Keeper of the roads');change(g,{gold:200});log(g,'Keeper of the roads · 200 crowns')}
+ if(farPosts.slice(0,12).every(p=>h.visited.includes(p.id))&&!g.awards.includes('Keeper of the roads')){
+  g.awards.push('Keeper of the roads');change(g,{gold:200});log(g,'Keeper of the roads · 200 crowns')
+ }
+ if(farPosts.length>12&&h.visited.length===farPosts.length&&!g.awards.includes('Trailblazer of the Shires')){
+  g.awards.push('Trailblazer of the Shires');change(g,{gold:400,gear:20});log(g,'Trailblazer of the Shires · 400 crowns and 20 arms')
+ }
  return ''
 }
 function vault(h){
@@ -82,7 +87,7 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  let oldX=h.x,oldY=h.y,wasUp=h.z>0;
  let dx=controls.x,dy=controls.y,mag=Math.hypot(dx,dy);
  if(mag){dx/=mag;dy/=mag;if(dx)h.face=Math.sign(dx)}
- let paved=onPath(h.x,h.y,world.paths||[],9)||isBridgeLane(h.x,h.y)||onPath(h.x,h.y,roads);
+ let paved=onPath(h.x,h.y,world.paths||[],9)||isBridgeLane(h.x,h.y)||((typeof segments!=='undefined'&&roads===segments&&typeof roadNear==='function')?roadNear(h.x,h.y):onPath(h.x,h.y,roads));
  let snow=weather==='Snow'||weather==='Frost',rain=weather==='Rain';
  let rough=!paved&&(Math.sin(h.x*.013)+Math.cos(h.y*.014)>.83);
  h.ground=paved?'Road':snow?'Snow':rain?'Mud':Math.abs(h.x-river(h.y))<87?'Sand':rough?'Heather':'Grass';
@@ -114,7 +119,7 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
    if(o.pic===14&&h.z<6)resolveContact(h,o.x,o.y,0,0,rad+7);
    if(o.rail&&h.z<4.5)resolveContact(h,o.x,o.y,o.w,o.d,rad)
   }
-  for(let o of farPosts)resolveContact(h,o.x,o.y,34,17,rad);
+  for(let o of farPosts)resolveContact(h,o.x,o.y,o.id>=12?40:34,o.id>=12?29:17,rad);
   for(let o of rocks)resolveContact(h,o.x,o.y,43,28,rad);
   // Bridges have raised curbs. A jump never bypasses the river.
   let y0=ford.find(y=>Math.abs(h.y-y)<32&&Math.abs(h.x-river(y))<102);

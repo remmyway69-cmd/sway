@@ -45,13 +45,14 @@ function formation(a,j,count,target){
  return {x:a.x+dx*front-dy*side,y:a.y+dy*front+dx*side}
 }
 function combatFX(a,b,n){
+ if(typeof netCombatFX==='function')netCombatFX(a,b,n);
  if(a.event){
   burst(a.x,a.y,a.event);
   if(a.event==='blast'&&typeof clearTrees==='function'){clearTrees(a.x,a.y,79);dirty=true}
   return
  }
- const hero=a===s.hero,ranged=a.type==='Bows'||a.k==='tower'||a.k==='hall',
-  hitAt=animClock+(hero?0:ranged?.65:.33),victims=b===keep||b.kind?[]:companyRig(b,b.n+n).fighters;
+ const hero=a===s.hero||a.netHero,heroBow=hero&&a.weapon==='bow',ballista=a.kind==='ballista',ranged=heroBow||ballista||a.type==='Bows'||a.k==='tower'||a.k==='hall',
+  hitAt=animClock+(heroBow?.36:hero?0:ranged?.65:.33),victims=b===keep||b.kind?[]:companyRig(b,b.n+n).fighters;
  const source=hero||a.k||a.kind?null:companyRig(a);
  if(source){
   source.until=animClock+(ranged?1.55:1.03);source.target=b;
@@ -66,7 +67,7 @@ function combatFX(a,b,n){
   for(let j=0;j<Math.min(9,archers.length);j++){
    const shooter=archers[j],v=victims[j%victims.length]||b;
    effects.push({kind:'arrow',x:shooter.x,y:shooter.y,z:a.k?68:18,tx:v.x,ty:v.y,
-    t:animClock+.285+(shooter.stagger||0),duration:.365})
+    t:animClock+(heroBow?0:.285)+(shooter.stagger||0),duration:ballista?.43:.365})
   }
  }
  // The simulation resolves one company exchange per tick. Retain casualties
@@ -80,7 +81,7 @@ function combatFX(a,b,n){
  // Sorting for damage must not scramble all surviving formation slots.
  victims.sort((p,q)=>p.index-q.index);
  const struck=n?detached[detached.length-n]:victims[0]||b;
- burst(struck.x,struck.y,b===keep||b.kind?'wood':ranged?'arrowhit':a.type==='Axes'?'axe':'steel',hitAt-animClock,b===keep?'−6 hall':b.kind?'Breach':n?'−'+n:'Hit');
+ burst(struck.x,struck.y,b===keep||b.kind?'wood':ranged?'arrowhit':a.type==='Axes'||hero&&a.weapon==='axe'?'axe':'steel',hitAt-animClock,b===keep?'−6 hall':b.kind?'Breach':n?'−'+n:'Hit');
  if(b===keep&&!s.hall)burst(keep.x,keep.y,'crash',.36);
  if(!hero&&source&&!ranged)for(let j=1;j<Math.min(5,victims.length);j++)
   burst(victims[j].x,victims[j].y,'steel',hitAt-animClock+victims[j].stagger);
@@ -134,23 +135,33 @@ function startAction(kind,aim){
  if(kind==='loot'&&!chest&&(!post||h.visited.includes(post.id))){
   note(post?post.name+' is open for construction.':'Move beside a chest or waystation.');return
  }
- if(kind==='attack'&&h.energy<10){note('Rest to regain stamina.');return}
- if(kind==='attack'){
-  h.energy-=10;
-  if(!aim)aim=s.foes.filter(b=>dist(b,h)<74).sort((a,b)=>dist(a,h)-dist(b,h))[0];
-  soundAt(h.x,h.y,'swish')
+ const isAttack=kind==='attack',spec=isAttack&&typeof weaponSpec==='function'?weaponSpec(h):{range:56,cost:10,duration:.706,contact:.54,clip:'attack',foley:'swish'};
+ if(isAttack&&h.energy<spec.cost){note('Rest to regain stamina.');return}
+ if(isAttack){
+  h.energy-=spec.cost;
+  if(!aim)aim=s.foes.filter(b=>b.n>0&&dist(b,h)<spec.range+18).sort((a,b)=>dist(a,h)-dist(b,h))[0];
+  if(spec.id!=='bow')soundAt(h.x,h.y,spec.foley)
  }
  h.mounted=false;h.vx=h.vy=0;h.stepping=false;
  let target=chest||post||aim;
  if(target)h.heading=headingTo(h,target);
- heroAct={kind,chest,post,time:0,duration:kind==='loot'?1.18:.706,resolved:false}
+ heroAct={kind:isAttack?spec.clip:kind,chest,post,time:0,duration:kind==='loot'?1.18:spec.duration,contact:kind==='loot'?.54:spec.contact,resolved:false,weapon:isAttack?spec.id:undefined}
 }
 function actionTick(dt){
  const a=heroAct,h=s.hero;if(!a)return;
  a.time+=dt;
- if(!a.resolved&&a.time>=a.duration*.54){
+ if(!a.resolved&&a.time>=a.duration*(a.contact??.54)){
   a.resolved=true;
-  if(a.kind==='attack'){
+  if(a.kind!=='loot'){
+   if(typeof getWeaponTarget==='function'){
+    const target=getWeaponTarget(h);
+    if(target)s.swordTarget=target.id;
+    else if(a.weapon==='bow'){
+     const spec=weaponSpec(h),ang=h.heading||0;
+     const tx=h.x+Math.cos(ang)*spec.range,ty=h.y+Math.sin(ang)*spec.range;
+     soundAt(h.x,h.y,'bow');effects.push({kind:'arrow',x:h.x,y:h.y,z:21,tx,ty,t:animClock,duration:.365})
+    }
+   }else{
    let closest=Infinity;
    for(let g of s.foes){
     if(dist(h,g)>74)continue;
@@ -159,6 +170,7 @@ function actionTick(dt){
      let d=Math.hypot(f.x-h.x,(f.y-h.y));
      if(d<=50&&d<closest&&Math.cos(headingTo(h,f)-(h.heading||0))>.29){closest=d;s.swordTarget=g.id}
     }
+   }
    }
   }else if(a.chest&&s.caches.includes(a.chest)){
    const reward=a.chest.spoils?{gold:8,gear:2}:{gold:6};

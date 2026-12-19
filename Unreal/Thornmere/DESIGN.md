@@ -2,7 +2,7 @@
 
 The following rules describe the short charter and shared simulation. The [dynasty guide](HUNDRED-SHIRES.md) extends these rules for 100 shires with different raid schedules, regional production, persistent skills and annual objectives. Press **R** for Realm.
 
-**Version 10** supports single-player desktop play in a 3D valley. The browser and Unreal 5.9 Slate host share one JavaScript simulation and renderer. [Play the Bell Siege](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=10) for a standalone defence.
+**Version 11** supports single-player desktop play in a 3D valley. The browser and Unreal 5.9 Slate host share one JavaScript simulation and renderer. [Play the Bell Siege](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=11) for a standalone defence.
 
 ## 13 · Rules of the valley
 
@@ -143,6 +143,16 @@ Beyond charter rewards, the first 300 crowns, two defended raids, four petitions
 ## Offensive expeditions
 
 The 25 districts contain 40 fortified outposts. Use the Outposts panel (G), choose an eligible company, pay food proportional to route and company size, and march. Defenders activate when approached. Reinforce or withdraw; clear and occupy the camp to receive supplies, daily income and a new expansion site.
+
+## Version 11 · Shared settlement and expanded village
+
+The private WebRTC room is host-authoritative. Friends exchange an offer link and answer code over Discord. The host owns supplies, production, construction, claims, battle damage and saving. Guests send movement and checked orders, receive state snapshots and see one another’s avatars. A restrictive network may require a TURN relay that is not included. Closing the host ends the session; guests return to their own local saves.
+
+Named resident work orders reserve real workforce slots and prioritize the selected site’s full staff. Orders can be released back to automatic staffing, and disappear when their target is no longer a valid job. The NPC inspector provides dialogue and work reassignment. Thirty persistent waystations provide extra rewards and settlement anchors.
+
+Stone wells reduce spoilage and improve loyalty; inns exchange food for crowns and loyalty; fletcher workshops convert timber into arms and crowns. Ramparts are tougher than palisades, stakes hurt approaching enemies, and ballistas fire long-range bolts. Player weapons are sword, spear, longbow and axe, with different stamina, windup, reach and contact arcs.
+
+The US sky clock is based on the device’s time in a selected US time zone and observes daylight saving. Economic time is still accelerated and weather is game-simulated; turning off real-world daylight does not affect the simulation. Gust fields, animated foliage, wet terrain and rainfall run independently of the day counter.
 
 ## 29–34 · Visual and sound production
 

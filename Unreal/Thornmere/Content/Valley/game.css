@@ -264,3 +264,19 @@ button.row:hover,.row.chosen{background:#b9985526;color:#ffe196}
 .raidActions .raidRecall{color:#f4d1bf;background:linear-gradient(#604134,#402e2c)}
 @media(max-width:1300px){#panel.raidsPanel{width:355px;padding:15px}}
 @media(min-width:1680px){#panel.raidsPanel{width:438px}.raidMarker{width:16px;height:16px}}
+#skyStatus{position:absolute;right:var(--edge);top:137px;display:flex;align-items:center;gap:0;color:#edd6a5;font:12px var(--ui)}
+#skyStatus button{padding:7px 10px}#skyStatus button+button{border-left:1px solid var(--line)}#skyStatus button:hover{background:#e4ba6820}
+#inspect{top:174px}
+#netButton{color:#9fdfc8!important}
+#netDialog{position:fixed;width:min(610px,92vw);max-height:91vh;overflow:auto;margin:auto;padding:24px;border:1px solid #bca06f;border-radius:6px;color:var(--cream);background:linear-gradient(145deg,#293641,#14232c);box-shadow:0 18px 80px #000b;font:15px var(--ui);user-select:text}
+#netDialog::backdrop{background:#0a111cc0}
+#netDialog h2{font:28px var(--serif);margin:8px 0 12px}
+#netDialog p{margin:9px 0;color:#cad6d7}
+#netDialog label{display:block;margin:12px 0 5px;color:#ead6aa;font-size:13px}
+#netDialog textarea,#netDialog input{width:100%;border:1px solid #b19b6d80;background:#101c25;color:#f3e9db;border-radius:3px;padding:10px;font:13px var(--ui);resize:vertical;user-select:text}
+#netDialog textarea{min-height:72px;overflow-wrap:anywhere;word-break:break-all}
+#netDialog .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#netDialog .actions button{flex:1}
+#netDialog #netStatus{min-height:20px;margin-top:12px;padding:8px;background:#102821;color:#a4e4c2;border:1px solid #436c5a}
+#netDialog .netPlayers{display:flex;gap:6px;flex-wrap:wrap}
+#netDialog .netPlayers span{border:1px solid #96c9a356;padding:5px 8px;color:#c0e5c7;border-radius:3px;font-size:12px}

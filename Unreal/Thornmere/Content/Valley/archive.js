@@ -22,10 +22,13 @@ function unpack(data){
  const valid=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
  const list=(items,n)=>Array.isArray(items)&&items.length===n;
  const border=typeof borderland==='undefined'?require('./sim.js').borderland:borderland;
+ const postCount=(typeof farPosts==='undefined'?require('./sim.js').farPosts:farPosts).length;
  const pos=u=>u&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.x>=border.left&&u.x<=border.right&&u.y>=border.top&&u.y<=border.bottom;
- if(g.hero&&(!pos(g.hero)||!Array.isArray(g.hero.visited)||g.hero.visited.length>12||!g.hero.visited.every(i=>valid(i,0,11))||!['vx','vy','z','vz','stride','energy'].every(k=>Number.isFinite(g.hero[k]))))reject();
+ if(g.hero&&(!pos(g.hero)||!Array.isArray(g.hero.visited)||g.hero.visited.length>postCount||!g.hero.visited.every(i=>valid(i,0,postCount-1))||new Set(g.hero.visited).size!==g.hero.visited.length||!['vx','vy','z','vz','stride','energy'].every(k=>Number.isFinite(g.hero[k]))))reject();
  if(g.caches!==undefined&&(!Array.isArray(g.caches)||g.caches.length>40||!g.caches.every(b=>b&&pos(b)&&typeof b.spoils==='boolean')))reject();
  if(g.hero&&['phase','heading'].some(k=>g.hero[k]!==undefined&&!Number.isFinite(g.hero[k])))reject();
+ if(g.hero?.weapon!==undefined&&!['sword','spear','bow','axe'].includes(g.hero.weapon))reject();
+ if(g.npcOrders!==undefined&&(!g.npcOrders||Array.isArray(g.npcOrders)||typeof g.npcOrders!=='object'||Object.keys(g.npcOrders).length>480||Object.entries(g.npcOrders).some(([k,v])=>!/^\d+$/.test(k)||+k<0||+k>=480||!Number.isInteger(v)||v<1||v>g.serial)))reject();
  if(!r||g.schema!==3||g.battle||g.over||!valid(g.day,1,1e7)||!valid(g.level,0,2)||!valid(g.stage,0,6)||!valid(g.pet,-1,3)||!valid(g.pop,0,100000)||!valid(g.serial,0,1e7))reject();
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
@@ -39,7 +42,7 @@ function unpack(data){
  if(g.sites[0]?.k!=='hall'||!Number.isFinite(g.clock)||g.clock<0)reject();
  for(let b of g.sites){
   entity(b);
-  if(!valid(b.lv,1,2)||!valid(b.skin,0,18)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge'].includes(b.k))reject();
+  if(!valid(b.lv,1,2)||!valid(b.skin,0,21)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge','well','inn','workshop'].includes(b.k))reject();
   if(b.breaking!==undefined&&(!Number.isFinite(b.breaking)||b.breaking<=0||b.breaking>2.4||b.k==='hall'))reject()
  }
  for(let u of [...g.army,...g.foes]){
@@ -89,7 +92,8 @@ function unpack(data){
    const def=recipes[f.kind];
    if(!valid(f.hp,1,def.hp)||!bounded(f.build,def.time)||typeof f.cross!=='boolean'||typeof f.open!=='boolean')reject();
    if(!bounded(f.ring,12)||!bounded(f.cool,30)||!bounded(f.fuse,1)||f.ring>f.cool)reject();
-   if(f.open&&f.kind!=='gate'||f.cool&&f.kind!=='bell'||f.fuse&&f.kind!=='keg')reject()
+   if(f.angle!==undefined&&(!Number.isFinite(f.angle)||Math.abs(f.angle)>Math.PI))reject();
+   if(f.open&&f.kind!=='gate'||f.cool&&!['bell','ballista','stakes'].includes(f.kind)||f.fuse&&f.kind!=='keg')reject()
   }
  }
  return g

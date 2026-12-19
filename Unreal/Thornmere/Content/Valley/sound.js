@@ -18,12 +18,17 @@ function storePreferences(){
  try{localStorage.setItem('thornmere.sound',JSON.stringify({music,muted,nature,volume}))}catch(_){}
  updateSoundButton();mixSound(.1,true)
 }
-function natureLayer(frequency,type,quality){
+function natureLayer(frequency,type,quality,buffer=soundState.noise,sweeping=false){
  let a=audio,layer=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();
  filter.type=type;filter.frequency.value=frequency;filter.Q.value=quality;
- layer.buffer=soundState.noise;layer.loop=true;gain.gain.value=0;
- layer.connect(filter);filter.connect(gain);gain.connect(a.destination);layer.start(0,Math.random()*3);
- return {filter,gain}
+ layer.buffer=buffer;layer.loop=true;gain.gain.value=0;
+ let pan=null;
+ layer.connect(filter);filter.connect(gain);
+ if(sweeping&&typeof a.createStereoPanner==='function'){
+  pan=a.createStereoPanner();gain.connect(pan);pan.connect(a.destination)
+ }else gain.connect(a.destination);
+ layer.start(0,Math.random()*Math.min(3,buffer.duration||3));
+ return {filter,gain,pan}
 }
 function audioStart(){
  try{
@@ -33,7 +38,20 @@ function audioStart(){
    let buf=audio.createBuffer(1,audio.sampleRate*4,audio.sampleRate),data=buf.getChannelData(0);
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
    soundState.noise=buf;
-   soundState.layers=[natureLayer(340,'lowpass',.63),natureLayer(1380,'bandpass',.63),natureLayer(3500,'highpass',.71)];
+   // Separate leaf-rustle, water, rain hiss and scattered drop impacts.
+   // A bounded procedural loop avoids loading extra audio from other hosts.
+   const rainBuf=audio.createBuffer(1,audio.sampleRate*7,audio.sampleRate),rainData=rainBuf.getChannelData(0),rate=audio.sampleRate;
+   const taps=Math.floor(7*95);
+   for(let i=0;i<taps;i++){
+    const off=Math.floor(Math.random()*rainData.length),size=Math.floor(rate*(.013+Math.random()*.026)),amp=.035+Math.random()*.045;
+    const hz=480+Math.random()*1800;
+    for(let j=0;j<size;j++){
+     const t=j/Math.max(1,size),shape=Math.sin(Math.PI*t)*Math.exp(-5*t);
+     rainData[(off+j)%rainData.length]+=amp*shape*(Math.sin(j*hz*Math.PI*2/rate)*.34+(Math.random()*2-1)*.66)
+    }
+   }
+   soundState.layers=[natureLayer(290,'lowpass',.63,buf,true),natureLayer(1380,'bandpass',.63),natureLayer(2750,'highpass',.71,buf,true),
+    natureLayer(1900,'bandpass',.53,rainBuf),natureLayer(590,'bandpass',.71,buf,true)];
    soundState.tracks=['hearthsong','oldroad'].map(name=>{
     let player=new Audio(name+'.ogg?v=7');player.loop=true;player.volume=0;return player
    });
@@ -71,9 +89,19 @@ function mixSound(dt,force=false){
  }
  soundState.next=t+.12;
  const rain=s.weather==='Rain',winter=season(s)===3;
- let layers=[.063+.029*Math.sin(t*.49)+(winter?.04:0),flow*.084,rain?.037:0];
- soundState.layers.forEach(({gain},i)=>gain.gain.setTargetAtTime(nature?layers[i]*master:0,t,force?.025:.23));
- if(t>soundState.bird&&nature&&master&&!modal&&!winter&&!rain&&!paused){
+ const gust=typeof windAt==='function'?windAt(focus.x,focus.y):.7+.23*Math.sin(t*.49);
+ const wet=typeof sky!=='undefined'?sky.rain:Number(rain);
+ const nighttime=typeof sky!=='undefined'&&sky.light<.16&&typeof liveSky!=='undefined'&&liveSky;
+ const leaves=clamp(gust*.069,.018,.18)*(winter?.53:1);
+ let layers=[.036+gust*.048+(winter?.022:0),flow*.084,wet*.061+leaves*.17,wet*.40,leaves];
+ const pan=typeof sky!=='undefined'&&typeof view3!=='undefined'?clamp((sky.dx*view3.cos-sky.dy*view3.sin)*gust*.30,-.67,.67):0;
+ soundState.layers.forEach(({gain,filter,pan:p},i)=>{
+  gain.gain.setTargetAtTime(nature?layers[i]*master:0,t,force?.025:.26);
+  if(p)p.pan.setTargetAtTime(i===2?pan*.58:pan,t,.25);
+  if(i===0)filter.frequency.setTargetAtTime(240+gust*155,t,.34);
+  if(i===4)filter.frequency.setTargetAtTime(550+gust*185,t,.30)
+ });
+ if(t>soundState.bird&&nature&&master&&!modal&&!winter&&!rain&&!nighttime&&!paused){
   soundState.bird=t+6+Math.random()*10;chirp()
  }
 }
@@ -335,7 +363,7 @@ const fieldSound=(()=>{
   // can restrict workers, so retain the single-cue idle queue there.
   if(typeof Worker!=='undefined'&&location.protocol!=='file:'){
    try{
-    const worker=new Worker('sound.js?v=10');
+    const worker=new Worker('sound.js?v=11');
     worker.onmessage=({data})=>{
      if(!data){worker.terminate();return}
      buffer(data.kind,data.take,data.samples)

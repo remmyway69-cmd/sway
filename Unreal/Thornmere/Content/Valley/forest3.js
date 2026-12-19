@@ -20,33 +20,47 @@ const woodland3=(()=>{
   const u=(seed&255)/255,v=((seed>>>8)&255)/255,w=((seed>>>16)&255)/255;
   const q=season(s),winter=q===3;
   const colors=pine?conifers[q]:leaves[q][u<.36?0:u<.69?1:u<.94?2:3];
-  const height=o.s*.67,spread=(pine?.19:.261)*(.84+.32*v),high=detail===2;
+  const height=o.s*.67,spread=(pine?.214:.277)*(.82+.35*v),high=detail===2,far=typeof zoom==="number"&&(zoom<.74||(typeof view3!=="undefined"&&view3.software&&zoom<1.55));
   // Local X is aligned with the fall vector only when the tree is cut.
   M.base(o.x,o.y,z,fall?dir:0,height);
-  const phase=w*tau,wind=(.007+.005*v)*Math.sin(t*1.51+.013*o.x+phase)+.008*Math.sin(t*.78+.014*o.y);
+  const climate=typeof sky!=='undefined'&&typeof windAt==='function';
+  const time=climate?sky.t:t,gust=climate?windAt(o.x,o.y):.67+.28*Math.sin(t*1.7+.02*o.x);
+  const phase=w*tau,flutter=.007*Math.sin(time*3.1+phase),wind=.043*gust+flutter;
+  const vx=climate?sky.dx:1,vy=climate?sky.dy:.23;
   const a=Math.max(0,Math.min(1,fall)),tilt=(pine?1.408:1.332)*a;
   const co=Math.cos(tilt),si=Math.sin(tilt);
   const bark=seed%3===0?0x674330:seed%3===1?0x503428:0x654838;
-  function pt(x,y,h){
-   x+=h*h*(wind+(u-.5)*.082)*(1-a);
-   return [co*x+si*h,y+(w-.5)*h*.055,Math.max(-.016,h*co-x*si)]
+  // Bend the rooted trunk smoothly, with a separate leaf-level flutter.
+  function pt(x,y,h,leaf=false){
+   const flex=h*h*(1-a),fl=leaf?(x*2+y+h)*flutter*(1-a):0;
+   x+=flex*(wind*vx+(u-.5)*.082)+fl;
+   y+=flex*(wind*vy+(w-.5)*.055)-fl*.65;
+   return [co*x+si*h,y,Math.max(-.016,h*co-x*si)]
   }
+  const leafFace=(A,B,C,color)=>M.face(A,B,C,color,4);
+  const barkRod=(A,B,r,c,end,n)=>M.rod(A,B,r,c,end,n,5);
   // A fluted skirt beneath each crown catches light along the treeline.
   function tier(x,y,h,r,top,bottom,shade,sides,spin,cap){
    const ring=rings[sides],c=Math.cos(spin),d=Math.sin(spin);
-   const peak=pt(x+wind*h,y,h+top),under=pt(x,y,h-bottom);
+   const peak=pt(x+wind*h,y,h+top,true),under=pt(x,y,h-bottom,true);
    const snow=winter&&(pine||cap),highlight=snow?0xe1ecea:colors[shade],side=snow?0xb7d0d3:colors[Math.max(0,shade-1)];
-   let prev;
+   let prev,prevMid;
    for(let i=0;i<=sides;i++){
     const j=i%sides,cs=ring[j][0],sn=ring[j][1];
-    const radial=r*(.875+.19*((j*43+seed)%31)/30);
+    const radial=r*(.755+.35*((j*43+seed)%31)/30);
     const dx=radial*(cs*c-sn*d),dy=radial*(cs*d+sn*c);
-    let p=pt(x+dx,y+dy,h+(j%2?.079:-.13)*r);
+    let p=pt(x+dx,y+dy,h+(j%2?.126:-.17)*r,true);
+    let mid=pt(x+dx*.57,y+dy*.57,h+top*.45+(j%2?.12:-.05)*r,true);
     if(i){
-     M.face(prev,p,peak,(i+seed)%5?highlight:side);
-     M.face(prev,under,p,colors[Math.max(0,shade-1)])
+     if(far)leafFace(prev,p,peak,(i+seed)%5?highlight:side);
+     else {
+      leafFace(prev,p,mid,(i+seed)%5?highlight:side);
+      leafFace(prev,mid,prevMid,highlight);
+      leafFace(prevMid,mid,peak,highlight)
+     }
+     leafFace(prev,under,p,colors[Math.max(0,shade-1)])
     }
-    prev=p
+    prev=p;prevMid=mid
    }
   }
   // Broadleaf crowns are rounded, overlapping shells rather than cones.
@@ -56,81 +70,124 @@ const woodland3=(()=>{
    for(let level=0;level<3;level++){
     const f=[.54,1,.69][level],dz=[-.64,.04,.66][level];
     rows.push(ring.map(([cs,sn],i)=>{
-     let variation=.84+.21*((i*37+seed+Math.floor(spin*50))%53)/52;
+     let variation=.79+.38*((i*37+seed+Math.floor(spin*50)+level*13)%53)/52;
      let a=cs*c-sn*d,b=cs*d+sn*c;
-     return pt(x+a*r*f*variation,y+b*ry*f*variation,h+rh*(dz+.14*Math.sin(i*4.71+phase)))
+     return pt(x+a*r*f*variation,y+b*ry*f*variation,h+rh*(dz+.19*Math.sin(i*4.71+phase+level)),true)
     }))
    }
-   const top=pt(x+wind*h,y,h+rh),under=pt(x,y,h-rh*.76);
+   const top=pt(x+wind*h,y,h+rh,true),under=pt(x,y,h-rh*.76,true);
    for(let i=0;i<sides;i++){
     const j=(i+1)%sides,q=(i*7+seed)%9;
     let lower=colors[0],middle=colors[q<2?0:shade],upper=colors[q<4?shade:2];
-    M.face(rows[0][j],rows[0][i],under,lower);
-    M.face(rows[0][i],rows[0][j],rows[1][j],lower);
-    M.face(rows[1][j],rows[1][i],rows[0][i],middle);
-    M.face(rows[1][i],rows[1][j],rows[2][j],middle);
-    M.face(rows[2][j],rows[2][i],rows[1][i],upper);
-    M.face(rows[2][i],rows[2][j],top,upper)
+    leafFace(rows[0][j],rows[0][i],under,lower);
+    leafFace(rows[0][i],rows[0][j],rows[1][j],lower);
+    leafFace(rows[1][j],rows[1][i],rows[0][i],middle);
+    leafFace(rows[1][i],rows[1][j],rows[2][j],middle);
+    leafFace(rows[2][j],rows[2][i],rows[1][i],upper);
+    leafFace(rows[2][i],rows[2][j],top,upper)
    }
   }
-  let low=pt(0,0,-.019),fork=pt(0,0,pine?.57:.413);
-  if(fall)M.rod([0,0,-.01],[0,0,.064],.047,bark,.036,5);
-  M.rod(low,fork,pine?.033:.044,bark,.023,detail?5:3);
+  // Leaf sprays are actual thin polygon leaves, not billboard sprites.
+  function spray(x,y,h,angle,len,shade,needle=false){
+   const ux=Math.cos(angle),uy=Math.sin(angle),vx=-uy,vy=ux;
+   const rise=(needle?.18:.29)*len,wide=(needle?.095:.27)*len;
+   for(let j=0;j<3;j++){
+    const d=(j+1)*len/3,root=pt(x+ux*d*.59,y+uy*d*.59,h+rise*j*.25,true);
+    const tip=pt(x+ux*d,y+uy*d,h+rise*(.65+j*.22),true);
+    const side=pt(x+ux*d*.66+vx*wide*(1-j*.15),y+uy*d*.66+vy*wide*(1-j*.15),h+rise*.42,true);
+    const side2=pt(x+ux*d*.67-vx*wide,y+uy*d*.67-vy*wide,h-rise*.13,true);
+    leafFace(root,side,tip,colors[shade]);leafFace(root,tip,side2,colors[Math.max(0,shade-1)])
+   }
+  }
+  let low=pt(0,0,-.019),lower=pt(.014*(u-.5),0,.218),fork=pt(0,0,pine?.57:.413);
+  if(fall)barkRod([0,0,-.01],[0,0,.064],.047,bark,.036,5);
+  if(!detail&&far)barkRod(low,fork,pine?.033:.044,bark,.023,4);
+  else{
+   barkRod(low,lower,pine?.037:.053,bark,pine?.030:.036,detail?7:5);
+   barkRod(lower,fork,pine?.03:.036,bark,.023,detail?6:4)
+  }
   if(winter&&!pine){
    // Leafless oak and beech show their branching structure in snowy months.
-   const crown=pt(.018,0,.798);M.rod(fork,crown,.026,bark,.006,detail?5:3);
+   const crown=pt(.018,0,.798);barkRod(fork,crown,.026,bark,.006,detail?5:3);
    for(let i=0;i<(detail===2?7:detail?5:3);i++){
     const a=phase+i*2.391,h=.51+.10*(i%4),r=spread*(.73+.28*((seed+i)%5)/4);
     let tip=pt(Math.cos(a)*r,Math.sin(a)*r,h+.16),elbow=pt(Math.cos(a)*r*.55,Math.sin(a)*r*.55,h);
-    M.rod(pt(0,0,h-.24),elbow,.019,bark,.009,3);M.rod(elbow,tip,.011,bark,.003,3);
+    barkRod(pt(0,0,h-.24),elbow,.019,bark,.009,3);barkRod(elbow,tip,.011,bark,.003,3);
     if(detail)for(let j of [-1,1]){
      let crownTip=pt(Math.cos(a+j*.51)*r*1.09,Math.sin(a+j*.51)*r*1.09,h+.24+(i%3)*.026);
-     M.rod(elbow,crownTip,.007,bark,.0017,3)
+     barkRod(elbow,crownTip,.007,bark,.0017,3)
     }
-    if(high&&i%2)M.rod(pt(Math.cos(a)*r*.31,Math.sin(a)*r*.31,h-.07),
+    if(high&&i%2)barkRod(pt(Math.cos(a)*r*.31,Math.sin(a)*r*.31,h-.07),
       pt(Math.cos(a+.24)*r*.87,Math.sin(a+.24)*r*.87,h+.165),.005,0xc6c9be,.002,3)
    }
    return
   }
   if(!detail){
    if(pine){
-    tier(0,0,.31,spread,.491,.071,1,6,phase,false);
-    tier(0,0,.577,spread*.77,.423,.076,2,5,phase+.3,true)
-   }else{
+    if(far){
+     tier(0,0,.31,spread,.491,.071,1,6,phase,false);
+     tier(0,0,.577,spread*.77,.423,.076,2,5,phase+.3,true)
+    }else for(let i=0;i<4;i++){
+     const f=i/3;
+     tier(.011*Math.sin(phase+i),0,.27+.51*f,spread*(1-f*.49),.35-f*.13,.065,1+(i>1),7,phase+i*.60,i===3)
+    }
+   }else if(far){
     shell(0,0,.68,spread,spread*.91,.305,5,phase,1);
     tier(spread*.62,0,.603,spread*.57,.21,.10,1,4,phase,false)
+   }else{
+    for(let i=0;i<3;i++){
+     const d=phase+i*tau/3,x=Math.cos(d)*spread*.49,y=Math.sin(d)*spread*.49;
+     shell(x,y,.61+(i%2)*.10,spread*.72,spread*.66,.229+.04*i,6,d,i%2?1:2)
+    }
+    shell(0,0,.83,spread*.68,spread*.61,.214,6,phase+.71,2)
    }
    return
   }
   if(high){
-   for(let i=0;i<(pine?3:2);i++){
-    let a=phase+i*tau/(pine?3:2);
-    M.rod(pt(0,0,.121),pt(.102*Math.cos(a),.102*Math.sin(a),.003),.027,bark,.01,3)
+   for(let i=0;i<(pine?4:5);i++){
+    let a=phase+i*tau/(pine?4:5);
+    barkRod(pt(0,0,.121),pt(.102*Math.cos(a),.102*Math.sin(a),.003),.027,bark,.01,3)
    }
   }
   if(pine){
    // Stagger the cone layers, with the longest boughs near the ground.
-   const layers=high?6:4;
+   const layers=high?7:5;
    for(let i=0;i<layers;i++){
     const f=i/(layers-1),h=.283+.493*f,r=spread*(1-.49*f);
-    tier(0,0,h,r,.367-.143*f,.067,1+(i>layers*.51),high?10:8,phase+i*.61,i===layers-1)
+    const sp=phase+i*.61;
+    tier(.013*Math.sin(sp),.008*Math.cos(sp),h,r,.367-.143*f,.067,1+(i>layers*.51),high?10:8,sp,i===layers-1);
+    if(high&&!winter)for(let j=0;j<5;j++){
+     const d=sp+j*tau/5+.15*(j%2),x=Math.cos(d)*r*.66,y=Math.sin(d)*r*.66;
+     spray(x,y,h+.01,d,r*.45,1+(j%2),true)
+    }
    }
    if(high)for(let j=0;j<4;j++){
     const a=phase+j*1.57,dx=Math.cos(a),dy=Math.sin(a);
-    M.rod(fork,pt(spread*.84*dx,spread*.84*dy,.313),.011,bark,.003,3)
+    barkRod(fork,pt(spread*.84*dx,spread*.84*dy,.313),.011,bark,.003,3)
    }
   }else{
-   M.rod(fork,pt(.02,0,.763),.024,bark,.014,4);
-   const count=high?4:3;
+   barkRod(fork,pt(.02,0,.763),.024,bark,.014,4);
+   const count=high?5:4;
    for(let i=0;i<count;i++){
     const a=phase+i*tau/count,da=spread*(.62+.155*((i+seed)%3)/2);
     const x=Math.cos(a)*da,y=Math.sin(a)*da,h=.563+.083*((seed+2*i)%3);
     const elbow=pt(x*.54,y*.54,h-.126),tip=pt(x,y,h);
-    M.rod(fork,high?elbow:tip,.017,bark,high?.012:.006,3);
-    if(high)M.rod(elbow,tip,.012,bark,.005,3);
-    shell(x,y,h,spread*.70,spread*.59,.22+.045*v,high?6:5,a,i%2?1:2)
+    barkRod(fork,high?elbow:tip,.017,bark,high?.012:.006,3);
+    if(high)barkRod(elbow,tip,.012,bark,.005,3);
+    shell(x,y,h,spread*.67,spread*.56,.19+.06*v,high?8:6,a,i%2?1:2);
+    if(high){
+     for(let j of [-1,1]){
+      let ang=a+j*.76,tx=x+Math.cos(ang)*spread*.38,ty=y+Math.sin(ang)*spread*.38,th=h+.08-.035*j;
+      barkRod(tip,pt(tx,ty,th),.005,bark,.002,3);
+      shell(tx,ty,th,spread*.32,spread*.28,.095,5,ang,1+(i%2))
+     }
+     for(let j=0;j<3;j++){
+      const d=a+(j-1)*.85,dx=x+Math.cos(d)*spread*.52,dy=y+Math.sin(d)*spread*.52;
+      spray(dx,dy,h+.13+(j%2)*.06,d,spread*.35,1+(i%2));
+     }
+    }
    }
-   shell(.01,0,.80,spread*.78,spread*.72,.216,high?7:5,phase+.87,2)
+   shell(.01,0,.80,spread*.78,spread*.72,.216,high?9:7,phase+.87,2)
   }
  }
  return tree
