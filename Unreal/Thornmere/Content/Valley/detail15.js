@@ -63,32 +63,24 @@ const detailArt15=(()=>{
     courses(facade(1,side,w/2+1.55),l+2.7,bottom,2,h/2,7.3,1.02)
    }
   }
-  // Each overlapping shingle has a sloping raised crown and thick lower
-  // lip. Parallax and bevel highlights remain visible when looking upwards
-  // from a street; alternate rows stagger rather than line up in a grid.
+  // Limit additional raised edge tiles to close roofs. The photographed
+  // material does most of the surface detail; no full duplicate roof meshes
+  // and no double-pattern aliasing across the slopes.
   function roof(x,y,h,w,l,rise,col,straw=false){
-   const qy=l/2,rows=Math.max(4,Math.ceil(Math.hypot(qy,rise)/(straw?5.4:5.2)));
-   const stride=straw?8.3:5.7;
-   for(let side of [-1,1])for(let j=0;j<rows;j++){
-    let lo=j/rows,hi=Math.min(1,(j+1.04)/rows),left=x-w/2,right=x+w/2,i=0;
+   if(straw)return;
+   const qy=l/2,rows=Math.max(4,Math.ceil(Math.hypot(qy,rise)/5.2)),stride=6.6;
+   for(let side of [-1,1]){
+    const j=0,lo=0,hi=1.07/rows;
+    let left=x-w/2,right=x+w/2;
     while(left<right-.4){
-     const width=Math.min(right-left,(j%2&&i===0?stride*.49:stride)*(.86+r()*.28)),xx=left+width/2;
+     const width=Math.min(right-left,stride*(.86+r()*.28)),xx=left+width/2;
      if(width>.55){
-      const a=left+.12,b=left+width-.12,m=xx,c=shade(col,.81+r()*.28),lip=.35+r()*.15;
-      const P=(X,u,z)=>[X,y+side*qy*(1-u),h+rise*u+z];
-      const p=P(a,lo,.39),Q=P(m,lo,.68),R=P(b,lo,.39),A=P(a,hi,.27),B=P(m,hi,.43),C=P(b,hi,.27);
-      q(p,Q,B,A,c,14);q(Q,R,C,B,shade(c,.96),14);
-      q(P(a,lo,.10),p,Q,P(m,lo,.10),shade(c,.68),14);
-      q(P(m,lo,.10),Q,R,P(b,lo,.10),shade(c,.7),14);
-      if(straw&&i%2===0){const E=P(m,lo+.015,lip+.16),G=P(m+.8,lo+.004,.19);f(E,G,P(m+.7,hi,.31),shade(c,1.12),14)}
+      const a=left+.1,b=left+width-.1,m=xx,c=shade(col,.91+r()*.16),P=(X,u,z)=>[X,y+side*qy*(1-u),h+rise*u+z];
+      q(P(a,lo,.05),P(m,lo,.23),P(m,hi,.19),P(a,hi,.12),c,14);
+      q(P(m,lo,.23),P(b,lo,.05),P(b,hi,.12),P(m,hi,.19),shade(c,.975),14);
      }
-     left+=width;i++
+     left+=width
     }
-   }
-   // Short ridge caps and carved rafter mouths at the eaves.
-   for(let j=0;j<Math.ceil(w/7);j++){
-    let u=x-w/2+j*7+3.5;if(u>x+w/2)break;
-    box(u,y,h+rise+.47,Math.min(6.8,x+w/2-u+3.4),3.1,1.03,shade(col,1.11),14);
    }
   }
   function nail(P,x,z,c=iron){
@@ -194,17 +186,24 @@ const detailArt15=(()=>{
    }
   }
   function cottage(o){
+   const design=typeof buildingDesign18==='function'?buildingDesign18(o):typeof require==='function'?require('./architecture.js').buildingDesign18(o):null;
    let [w,l,h,rr,col]=dimensions[o.k],k=o.k;
-   if(k==='home')col=[0x65493b,0x785c45,0x998052,0x694f40,0x544840][(o.skin||0)%5];
-   if(lv>1&&!['towncentre','shrine'].includes(k)){h+=lv===3?25:13;if(k==='home')col=lv===3?0x484440:0x4f504e;else if(['wood','farm','store','workshop'].includes(k))col=lv===3?0x4f504e:0x7c5140;else if(k==='inn'&&lv===3)col=0x4f504e;}
-   plinth(w,l);joinery(w,l,h);roof(0,0,h,w+8,l+9,rr,col,col===0x998052);
-   // The same casement and door coordinates as the structural module ensure
-   // detail overlays align with real entrances after level upgrades/rotation.
-   const doorW=k==='store'?18:12,doorH=Math.min(h-5,20);
-   if(!['towncentre','shrine'].includes(k))door(0,l/2+2.08,3,doorW,doorH);
+   if(design){w=design.w;l=design.l;h=design.h;rr=design.rise;col=design.roof}
+   const jetty=design?.jetty||0,doorX=design?.doorX||0;
+   // The structural kit already owns its window frames and beam geometry;
+   // keep the high-density detail layer reserved for natural stone profiles,
+   // tool props, forged hardware and a handful of edge tiles.
+   plinth(w,l);
+   if(!design?.hip)roof(0,0,h,w+8,l+9+jetty*2,rr,col,design?.thatch);
+   const lower=(lv>1||h>46)?h*.52:h,doorW=k==='store'?18:11.9,doorH=Math.min(lower-4,20);
+   if(!['towncentre','shrine','barracks'].includes(k))door(doorX,l/2+2.08,3,doorW,doorH);
    if(k==='home'){
-    barrel(-24,23);crate(22,-l/2-3,0,6.6,5.4);
-    box(13,l/2+6,1.55,3.8,8.2,3,0x6f5035,11);
+    const side=doorX>0?-1:1;barrel(side*24,l/2+4.7);
+    crate(-side*22,-l/2-3,0,6.6,5.4);
+    // A hand-woven storage basket and small doorstep crock. No obstructive
+    // prop on the road approach, because entrance approach remains geometric.
+    basket(-side*12,l/2+4,0,0x60723f);
+    profile(-side*18,l/2+3.4,0,[[1.6,0],[2.2,1.2],[2.25,2.4],[1.4,3.6],[1.8,4.0],[1.1,4.18]],8,0x947553,0,true,.04);
    }else if(k==='farm'){
     sack(-19,l/2+5,0,.87);sack(-11,l/2+4,0,.81);crate(-27,l/2+4,0,6.5,5.4);
    }else if(k==='wood'){
@@ -230,7 +229,7 @@ const detailArt15=(()=>{
     // Preserve the parade entrance and practice racks. Dressed masonry around
     // the turret feet and carved trim on the entrance visibly distinguish seats.
     for(let sign of [-1,1])courses((X,Z,O)=>[sign*47+X,-29-O,Z],25,.5,3,3.9,6.7,.7);
-    door(0,31.08,0,17,22);
+    // Arched portal is constructed in masonry itself.
     for(let j=0;j<3;j++)barrel(-26-j*9,34);
    }
   }
@@ -243,7 +242,7 @@ const detailArt15=(()=>{
     // Chamfer blocks and voussoirs on the entrance flanks.
     for(let z=3;z<27;z+=4.3)ashlar(facade(0,1,32.04),side*11.8,z,3.1,4.06,.93,shade(stone,1.07));
    }
-   roof(0,25,30,29,18,10,0x4f504e);door(0,33.58,1,19,24);patio(34,12,40);
+   roof(0,25,30,29,18,10,0x747470);patio(34,12,40);
    crate(-33,27,0,8,6.5);barrel(36,26,0,.89);
   }else if(o.k==='market'){
    if(lv>1){stall(-17,0,29);stall(17,0,29);roof(0,0,(lv===2?28:42)+2,79,45,lv===3?23:15,lv===3?0x4f504e:0x934638);patio(72,10,19)}

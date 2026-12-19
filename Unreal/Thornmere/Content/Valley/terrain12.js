@@ -76,8 +76,8 @@ function caveRock12(x,y,z,rx,ry,height,c,detail,yaw,seed){
  const shade=(v,f)=>((Math.min(255,((v>>16)&255)*f)|0)<<16)|((Math.min(255,((v>>8)&255)*f)|0)<<8)|(Math.min(255,(v&255)*f)|0);
  for(let i=0;i<n;i++){
   const j=(i+1)%n;
-  for(let k=0;k<2;k++){let col=shade(c,.87+R()*.24);M.face(rows[k][i],rows[k][j],rows[k+1][i],col);M.face(rows[k+1][i],rows[k][j],rows[k+1][j],col)}
-  M.face(rows[2][i],rows[2][j],p(rx*.07,-ry*.04,height*.98),shade(c,.95+R()*.12))
+  for(let k=0;k<2;k++){let col=shade(c,.87+R()*.24);M.face(rows[k][i],rows[k][j],rows[k+1][i],col,18);M.face(rows[k+1][i],rows[k][j],rows[k+1][j],col,18)}
+  M.face(rows[2][i],rows[2][j],p(rx*.07,-ry*.04,height*.98),shade(c,.95+R()*.12),18)
  }
 }
 function drawCave12(p,z,detail,t,visited=false){

@@ -1,14 +1,50 @@
 // Thornmere. Buildings are assembled in local workshop coordinates, Z up.
 // At fractional completion the same frame, envelope and roof are built in order.
 'use strict';
+// Original hall-house kit. Building age, repairs and differing builders give
+// each dwelling a repeatable roofline and wall treatment. No random-per-frame
+// changes, no larger plot or change to navigation/road access.
+function buildingDesign18(o){
+ const k=o.k,lv=o.lv||1,id=Math.abs(o.id||0)|0,skin=Math.abs(o.skin||0)|0;
+ const key=(Math.imul(id+1,1664525)+Math.imul(skin+13,1013904223))>>>0;
+ const r=(n)=>((key>>>(n%24))&15)/15;
+ const base={
+  home:[62,32,34,27,0x775d48,0xdfd4b9],farm:[57,33,28,24,0xb29a6a,0xd2bfa2],
+  wood:[48,29,26,22,0x846b54,0xb6aa92],store:[66,35,42,29,0x80624d,0xcac2ac],
+  barracks:[73,37,38,22,0x777875,0x98978a],forge:[52,34,30,24,0x76716d,0xcfc5ab],
+  inn:[76,36,40,30,0x926752,0xdfd6c2],workshop:[56,33,29,24,0x746455,0xd7c6a8]
+ }[k];
+ if(!base)return null;
+ let [w,l,h,rise,roof,fill]=base;
+ const house=k==='home',domestic=house||k==='inn',rural=k==='farm'||k==='wood',variant=(key>>>17)%5;
+ const colors=[0xe1d7bf,0xd3c8b3,0xddceab,0xc3bdab,0xd1c1aa];
+ if(house){
+  h+=Math.floor(variant===0?-4:variant===1?-2:variant===2?3:variant===3?0:5);
+  rise+=variant===1?5:variant===4?-2:variant===3?3:0;
+  fill=colors[variant];
+  roof=[0xb09b72,0x95664d,0x7c7167,0x9a765b,0x807974][variant]
+ }
+ if(lv>1){h+=lv===3?25:13;if(house)roof=lv===3?0x79736c:[0x936c55,0x7a756b,0x8f6d56][variant%3];
+  if(['wood','farm','store','workshop'].includes(k))roof=lv===3?0x757470:0x98765c;
+  if(k==='inn'&&lv===3)roof=0x797775;
+ }
+ const thatch=lv===1&&(k==='farm'||house&&variant===0||k==='wood'&&variant%2===0);
+ const hip=lv===1&&(rural||house&&variant===0)?w*.12:house&&variant===3?w*.085:0;
+ const jetty=domestic&&lv>1?Math.min(2.3,1.4+r(7)*.8):0;
+ const stoneLow=k==='forge'||k==='barracks'||lv===3&&domestic;
+ const frame=[0x6c5543,0x69513c,0x786250,0x735444,0x634e3e][variant];
+ const doorX=(house&&variant%3===1?-1:house&&variant%3===2?1:0)*w*.17;
+ const chimneyX=(variant%2===0?1:-1)*w*.25;
+ return {w,l,h,rise,roof,fill,variant,thatch,hip,jetty,stoneLow,frame,doorX,chimneyX,lv};
+}
 const masonry=(()=>{
- const tau=Math.PI*2,oak=0x594537,pine=0x82654a,honey=0xa08460,ash=0x362f2b,
-  stone=0x98978a,base=0x746b5e,chalk=0xd1cdc0,linen=0xd3c4a5,straw=0x998052,
-  slate=0x4f504e,verm=0x934638,teal=0x47685c,gilt=0xd1a75c,iron=0x4c4d4c,voids=0x282623;
+ const tau=Math.PI*2,oak=0x6e5948,pine=0x8b7255,honey=0xaa9170,ash=0x514034,
+  stone=0xa29e91,base=0x817a6d,chalk=0xd7d1c3,linen=0xd3c4a5,straw=0xb09b72,
+  slate=0x747470,verm=0x965f4d,teal=0x526b63,gilt=0xd1a75c,iron=0x4c4d4c,voids=0x282623;
  // Original materials on the same physical geometry; no flat screenshots or
  // downloaded proprietary architecture. Tags also reach the software raster.
- const timberColors=new Set([oak,pine,honey,ash,0x734529,0x9e6f56]);
- const masonryColors=new Set([stone,base,0xb8a695,0x9a968c,0x888477,0xb8b2a2,0xbaac90,0x827e70]);
+ const timberColors=new Set([oak,pine,honey,ash,0x734529,0x9e6f56,0x6c5543,0x69513c,0x786250,0x735444,0x634e3e,0x99623d]);
+ const masonryColors=new Set([stone,base,0xb8a695,0x9a968c,0x888477,0xb8b2a2,0xbaac90,0x827e70,0x98978a,0xa29e91]);
  const plasterColors=new Set([chalk,0xe0c8a3,0xe2bf8b,0xc7aa76,0xc9c1aa,0xbbac93,0xd6ceba,0xcbbda8]);
  const matFor=c=>timberColors.has(c)?11:masonryColors.has(c)?13:plasterColors.has(c)?12:0;
  const box=(x,y,z,w,l,h,col,a=0,mat=matFor(col))=>M.box(x,y,z,w,l,h,col,a,mat);
@@ -22,79 +58,151 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
  function pole(x,y,z,h,r,c){rod([x,y,z],[x,y,z+h],r,c,r,6)}
  function spire(x,y,z,r,h,c,d){
   const a=[x,y,z],b=[x,y,z+h],n=d===2?12:8;
-  rod(a,b,r,c,.35,n);
-  rod([x,y,z-1.9],a,r*.973,shade(c,.64),r,n);
+  rod(a,b,r,c,.35,n,14);
+  rod([x,y,z-1.9],a,r*.973,shade(c,.82),r,n,14);
   if(d){
-   rod([x,y,z+h*.06],[x,y,z+h*.22],r*.995,shade(c,1.13),r*.79,n);
+   rod([x,y,z+h*.06],[x,y,z+h*.22],r*.995,shade(c,1.10),r*.79,n,14);
    M.gem(x,y,z+h,1.65,1.65,2.5,gilt)
   }
  }
- function gable(x,y,z,w,l,h,k,d,fill=chalk,f=1){
-  // Ridge runs east/west. Tile courses climb independently up the rafters.
-  const a=x-w*.5,b=x+w*.5,q=l*.5;
-  for(let sign of [-1,1]){
-   const end=x+sign*(w/2-3.2);
-   if(fill)face([end,y+q-2,z-.25],[end,y-q+2,z-.25],[end,y,z+h-1],fill);
-   const panel=(u,v,m,n,col,offset=0)=>{
-    let p=(xx,step)=>[xx,y+sign*q*(1-step),z+step*h+offset];
-    quad(p(m,u),p(n,u),p(n,v),p(m,v),col,14)
-   };
-   if(f>0){
-    panel(0,f,a,b,k);
-    const eave=y+q*sign;
-    box(x,eave,z-1,w,1.6,2,shade(k,.64),0,11);
-    if(f<1)panel(0,f,a,b,oak,-.85);
-    for(let side of [a,b]){
-     const col=shade(k,.75);
-     quad([side,eave,z-1.8],[side,eave,z],[side,y+q*sign*(1-f),z+h*f],[side,y+q*sign*(1-f),z+h*f-1.8],col);
-    }
-    {
-     let rows=d===2?Math.max(7,Math.floor(h/2.8)):d===1?7:3;
-     for(let j=0;j<rows;j++){
-      let u=j/rows;if(u>=f)break;
-      panel(u,Math.min(f,u+.018),a,b,shade(k,.82),.19);
-      if(d===2)for(let m=0;m<3;m++){
-       let unit=(m*7+j*13)%17/20,xx=a+w*unit;
-       panel(u,Math.min(f,u+.07),xx,xx+w*.065,shade(k,(j+m)%2?1.11:.87),.16)
-      }
+ function gable(x,y,z,w,l,h,k,d,fill=chalk,f=1,design=null){
+  // Continuous roof sections: stone/tile gables or clipped hip with a deep
+  // reed eave. Roof structure remains recognizable even at the lowest LOD.
+  const a=x-w*.5,b=x+w*.5,q=l*.5,hip=design?.hip||0,thatch=!!design?.thatch,tag=thatch?19:14;
+  const edgeU=hip?.55:1,offset=design?.offset||0,trim=design?.frame||oak;
+  // End hip is only on the upper portion of the sloping roof.
+  const inset=(u)=>hip*Math.max(0,(u-edgeU)/(1-edgeU||1));
+  const px=(m,u)=>a+inset(u)+(w-2*inset(u))*m;
+  const P=(side,u,m,hOffset=0)=>[px(m,u),y+side*q*(1-u)+offset*u,z+h*u+hOffset];
+  const fillTag=design?.stoneLow&&!design?.jetty?13:design?12:matFor(fill);
+  for(let side of [-1,1]){
+   const end=x+side*(w/2-3.2);
+   // Gable envelope is clipped to the actual roof profile (no plaster poking
+   // through a hipped roof). Keep the top plane within the verge.
+   if(fill){
+    const stop=hip<=3.2?1:edgeU+(1-edgeU)*3.2/hip;
+    const A=[end,y+q-2,z-.25],B=[end,y-q+2,z-.25],
+     C=[end,y-q*(1-stop)+offset*stop+Math.min(1.0,q*(1-stop)*.3),z+h*stop-.7],
+     D=[end,y+q*(1-stop)+offset*stop-Math.min(1.0,q*(1-stop)*.3),z+h*stop-.7];
+    if(stop<.999)quad(A,B,C,D,fill,fillTag);else face(A,B,[end,y+offset,z+h-.8],fill,fillTag);
+    if(d){
+     box(end+side*.45,y+offset*.42,z+h*stop*.43,1.12,1.7,h*stop*.86,trim,0,11);
+     for(let dy of [-1,1]){
+      rod([end+side*.35,y+dy*(q-3.5),z+.1],[end+side*.35,y+dy*q*(1-stop)+offset*stop,z+h*stop-1.7],.86,trim,.92,4,11);
+     }
+     if(h>16&&!thatch){
+      // High loft shutter / smoke vent framed inside the timbers.
+      box(end+side*.68,y+offset*.31,z+h*.25,1.2,5.2,7.3,voids);
+      box(end+side*1.0,y+offset*.31,z+h*.25,1.1,.72,7.3,trim,0,11);
+      if(d===2)for(let dy of [-1,1])box(end+side*.95,y+offset*.31+2.8*dy,z+h*.25,1.0,1.35,7.7,pine,0,11)
      }
     }
    }
-   if(d&&fill){
-    box(end+sign*.25,y,z+h*.43,1.2,1.9,h*.86,oak);
-    if(d>=1&&h>12)for(let dy of [-1,1]){
-     rod([end+sign*.45,y+dy*(q-2),z],[end+sign*.45,y,z+h-1],1.2,oak,1.2,4);
-     box(end+sign*.45,y+dy*q*.3,z+h*.22,1,3.4,h*.25,voids)
+  }
+  if(f>0){
+   const rows=d===2?(thatch?6:Math.max(7,Math.floor(h/3.6))):d===1?5:2;
+   const steps=[0,...Array.from({length:rows},(_,j)=>Math.min(f,(j+1)/rows)).filter((v,j,arr)=>j===0||v>arr[j-1])];
+   if(hip&&f>edgeU)steps.push(edgeU);
+   steps.sort((a,b)=>a-b);
+   // Use long roof facets and narrow overlapping shingle courses. True photo
+   // materials carry the microtexture, rather than thousands of tiny boxes.
+   for(let side of [-1,1]){
+    for(let j=1;j<steps.length;j++){
+     const u=steps[j-1],v=steps[j];if(v-u<.001)continue;
+     const shade18=thatch?(j%3===0?.98:1.015):(j%3===0?.965:1.03);
+     quad(P(side,u,0),P(side,u,1),P(side,v,1),P(side,v,0),shade(k,shade18),tag);
+     if(d&&j<steps.length-1&&!thatch)quad(P(side,v-.012,0,.16),P(side,v-.012,1,.16),P(side,v,1,.13),P(side,v,0,.13),shade(k,.89),tag);
+     if(thatch&&j===1){
+      // Rounded eave bundle, gently irregular reed ends and dark underside.
+      const thickness=1.75;
+      quad(P(side,0,0,-thickness),P(side,0,1,-thickness),P(side,0,1,.15),P(side,0,0,.15),shade(k,.83),tag);
+      if(d===2)for(let m=0;m<14;m++){
+       const x0=(m+.5)/14,x1=Math.min(1,x0+.022),v=.019+.017*Math.sin(m*2.73);
+       face(P(side,0,x0,-thickness-.25*Math.sin(m*3.2)),P(side,0,x1,-.95),P(side,v,x0,.12),shade(k,.91+(m%5)*.023),tag)
+      }
+     }
+    }
+    const eave=y+side*q;
+    box(x,eave,z-1,w,thatch?2.4:1.3,thatch?3:1.9,thatch?shade(k,.79):trim,0,thatch?tag:11);
+    for(let Mx of [0,1]){
+     const segments=steps.filter((u,j)=>j===0||u>steps[j-1]+.001);
+     for(let j=1;j<segments.length;j++){
+      const u=segments[j-1],v=segments[j];
+      quad(P(side,u,Mx,-1.5),P(side,u,Mx,.16),P(side,v,Mx,.16),P(side,v,Mx,-1.5),thatch?shade(k,.86):trim,thatch?tag:11)
+     }
+    }
+   }
+   // Complete both sloping hip ends without overlapping the gable envelope.
+   if(hip&&f>edgeU)for(let m of [0,1]){
+    const u=edgeU,v=f;
+    if(v>=.999)face(P(-1,u,m),P(1,u,m),P(1,v,m),shade(k,.945),tag);
+    else quad(P(-1,u,m),P(1,u,m),P(1,v,m),P(-1,v,m),shade(k,.945),tag);
+   }
+   if(f>=.999){
+    const rw=w-hip*2+.4;
+    if(thatch){
+     rod([x-rw/2,y+offset,z+h+.3],[x+rw/2,y+offset,z+h+.3],2.05,shade(k,1.03),2.05,7,tag)
+    }else{
+     // The rounded terracotta/slate ridge is visible in aerial silhouettes.
+     rod([x-rw/2,y+offset,z+h+.45],[x+rw/2,y+offset,z+h+.45],1.4,shade(k,1.08),1.4,7,tag)
     }
    }
   }
-  if(f===1)box(x,y,z+h,w+1,2.75,1.55,shade(k,1.13),0,14)
  }
- function casement(x,y,z,w,h,side,d,lit=false){
+ function casement(x,y,z,w,h,side,d,lit=false,style=0,frame=oak){
   const s=side/Math.abs(side),east=Math.abs(side)===2;
-  function bar(u,v,out,l,b,k){
-   if(east)box(x+out*s,y+u,z+v,.83,l,b,k);
-   else box(x+u,y+out*s,z+v,l,.83,b,k)
+  function bar(u,v,out,l,b,k,tag=matFor(k),depth=.83){
+   if(east)box(x+out*s,y+u,z+v,depth,l,b,k,0,tag);
+   else box(x+u,y+out*s,z+v,l,depth,b,k,0,tag)
   }
-  bar(0,0,.44,w,h,voids);
-  bar(0,0,.92,w*.74,h*.81,lit?0x88663a:0x272c2a);
-  if(d){bar(0,h*.47,1.22,w+1.1,1.1,oak);bar(w*.49,0,1.23,1.12,h,oak);bar(-w*.49,0,1.23,1.12,h,oak);bar(0,-h*.53,1.22,w+1.8,1.17,oak)}
-  if(d===2){
-   bar(0,-h*.53,1.22,w+1.8,1.17,oak);
-   bar(0,0,1.37,w*.98,.59,oak);bar(0,0,1.45,.66,h,oak);
-   for(let r of [-1,1]){bar(r*w*.71,0,.69,w*.35,h*1.04,pine);bar(r*w*.71,0,1.15,w*.36,.8,oak);bar(r*w*.71,h*.32,1.15,w*.36,.7,oak)}
+  // A dark reveal surrounded by a chamfered timber/stone sill, external jamb
+  // and inset leaded panes. Windows no longer appear as bright flat squares.
+  bar(0,0,.36,w+.8,h+.85,0x564d40,11,1.1);
+  bar(0,0,.97,w*.80,h*.86,0x232823,0,.37);
+  const stoneFrame=style===2,frameTag=stoneFrame?13:11,trim=stoneFrame?0xb6ad97:frame;
+  if(d||w>7){
+   bar(0,h*.49,1.22,w+1.6,.98,trim,frameTag,1.7);
+   bar(w*.48,0,1.22,1,h,trim,frameTag,1.45);
+   bar(-w*.48,0,1.22,1,h,trim,frameTag,1.45);
+   bar(0,-h*.51,1.39,w+2,1.17,stoneFrame?stone:shade(frame,1.1),frameTag,2.55)
+  }
+  // Glass is predominantly cool or dark, with only occasional amber interior.
+  if(d){
+   const pane=lit?0x735d3c:0x394442;
+   bar(0,h*.10,1.22,w*.64,h*.56,pane,0,.25);
+   bar(0,0,1.62,.58,h,trim,frameTag,.65);
+   if(style!==1||d===2)bar(0,h*.12,1.62,w*.88,.55,trim,frameTag,.65);
+  }
+  if(d===2&&!stoneFrame){
+   for(let r of [-1,1]){
+    bar(r*w*.71,0,.99,w*.34,h*.99,pine,11,1.12);
+    bar(r*w*.71,0,1.65,w*.36,.78,frame,11,.49);
+    for(let v of [-1,1])bar(r*w*.71,v*h*.31,1.65,w*.37,.53,iron,7,.49);
+   }
   }
  }
- function port(x,y,z,w,h,d,color=pine){
-  box(x,y+.52,z+h*.5,w+3,1.3,h+2,ash);
-  box(x,y+1.3,z+h*.48,w,1.1,h*.96,color,0,11);
-  if(d===2)for(let a=-w/2+1.1;a<w/2;a+=2.15)box(x+a,y+1.9,z+h*.48,.13,.16,h*.94,ash);
+ function port(x,y,z,w,h,d,color=pine,arched=false){
+  if(arched){
+   // True radial arch and recessed door front with splayed voussoirs.
+   const r=w/2,center=z+h-r,n=d===2?13:9;
+   box(x,y+.52,z+(h-r)*.5,w+1.2,1.32,h-r,voids);
+   for(let i=0;i<n;i++){
+    const a=i*Math.PI/n,b=(i+1)*Math.PI/n,P=(R,t)=>[x+R*Math.cos(t),y+.72,center+R*Math.sin(t)];
+    face([x,y+.73,center],P(r,a),P(r,b),voids);
+    const A=(R,t)=>[x+R*Math.cos(t),y+1.9,center+R*Math.sin(t)];
+    quad(A(r,a+.019),A(r+2.85,a+.019),A(r+2.85,b-.019),A(r,b-.019),shade(stone,.92+.13*Math.sin(i*5.7)),13)
+   }
+   for(let side of [-1,1])box(x+side*(r+1.5),y+1.1,z+(h-r)/2,3,3.1,h-r,stone,0,13)
+  }else box(x,y+.52,z+h*.5,w+2.8,1.3,h+1.6,ash,0,11);
+  const leafH=arched?h-w*.51:h;
+  box(x,y+1.3,z+leafH*.48,w*.96,1.1,leafH*.96,color,0,11);
+  if(d===2)for(let a=-w/2+1.1;a<w/2;a+=2.15)box(x+a,y+1.91,z+leafH*.48,.14,.18,leafH*.91,ash,0,11);
   if(d){
-   for(let a of [-1,1])box(x,y+1.96,z+h*(.51+.26*a),w+.4,.6,1.15,iron);
-   box(x,y+2,z+h*.47,.68,.45,h*.94,oak);
+   for(let a of [-1,1])box(x,y+1.96,z+leafH*(.51+.26*a),w+.4,.6,.98,iron,0,7);
+   box(x,y+2,z+leafH*.47,.59,.45,leafH*.94,oak,0,11);
    if(d===2){
-    for(let side of [-1,1])M.gem(x+side*1.3,y+2.35,z+h*.43,.73,.63,.78,gilt);
-    box(x,y+3.5,z-.66,w+5,7,1.6,stone)
+    for(let side of [-1,1])M.gem(x+side*1.2,y+2.35,z+leafH*.43,.65,.57,.72,iron,5,7);
+    box(x,y+2.8,z-.56,w+3.7,4.6,1.45,stone,0,13)
    }
   }
  }
@@ -107,14 +215,20 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
   }
   face(p(1,0),p(1,5),p(1.26,0),color);face(p(1,5),p(1,10),p(1.26,10),color)
  }
- function stack(x,y,z,t,d,active,broad=false){
-  let r=broad?13:6.6;
-  box(x,y,z-17,r,r,34,broad?0x84513d:base);
-  box(x,y,z,r+2,r+2,3.5,broad?0xb36542:stone);
-  box(x,y,z+2,r-2,r-2,1,voids);
-  if(d&&active)for(let i=0;i<5;i++){
-   let v=(t*.496+i/5+x*.394+100)%1,rad=(1.7+3.4*v)*Math.sin(Math.PI*Math.min(.999,v*.86+.14));
-   M.gem(x+v*13,y+v*3+Math.sin(v*6+x)*1.6,z+4+v*29,rad,rad*.93,rad*1.29,broad?0x867568:0xc4baaa,5)
+ function stack(x,y,z,t,d,active,broad=false,staticSmoke=false){
+  let r=broad?12:6.3,materialColor=broad?0x9a7862:base;
+  box(x,y,z-15,r,r,30,materialColor,0,13);
+  if(d)for(let row=0;row<3;row++)for(let side of [-1,1]){
+   const p=(row%2?1.2:-1.2);
+   box(x+p,y+side*r*.5,z-3.0-row*4.2,r*.8,.61,.7,shade(materialColor,.78),0,13);
+   box(x+side*r*.5,y-p,z-3.0-row*4.2,.61,r*.8,.7,shade(materialColor,.8),0,13);
+  }
+  box(x,y,z,r+2,r+2,2.55,stone,0,13);
+  box(x,y,z+1.8,r-2,r-2,1,voids);
+  if(d===2)for(let side of [-1,1])box(x+side*(r*.33),y,z+2.8,r*.24,r+1,1.7,base,0,13);
+  if(d&&active&&!staticSmoke)for(let i=0;i<3;i++){
+   let v=(t*.49+i/3+x*.394+100)%1,rad=(1.25+2.8*v)*Math.sin(Math.PI*Math.min(.999,v*.86+.14));
+   M.gem(x+v*11,y+v*3+Math.sin(v*6+x)*1.6,z+4+v*24,rad,rad*.93,rad*1.29,broad?0x867d71:0xb6b0a4,5)
   }
  }
  function barrel(x,y,d){
@@ -146,67 +260,96 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    for(let i=1;i<8;i++)box(a,b+18-11*i/8,i*h*.86/8,7,1,1,honey)
   }
  }
- function cottage(w,l,h,r,roof,fill,p,d,k){
- const a=w/2,b=l/2,stoneWall=fill===stone,plaster=stoneWall?stone:fill;
- box(0,0,-.5,w+3,l+3,7,base,0,13);
- // Actual rough stone plinth blocks. Geometry gives visible joints and
- // individual cast shadows on the side the player is walking past.
- if(d)for(let side of [-1,1]){
-  for(let row=0;row<2;row++)for(let x=-a+3;x<a-2;x+=7.3){
-   const v=Math.sin(x*1.37+row*7.13+side*2),xx=x+(row%2?1.75:0);
-   box(xx,side*(b+1.15),.45+row*2.73,Math.min(6.85,a-xx+3),1.1+.26*v,2.56,shade(stone,.92+.13*v),0,13)
-  }
-  for(let row=0;row<2;row++)for(let y=-b+3;y<b-2;y+=6.9)
-   box(side*(a+1.14),y+(row%2?.7:0),.45+row*2.73,1.25,6.35,2.55,shade(stone,.94+.12*Math.sin(y+row)),0,13)
- }
- if(p<=.35)return;
- const rise=stage(p,.35,.645);
- box(0,0,h*rise/2,w,l,h*rise,plaster,0,stoneWall?13:12);
- if(p<.65)return;
- // In larger houses these exposed joists support a continuous upper storey.
- const beams=[4.4,h-1.35];if(h>35)beams.push(h*.53);
- for(let z of beams)box(0,0,z,w+1.5,l+1.5,2.25,oak);
- for(let x of [-a,a])for(let y of [-b,b])box(x,y,h*.5,2.65,2.65,h,oak);
- for(let side of [-1,1]){
-  const y=b*side;
-  for(let f of [-.56,0,.56]){
-   if(f!==0||side<0)box(a*f,y,h*.5,2.0,2.15,h,oak)
-  }
-  // Braced wall frames alternate across faces, not just roof gables.
-  for(let sign of [-1,1]){
-   const x=a*.46*sign;
-   casement(x+sign*2,y,h*.61,6.4,9.2,side,d,side===1&&sign<0);
-   rod([a*sign,y+side*.9,5],[a*.63*sign,y+side*.9,h*.47],1.05,pine,1.05,4);
-   rod([a*.59*sign,y+side*.9,h*.48],[a*sign,y+side*.9,h-2],1.0,oak,1.0,4);
-   if(d===2){
-    box(a*.78*sign,y+side*.9,h*.88,.6,1.13,1.15,iron);
-    box(a*.56*sign,y+side*.95,4.0,1.18,.72,1.03,iron)
+ function cottage(w,l,h,r,roof,fill,p,d,k,design=null){
+  const a=w/2,b=l/2,stoneWall=fill===stone||fill===0x98978a,plaster=stoneWall?stone:fill;
+  const frame=design?.frame||oak,stoneLow=stoneWall||design?.stoneLow,jetty=design?.jetty||0,cut=(design?.lv>1||h>46)?h*.52:h,roofSide=b+jetty;
+  const doorX=design?.doorX||0;
+  box(0,0,-.5,w+3,l+3,7,base,0,13);
+  // Irregular masonry plinth, staggered and individually shaded. Limit
+  // distant vertices; at close LOD the chamfer-block overlay adds relief.
+  if(d)for(let side of [-1,1]){
+   for(let row=0;row<2;row++)for(let x=-a+3;x<a-2;x+=d===1?11.2:7.4){
+    const v=Math.sin(x*1.37+row*7.13+side*2),xx=x+(row%2?1.37:0);
+    box(xx,side*(b+1.12),.4+row*2.67,Math.min(d===1?10.4:6.9,a-xx+3),1.05+.2*v,2.55,shade(stone,.94+.07*v),0,13)
    }
   }
-  casement(a*side,0,h*.56,6.7,10,2*side,d);
-  for(let y of [-b*.49,b*.49]){
-   box(a*side,y,h*.5,2.1,1.84,h,oak);
-   rod([a*side+side*.65,y*.8,5],[a*side+side*.65,y*1.65,h-4],1.1,pine,1.1,4)
+  if(p<=.35)return;
+  const rise=stage(p,.35,.645),built=h*rise;
+  const lower=Math.min(built,cut);
+  box(0,0,lower*.5,w,l,lower,stoneLow?shade(stone,1.02):plaster,0,stoneLow?13:12);
+  if(built>cut)box(0,0,(built+cut)*.5,w,l+2*jetty,built-cut,plaster,0,stoneWall?13:12);
+  if(p<.65)return;
+  const two=cut<h;
+  // Jetty is supported by projecting joist ends, leaving an actual shadow
+  // line between upper and lower floors. Three to four structural bays read
+  // like traditional hall-houses rather than repeated X-braced boxes.
+  const yAt=level=>b+(two&&level>cut?jetty:0),edgeTop=yAt(h),band=two?[4.6,cut,h-1.3]:[4.6,h-1.3];
+  for(let z of band)box(0,0,z,w+1.4,l+1.5+(z>=cut?2*jetty:0),z===cut&&two?2.7:1.95,frame,0,11);
+  if(two&&jetty>0)for(let side of [-1,1]){
+   for(let x=-a+1.7;x<a-1.7;x+=d===2?5.8:9.3){
+    box(x,side*(b+jetty*.52),cut-.8,1.8,jetty*2.1+1.7,2.00,shade(frame,1.1),0,11)
+   }
   }
-  if(h>41&&d)for(let q of [-.64,.64])casement(a*side,b*q,h*.80,4.0,6.0,2*side,d)
- }
- port(0,b,3,k==='store'?18:12,Math.min(h-5,20),d);
- gable(0,0,h,w+8,l+9,r,roof,d,plaster,stage(p,.67,.935));
- if(d&&p>.94){
-  // Projecting rafter ends against the dark eaves.
-  for(let x=-a;x<=a;x+=8.4)for(let sign of [-1,1])box(x,(b+2.4)*sign,h-.85,1.72,6.2,1.55,oak)
-  if(k==='home'||k==='inn'){
-   // Small thresholds and household details, with restrained scale.
-   for(let i=0;i<3;i++)box(0,b+2.5+i*1.7,.9-i*.25,14.4+i*.5,3.0,1.4,stone,0,13);
-   if(d===2){
-    for(let sign of [-1,1]){
-     box(sign*(a*.6),b+1.9,h*.31,10,3.0,1.25,oak);
-     for(let j=0;j<3;j++)M.gem(sign*a*.6+(j-1)*2.7,b+2.35,h*.31+1.4,1.0,.87,1.2,0x6d7750,5,4)
+  const div=design?.variant===1||design?.variant===4?4:3;
+  // Plausible post-and-beam joints under each eave and corner post.
+  for(let side of [-1,1]){
+   for(let j=0;j<=div;j++){
+    const x=-a+j*w/div,border=j===0||j===div,v=border?2.3:1.58;
+    if(!stoneLow||border)box(x,side*b,cut*.5,v,1.85,cut,frame,0,11);
+    if(two)box(x,side*edgeTop,(cut+h)*.5,v,2,h-cut,frame,0,11);
+   }
+   const levels=two?[{lo:4.8,hi:cut,yy:b,upper:false},{lo:cut+1.5,hi:h,yy:edgeTop,upper:true}]:[{lo:4.8,hi:h,yy:b,upper:false}];
+   for(let layer of levels){
+    const {lo,hi,yy,upper}=layer,height=hi-lo;
+    for(let j=0;j<div;j++){
+     let center=-a+(j+.5)*w/div,vary=((j+(design?.variant||0))%3);
+     const windowW=Math.min(7.5,w/div*.47)*(upper?1.13:1),windowH=Math.min(height*.56,upper?10:10.8);
+     const door=!upper&&side===1&&Math.abs(center-doorX)<w/div*.56;
+     const windowZ=lo+height*.56;
+     if(!door)casement(center,side*yy,windowZ,windowW,windowH,side,d,side===1&&j===0,vary===1?1:stoneLow&&!upper?2:0,frame);
+     if(door&&d)casement(center+w/div*.29,side*yy,lo+height*.76,3.4,4.4,side,d,false,1,frame);
+     // Curved knee-brace silhouettes at joints instead of full criss-cross
+     // beams across every window; the middle bay can remain mostly planked.
+     if(!stoneLow||upper){
+      const sign=j%2?-1:1,x0=center-sign*w/div*.44,x1=center-sign*w/div*.15,z0=hi-.9,z1=hi-Math.min(8.8,height*.34);
+      rod([x0,side*(yy+.78),z1],[x1,side*(yy+.89),z0],.82,frame,.84,4,11);
+      if(d&&vary===2)rod([center+sign*w/div*.43,side*(yy+.87),lo+1.2],[center+sign*w/div*.12,side*(yy+.85),lo+Math.min(8.5,height*.37)],.71,pine,.75,4,11);
+      if(d===2&&!door){
+       for(let px of [x0,x1])M.gem(px,side*(yy+1.12),px===x0?z1:z0,.28,.25,.31,ash,4,11)
+      }
+     }
+     if(d===2&&stoneLow&&!upper&&j%2===0)for(let n=0;n<2;n++)box(center+(n-.5)*w/div*.53,side*(yy+.64),lo+2.4,w/div*.37,.75,3.2,shade(stone,.94+n*.05),0,13)
+    }
+   }
+   // Side bays with horizontal sill bands, rather than roof filling all faces.
+   const x=a*side;
+   for(let y of [-b,b])box(x,y,cut*.5,1.85,2.05,cut,frame,0,11);
+   if(two)for(let y of [-edgeTop,edgeTop])box(x,y,(cut+h)*.5,2.1,2.05,h-cut,frame,0,11);
+   casement(x,0,two?cut*.57:h*.57,6.8,10,2*side,d,false,stoneLow?2:1,frame);
+   if(two)for(let yy of [-edgeTop*.44,edgeTop*.44])casement(x,yy,cut+(h-cut)*.52,5.6,8,2*side,d,false,1,frame);
+   if(!stoneLow)for(let sign of [-1,1])rod([x+side*.64,sign*(b-1.2),cut-2],[x+side*.64,sign*b*.48,cut-8.5],.75,pine,.77,4,11)
+  }
+  const doorH=Math.min(two?cut-4:h-5,20),doorW=k==='store'?18:11.9;
+  port(doorX,b,3,doorW,doorH,d,shade(frame,1.11),stoneWall||k==='barracks');
+  gable(0,0,h,w+8,l+9+2*jetty,r,roof,d,plaster,stage(p,.67,.935),design);
+  if(p>.94){
+   // Dark shadow line under projecting eaves. At a glance the half timbered
+   // upper floors and roof profile look distinct from the lower card-like
+   // slate gables of workshops and service cottages.
+   if(d)for(let x=-a+1.7;x<=a-1.7;x+=d===2?7.4:13)for(let sign of [-1,1])box(x,(roofSide+1.8)*sign,h-.9,1.65,5.6,1.35,frame,0,11);
+   if(k==='home'||k==='inn'){
+    for(let i=0;i<2;i++)box(doorX,b+1.8+i*1.7,1.03-i*.33,14.0+i*.6,2.6,1.32,shade(stone,.97+i*.025),0,13);
+    if(d===2){
+     // Household apron with a single herb trough and crock, clear of the
+     // road socket; low props deliberately not new collision obstructions.
+     const benchX=doorX<0?17:-16;
+     box(benchX,b+2.5,2.1,10,3.7,1.6,pine,0,11);
+     box(benchX-3.5,b+2.5,1.12,1.1,2.1,2.24,frame,0,11);
+     box(benchX+3.5,b+2.5,1.12,1.1,2.1,2.24,frame,0,11);
     }
    }
   }
  }
-}
  function turret(x,y,r,h,d,roof,t){
   pole(x,y,-3,h+3,r,stone);
   pole(x,y,h-6,7,r+1.7,base);pole(x,y,h-3,3,r+2.1,chalk);
@@ -256,7 +399,7 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    box(side*15,26.3,37,6,.74,1.5,gilt)
   }
   box(0,25,15,26,13,31,chalk);gable(0,25,30,29,18,10,slate,d,chalk);
-  port(0,31.5,1,19,24,d,oak);
+  port(0,31.5,1,19,24,d,oak,true);
   for(let j=0;j<3;j++)box(0,37.5-j*2.1,.18+j*.62,27-j*2,3.6,1.4,stone);
   if(d)for(let sign of [-1,1]){
    box(sign*11,32,16,2.8,3.2,31,stone);
@@ -427,7 +570,7 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
   for(let x of [-12,12])box(x,29,31.5,3.1,6,27,chalk);
   if(d)for(let x of [-7,0,7])casement(x,29.6,34,4,9,1,d,true);
   gable(0,22,44,31,20,16,slate,d,stone);
-  port(0,29,0,17,22,d,oak);
+  port(0,29,0,17,22,d,oak,true);
   for(let i=0;i<3;i++)box(0,30+i*2.3,1.6-i*.53,21+i*2,3.7,2,stone);
   if(p<.83)return;
   // Parade yard with flagstones, armory racks and visible practice shields.
@@ -620,76 +763,38 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    }
    return
   }
-  let type={
-   home:[62,32,34,27,[0x65493b,0x785c45,straw,0x694f40,0x544840][o.skin%5]||straw,[0xd6ceba,0xc9c1aa,0xbbac93,0xcbbda8][(o.id||0)%4]],
-   farm:[57,33,28,24,0x998052,0xcbbda8],
-   wood:[48,29,26,22,0x654b3c,0xbbac93],
-   store:[66,35,42,29,0x755343,0xc9c1aa],
-   barracks:[73,37,38,22,slate,stone],
-   forge:[52,34,30,24,0x55504a,0xc9c1aa],
-   inn:[76,36,40,30,0x674a3a,0xd6ceba],
-   workshop:[56,33,29,24,0x696150,0xcbbda8]
-  }[k];
-  if(!type)return;
-  let [w,l,h,r,col,fill]=type;
-  const lv=o.lv||1;
-  // Additional floors use actual distinct wall, timber band and roof geometry
-  // instead of upscaling the early house. Tile roofs darken as the guild grows.
-  if(lv>1){h+=lv===3?25:13;if(k==='home')col=lv===3?0x484440:slate;
-   if(['wood','farm','store','workshop'].includes(k))col=lv===3?slate:0x7c5140;
-   if(k==='inn'&&lv===3)col=slate;
-  }
-  cottage(w,l,h,r,col,fill,p,d,k);
-  if(p<.88)return;
-  // Authentic eaves, exposed rafter ends, stone foundation keys and
-  // weathered shutters are readable from the overhead camera too.
-  if(d>=1){
-   const roofSpan=w*.5,edge=l*.5;
-   for(let side of [-1,1]){
-    for(let i=0;i<Math.floor(w/7);i++){
-     const x=-roofSpan+3.5+i*7;
-     box(x,side*(edge+1.9),h-.4,1.95,5.2,2.5,i%2?oak:pine)
-    }
-    for(let j=0;j<Math.floor(w/8);j++){
-     const x=-roofSpan+4+j*8;
-     box(x,side*(edge+.46),2.1+(j%2)*.44,7.55,1.8,3.4+(j%3)*.46,j%3===0?stone:base)
-    }
-   }
-   for(const side of [-1,1])for(let q of [-1,1]){
-    const x=q*w*.27;
-    box(x-4.8,side*(edge+1.24),h*.64,2.7,1.25,8.1,ash);
-    box(x+4.8,side*(edge+1.24),h*.64,2.7,1.25,8.1,pine)
-   }
-  }
-  if(lv>1){
-   // Stone sill, visible upper storey joists and individual upstairs windows.
-   const floors=lv===3?[.39,.76]:[.56],side=l*.5;
-   box(0,0,3.1,w+1,l+1,5.8,lv===3?stone:base);
-   for(let level of floors){
-    box(0,0,h*level-5,w+2,l+2,2.5,oak);
-    for(let sign of [-1,1])for(let x of [-w*.27,w*.27]){
-     casement(x,side*sign,h*level+1,6,7.1,sign,d,lv===3);
-     if(d)rod([x-2.2,side*sign,h*level-3],[x+3.4,side*sign,h*level+5],.74,honey)
-    }
-   }
-   if(lv===3){
-    // Projected cross-gable over the principal door; roofline differs at a glance.
-    let mid=Math.min(25,w*.43);
-    M.box(0,side-4,h*.85,mid,15,h*.30,fill);
-    gable(0,side-4,h+8,mid+5,20,11,col,d,fill);
-    casement(0,side+4,h-1,7.6,9,1,d,true);
-   }
+  const design=buildingDesign18(o);
+  if(!design)return;
+  const {w,l,h,rise:r,fill,roof:col,jetty,doorX,variant,chimneyX}=design,lv=o.lv||1;
+  cottage(w,l,h,r,col,fill,p,d,k,design);
+  if(p<.94)return;
+  // Distinct top-tier cross-gable forms, placed over the jetty rather than
+  // extraneous upper boxes. Only the larger houses acquire an oriel or
+  // projecting stair bay, making upgrades immediately legible from overhead.
+  if(lv===3&&['home','inn','store'].includes(k)){
+   const y=l*.5+jetty-4.1,mid=Math.min(24,w*.4),x=doorX*.68;
+   box(x,y,h*.84,mid,12,h*.31,fill,0,12);
+   gable(x,y,h+6,mid+4,17.1,11.5,col,d,fill,1,{...design,hip:0,offset:0,thatch:false});
+   casement(x,y+6.25,h-1.5,8.1,9.4,1,d,true,1,design.frame)
   }
   if(k==='home'){
-   stack(15,-6,h+r+9,t,d,true);
-   if(d&&(o.lv>1||o.id%3===0)){
-    box(-11,8,h+r*.41,16,17,r*.71,fill);
-    gable(-11,8,h+r*.75,20,21,7,col,1,fill);
-    casement(-11,16.5,h+r*.55,7,r*.31,1,d,true)
+   stack(chimneyX,-4,h+r+5,t,d,false,false,true);
+   if(lv>1&&variant%2===0){
+    // Broad roof dormer with properly scaled vertical face and small roof,
+    // not a second, floating house sitting on top of the shingle texture.
+    const x=-chimneyX*.56,y=8.2,zz=h+r*.49;
+    box(x,y,zz,13.5,13.4,r*.56,fill,0,12);
+    gable(x,y,zz+r*.25,17.8,16.2,7.4,col,Math.min(1,d),fill);
+    casement(x,y+6.9,zz+.7,5.8,6.7,1,d,true,1,design.frame)
    }
-   if(d===2){
-    barrel(-24,23,d);
-    for(let i=0;i<4;i++)box(13+i*4.7,21,2,4,9,3,[pine,oak,oak,honey][i])
+   if(d){
+    const side=doorX>0?-1:1;
+    barrel(side*24,l/2+4.7,d);
+    for(let i=0;i<(d===2?7:3);i++){
+     const x=side*(20+i%3*3.7),y=-l/2-1.8,z=1.9+Math.floor(i/3)*2.9;
+     rod([x,y-2.1,z],[x,y+2.1,z],1.55,shade(pine,.87+i%3*.09),1.45,5,11);
+     if(d===2)rod([x,y+2.11,z],[x,y+2.24,z],1.16,0xb79b71,1.16,6,11)
+    }
    }
   }else if(k==='wood'){
    for(let i=0;i<(d?6:3);i++){
@@ -943,26 +1048,42 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    const lift=stage(p,.03,.28);
    if(!lift)return;
    box(0,0,1.2,64,13,3.4,base);
-   // Staggered masonry, contrasting coping stones and alternating battlements.
-   const rows=d===2?4:3;
+   // Dressed rough ashlar in continuous staggered courses. Endstones
+   // never extend beyond the 64 pace collision wall segment. Chipped blocks
+   // and gaps at the crown indicate damage instead of a perfectly intact cap.
+   const rows=d===2?5:3;
    for(let row=0;row<rows;row++){
-    let r=stage(p,.17+row*.13,.39+row*.13);
+    let r=stage(p,.17+row*.095,.39+row*.095);
     if(!r)continue;
-    const full=6.1*(4/rows),z=2+row*full;
-    for(let j=0;j<8;j++){
-     let h=full*r,seed=(row*17+j*19+Math.round(o.x))&15;
-     if(integrity<.78&&(seed/16)>integrity+.22&&!row)continue;
-     if(integrity<.55&&seed/16>integrity+.2)h*=.27;
-     let x=-28+j*8+(row%2?1.15:0);
-     box(x,0,z+h*.5,7.78,10.8-(row*.35),Math.max(.15,h-.11),[0x9a968c,0x888477,0xb8b2a2,stone][seed%4]);
+    const full=24.1/rows,z=2.4+row*full;
+    let left=-32,j=0;
+    while(left<31.9&&j<12){
+     let seed=(row*17+j*19+Math.abs(Math.round(o.x+o.y)))&31;
+     let width=Math.min(32-left,(j===0&&row%2?4.5:8.6)*(0.91+(seed%5)*.036));
+     let x=left+width/2,h=full*r,deep=10.6-row*.19;
+     // Upper course breaks away before the foot of a breached wall.
+     if(integrity<.83&&row>1&&seed/31>integrity+.10+(rows-row)*.044)h*=.28;
+     if(h>.13&&width>.16){
+      const col=shade(stone,.88+(seed%7)*.037);
+      box(x,Math.sin(seed*9.3)*.12,z+h*.5,Math.max(.11,width-.18),deep+.18*Math.sin(seed),h-.11,col,0,13);
+      if(d===2&&row>0&&h>full*.8&&width>4&&j%2===0){
+       // irregular square-ended dressed stone, protruding chipped face.
+       for(let side of [-1,1])box(x,side*(deep*.5+.12),z+h*.49,width*.91,.63,h*.83,shade(col,1.035),0,13)
+      }
+     }
+     left+=width;j++;
     }
    }
    const cap=stage(p,.69,.86);
-   if(cap)box(0,0,27,64*cap,12,2.6,chalk);
+   if(cap)for(let i=0;i<8;i++){
+    if(integrity<.70&&(i*7%11)/11>integrity+.17)continue;
+    const x=-28+i*8;
+    box(x,0,26.7,7.84*cap,12.2,2.7*cap,shade(stone,1.06+(i%3)*.035),0,13);
+   }
    if(p>.84)for(let j=0;j<5;j++){
-    let height=8.2*stage(p,.84+j*.022,.96+j*.009)*((j*7%5)<integrity*5?1:.27),x=-26+j*13;
-    if(height)box(x,0,28+height/2,8.6,13,height,stone);
-    if(height>2)box(x,0,28+height,9.5,13.7,1.7,chalk)
+    const x=-26+j*13,inGoodShape=((j*7%5)<integrity*5),height=7.7*stage(p,.84+j*.022,.96+j*.009)*(inGoodShape?1:.32);
+    if(height>0)box(x,0,28+height/2,8.5,12.1,height,stone,0,13);
+    if(height>3)box(x,0,28+height,9.1,12.9,1.65,shade(stone,1.07),0,13)
    }
   }else if(o.kind==='stakes'){
    const r=stage(p,.03,.48),integrity=(o.hp??88)/88;
@@ -1021,19 +1142,29 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    let h=.1+34*stage(p,0,.52);
    for(let sign of [-1,1]){
     const x=sign*26;
-    box(x,0,h*.5,10,12,h,oak);
-    box(x,0,3,12,13,7,base);
-    if(p>.53)spire(x,0,h+1,10,11,slate,d);
+    box(x,0,h*.5,10,12,h,stone,0,13);
+    box(x,0,3,12,13,7,base,0,13);
+    if(p>.53){box(x,0,h-1.2,12.1,13.5,2.7,shade(stone,1.1),0,13);gable(x,0,h+1,15.2,16,9,slate,d,stone)}
+    if(d&&h>10)for(let j=0;j<4;j++)box(x,Math.sin(j*2)*.22,h*(j+.8)/5,10.25,12.25,.66,shade(base,.9),0,13);
     if(p>.73){
      // Each leaf pivots on its outer post. Keep the passage clear when open.
      const a=o.open?Math.PI/2:0;
      let dx=-sign*Math.cos(a),dy=Math.sin(a),angle=Math.atan2(dy,dx);
-     box(sign*21+dx*10.5,dy*10.5,13,21,3,26,pine,angle);
+     box(sign*21+dx*10.5,dy*10.5,13,21,2.9,26,pine,angle,11);
+     if(d)for(let j=1;j<7;j++){
+      let dist=j*3;for(let f of [-1,1])box(sign*21+dx*dist-dy*f*1.48,dy*dist+dx*f*1.48,13,.23,.19,25.7,shade(pine,.67),angle,11)
+     }
      for(let i of [5,21])box(sign*21+dx*10.5,dy*10.5,i,21,4,2,iron,angle);
      if(d)for(let side of [-1,1])rod([sign*21+dx,dy+2*side,4],[sign*21+dx*20,dy*20+2*side,22],1.12,oak)
     }
    }
-   if(p>.58){box(0,0,h-1,51,9,5,honey);box(0,0,h-5,11,11,9,teal)}
+   if(p>.58){box(0,0,h-1,51,9,5,oak,0,11);box(0,0,h-4.3,11,10,5,shade(stone,.93),0,13)}
+   if(p>.84){
+    // Weather cover over the gate beam. Leaves and passable opening stay at
+    // the original hinge positions, with no decorative ground collider.
+    gable(0,0,h+2,44,16,9.5,slate,d,0);
+    if(d)for(let sign of [-1,1])for(let j=0;j<2;j++)rod([sign*(19-j*3),sign*4,h-4],[sign*(15-j*3),sign*4,h+1],.82,oak,.75,4,11)
+   }
   }else{
    const integrity=(o.hp??132)/132;
    for(let j=0;j<11;j++){
@@ -1053,10 +1184,11 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
 })();
 const houseMeshes17=new Map();let houseBytes17=0;
 function building3D(o,z,progress,detail,t){
- if(typeof view3==='undefined'||!view3.directLighting15||typeof M.template15!=='function'||progress<.999||detail===2)return masonry.site(o,z,progress,detail,t);
+ const isStatic=['home','store','workshop','shrine'].includes(o.k)||['farm','wood'].includes(o.k)&&(o.lv||1)<3;
+ if(typeof view3==='undefined'||!view3.directLighting15||typeof M.template15!=='function'||progress<.999||detail===2&&!isStatic)return masonry.site(o,z,progress,detail,t);
  // Static/slow moving assets reuse their complete mesh. Windmill rotation
  // and chimney/flag animation still refresh at a staggered cadence.
- const phase=Math.floor(t*(detail===1?6:3)+(o.id%13)/13);
+ const phase=isStatic?0:Math.floor(t*(detail===1?6:3)+(o.id%13)/13);
  const key=[o.k,o.id,o.x,o.y,z,o.rot,o.lv,o.skin,o.staff,o.open,phase,detail].join('/');
  let mesh=houseMeshes17.get(key);
  if(!mesh){
@@ -1069,3 +1201,5 @@ function building3D(o,z,progress,detail,t){
  M.append15(mesh)
 }
 function fort3D(o,z,progress,detail,t){masonry.fort(o,z,progress,detail,t)}
+
+if(typeof module!=='undefined')module.exports={buildingDesign18};

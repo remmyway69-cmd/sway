@@ -13,13 +13,34 @@ const relief3=[
   209,62,39,146,202,
   283,126,91,184,285
 ];
+// Regional colors are diffuse albedo, not sunlit colors. Keep the same
+// climate geography while removing the bright pasture-board appearance.
 const climate3=[
-  [102,111,87],[110,119,100],[129,136,112],[118,130,111],[101,117,109],
-  [112,121,85],[106,126,84],[129,137,103],[126,139,95],[113,128,90],
-  [102,127,83],[88,120,65],[127,145,87],[141,147,102],[147,146,96],
-  [119,132,84],[116,141,94],[126,148,89],[138,138,96],[151,141,97],
-  [119,122,86],[118,142,92],[125,139,91],[147,136,93],[138,129,98]
+  [88,99,75],[89,103,82],[111,121,94],[104,115,90],[98,113,97],
+  [99,109,66],[89,113,61],[104,120,74],[105,124,74],[101,111,73],
+  [82,103,57],[72,104,49],[102,124,62],[120,132,80],[130,131,81],
+  [96,111,62],[92,123,64],[105,124,70],[120,123,77],[134,122,76],
+  [94,112,64],[101,123,67],[100,117,66],[127,126,76],[119,113,75]
 ];
+// Deterministic, seamless value noise in *world* coordinates. Several scales
+// reproduce the coherent boundaries of grass communities, exposed mineral
+// soil and leaf litter, rather than a sinusoidal grid or per-pixel speckle.
+function terrainHash18(x,y,seed=0){
+ let h=(Math.imul(x,0x27d4eb2d)^Math.imul(y,0x165667b1)^Math.imul(seed,0x85ebca6b))|0;
+ h=Math.imul(h^(h>>>15),0x2c1b3c6d);h=Math.imul(h^(h>>>12),0x297a2d39);
+ return ((h^(h>>>15))>>>0)/4294967296
+}
+function terrainNoise18(x,y,seed=0){
+ let i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+ u=u*u*(3-2*u);v=v*v*(3-2*v);
+ const a=terrainHash18(i,j,seed),b=terrainHash18(i+1,j,seed),c=terrainHash18(i,j+1,seed),d=terrainHash18(i+1,j+1,seed);
+ return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
+}
+function grassCommunity18(x,y){
+ const warp=(terrainNoise18(x*.004,y*.004,91)-.5)*56;
+ return terrainNoise18((x+warp)*.018,(y-warp)*.018,121)*.57+
+  terrainNoise18(x*.0056,y*.0056,31)*.32+terrainNoise18(x*.055,y*.055,133)*.11
+}
 function regionBlend(x,y,map){
  const u=clamp(x/W+1.5,0,3.999999),v=clamp(y/H+1.5,0,3.999999);
  const i=u|0,j=v|0,a=terrainSmooth(u-i),b=terrainSmooth(v-j),r=j*5+i;
@@ -71,32 +92,41 @@ function createBaseEarth(){
  const {width:tw,height:th}=tex,data=g.createImageData(tw,th),px=data.data,R=rng(24391),q=terrain;
  for(let j=0;j<th;j++)for(let i=0;i<tw;i++){
   let x=borderland.left+(i+.5)/tw*borderland.width,y=borderland.top+(j+.5)/th*borderland.height;
-  let z=regionalZ(x,y),grit=Math.sin(.017*x+Math.sin(y*.021))*Math.sin(.013*y-.026*x);
-  let patches=Math.sin(.0039*x+1.5*Math.sin(.009*y))*Math.sin(.0061*y-.001*x);
-  // Varied woodland/grassland tones remain distinct at very low zoom.
-  const swale=Math.sin(.0103*x+2.1*Math.sin(.0054*y))*Math.sin(.0086*y+1.8*Math.cos(.0051*x));
-  const tussocks=Math.sin(x*.037+Math.cos(y*.043)*2)*Math.sin(y*.028+Math.cos(x*.031)*2);
-  let coarse=(patches*.62+grit*.27+Math.sin(.0013*x+.0016*y)*.38)*36+swale*10+tussocks*4+(R()-.5)*8;
-  let stone=terrainSmooth((z-73)/95)*terrainSmooth((grit+.2)*.8+patches*.48);
-  let wetlands=terrainSmooth((240-Math.abs(x-river(y)))/130);
+  let z=regionalZ(x,y),grit=(terrainNoise18(x*.014,y*.014,16)-.5)*2;
+  let patches=(terrainNoise18(x*.0039,y*.0039,23)-.5)*2;
+  const swale=terrainNoise18(x*.008,y*.011,87)*2-1;
+  const tussocks=terrainNoise18(x*.065,y*.065,64)*2-1;
+  // Macro-scale patches retain contrast from strategic and aerial cameras.
+  // At street distance the GPU adds photo-sourced material detail.
+  const community=grassCommunity18(x,y);
+  const lush=terrainSmooth((community-.32)/.32);
+  const worn=terrainSmooth((.35-community)/.25)*terrainSmooth((grit+.9)*.80);
+  let coarse=patches*12+swale*10+tussocks*4+(R()-.5)*2;
+  let stone=terrainSmooth((z-102)/112)*terrainSmooth((grit+.42)*.65+patches*.48);
+  let wetlands=terrainSmooth((260-Math.abs(x-river(y)))/140);
   let color=[regionBlend(x,y,climateChannels[0]),regionBlend(x,y,climateChannels[1]),regionBlend(x,y,climateChannels[2])];
-  let gray=[141,137,126];
+  let gray=[128,127,118];
   if(q!==3){
-   // Cool moist hollows, olive slopes and drier exposed crests.
-   const lush=terrainSmooth((patches+swale*.55+.4)*.73);
-   color[0]-=lush*18; color[1]-=lush*6; color[2]-=lush*5;
-   color[0]+=Math.max(0,-swale)*10; color[2]-=Math.max(0,-swale)*6;
+   // Moist vegetation greens are rich, while dry hummocks fade naturally into
+   // umber and pale straw. Worn islands are deliberately still in the material
+   // atlas; no new paths or restrictions are added to the simulation.
+   color[0]+=worn*30-lush*13; color[1]+=worn*5-lush*8; color[2]+=worn*4-lush*7;
+   color[0]+=Math.max(0,-swale)*9; color[2]-=Math.max(0,-swale)*3;
   }
-  if(q===1){color[0]+=9;color[1]-=6;color[2]-=7}
-  else if(q===2){color[0]+=17;color[1]-=15;color[2]-=8;gray=[149,140,119]}
-  else if(q===3){color=[213,217,202];gray=[170,179,176]}
+  if(q===1){color[0]+=8;color[1]-=5;color[2]-=5}
+  else if(q===2){color[0]+=17;color[1]-=16;color[2]-=5;gray=[143,132,109]}
+  else if(q===3){
+   const snow=terrainSmooth((community-.19)/.33);
+   const frost=[205,214,210],bare=[118,128,103];
+   color=bare.map((v,k)=>v+(frost[k]-v)*snow);gray=[159,171,171];coarse*=.55
+  }
   if(typeof terrainPaint12==='function'){
    const profile=terrainPaint12(x,y,z,grit,patches);
    const {exposed,sand,bog,ice,strata}=profile;
    // Ochre banded sandstone, glacial slate and dark marsh peat. Alpine
    // snow remains above the snowline independent of the calendar season.
    const sandstone=q===3?[190,176,153]:[162+strata*24,117+strata*21,79+strata*22];
-   const peat=q===3?[165,180,170]:[73,100,83];
+   const peat=q===3?[165,180,170]:[65,89,69];
    const slate=q===3?[160,173,178]:[121,126,125];
    for(let c=0;c<3;c++){
     color[c]=color[c]*(1-sand*.82)+sandstone[c]*sand*.82;
@@ -119,7 +149,7 @@ function createBaseEarth(){
  // A seamless grass photograph is used only as material grain. The climate
  // painting underneath provides the broad biological variety of the regions.
  if(art.meadow&&q!==3){
-  c.save();c.globalCompositeOperation='soft-light';c.globalAlpha=.52;
+  c.save();c.globalCompositeOperation='soft-light';c.globalAlpha=.26;
   let span=420,wh=280;
   for(let y=0;y<height;y+=wh)for(let x=0;x<width;x+=span)c.drawImage(art.meadow,x,y,span,wh);
   c.restore()
@@ -149,12 +179,25 @@ function refreshLand(){
  // This is baked on land changes, not redrawn every render frame.
  const forest=treeQuery(borderland.left+borderland.width*.5,borderland.top+borderland.height*.5,borderland.width*.5,borderland.height*.5);
  for(const o of forest){
-  const rr=o.s*.32;
-  oval(c,o.x,o.y,rr*1.34,rr*1.12,terrain===3?'#696f6340':'#34482a31');
-  oval(c,o.x,o.y,rr*.70,rr*.63,terrain===3?'#5c655640':'#34422639');
+  const rr=o.s*.34,yaw=terrainHash18(Math.floor(o.x),Math.floor(o.y),78)*Math.PI;
+  oval(c,o.x,o.y,rr*1.4,rr*1.17,terrain===3?'#666e632a':'#293b242b',yaw);
+  oval(c,o.x+rr*.15,o.y-rr*.2,rr*.95,rr*.74,terrain===3?'#5c65563b':'#383a2440',yaw+.8);
+  oval(c,o.x-rr*.11,o.y+rr*.15,rr*.6,rr*.46,terrain===3?'#5c655632':'#62513b38',yaw-.8);
  }
- const bank=[];for(let y=borderland.top-22;y<=borderland.bottom+24;y+=8)bank.push([river(y),y]);
- for(let [w,color] of [[183,'#425d3940'],[162,'#656f416e'],[148,'#ae9b70'],[136,'#b5a580'],[119,'#927c56'],[105,'#557d79']])path(c,bank,color,w);
+ // Meandering shore pigmentation approximates wet sediment, reeds and gravel
+ // fans with soft margins and an eroded edge. The exact physical shore, ford
+ // geometry and water level remain untouched.
+ const bank=[];for(let y=borderland.top-22;y<=borderland.bottom+24;y+=12)bank.push([river(y),y]);
+ for(let [w,col] of [[202,'#48573318'],[188,'#45573325'],[176,'#5d65433f'],[164,'#77734f57'],[155,'#9f927077'],[147,'#aa997d9a'],[138,'#a38c6caf'],[128,'#796d57be'],[114,'#59736db1'],[104,'#4c716f']])path(c,bank,col,w);
+ for(let y=borderland.top-14;y<borderland.bottom;y+=15){
+  const x=river(y),r=terrainHash18(51,Math.floor(y),14),w=terrainNoise18(y*.012,14,124);
+  for(let sign of [-1,1]){
+   // Irregular clusters of floodplain silt fade into the taller reed stands.
+   const X=x+sign*(68+w*12+r*4),rad=4+17*w;
+   oval(c,X,y,rad*.68,rad*1.25,terrain===3?'#c9c7b53c':'#af9e7a5b',r*.75);
+   if(r>.5)oval(c,X-sign*6,y+10,3+5*w,8+w*5,'#5a58434a',r*.94)
+  }
+ }
  const cleared=[],lanes=lotLanes();
  for(let b of s.sites){
   let p=b.k==='hall'||b.k==='towncentre'?136:b.k==='shrine'?116:95;
@@ -188,10 +231,23 @@ function refreshLand(){
  }
  levelSites=spatial(cleared);terrainClears=levelSites;
  for(let b of s.sites){
-  let x=b.x,y=b.y,l=b.k==='hall'||b.k==='towncentre'?93:b.k==='shrine'?75:57;
-  oval(c,x,y,l+8,l*.684,'#705e4266');oval(c,x,y,l,l*.65,terrain===3?'#a9a08f':'#b19b78');
-  c.fillStyle='#82654677';c.fillRect(x-l*.78,y-l*.4,l*1.56,l*.8);
-  for(let i=0;i<55;i++)oval(c,x+(r()-.5)*l*1.8,y+(r()-.5)*l*.96,r()*4+1,r()*2+1,i%2?'#664a286e':'#f0ce9e70')
+  // A compact uneven apron of soil around a structure's actual footprint, not
+  // a bright oval under every structure. Draw several muted soft layers and
+  // a scatter of dirt around the perimeter with the object's stable yaw.
+  let x=b.x,y=b.y,l=b.k==='hall'||b.k==='towncentre'?99:b.k==='shrine'?78:62;
+  const rr=rng((b.id*4913+177)|0),yaw=(b.rot||0)*Math.PI/2;
+  const width=l*(.93+rr()*.16),depth=l*(.58+rr()*.16);
+  c.save();c.translate(x,y);c.rotate(yaw);
+  c.save();c.scale(width,depth);
+  const g=c.createRadialGradient(.04,-.05,.16,0,0,1.22);
+  if(terrain===3){g.addColorStop(0,'#9b9483ec');g.addColorStop(.60,'#9e9883ce');g.addColorStop(.82,'#b1ae9b60')}
+  else{g.addColorStop(0,'#817154e8');g.addColorStop(.48,'#918165d8');g.addColorStop(.77,'#817b5966')}
+  g.addColorStop(1,'#887a5700');c.fillStyle=g;c.fillRect(-1.25,-1.25,2.5,2.5);c.restore();
+  for(let i=0;i<45;i++){
+   const a=rr()*6.283,d=.4+.62*Math.sqrt(rr());
+   oval(c,Math.cos(a)*d*width,Math.sin(a)*d*depth,1+rr()*4.4,.6+rr()*2.6,i%3===0?'#b5a07c30':'#574b333c',a)
+  }
+  c.restore()
  }
  for(let b of camps){
   let grad=c.createRadialGradient(b.x,b.y,28,b.x,b.y,122);
@@ -246,7 +302,7 @@ function landChunks15(d,R,height,tint){
  }
 }
 function landMesh(){
- const v=view3,d=v.vista?(v.software?64:48):v.street?30:zoom<.42?80:zoom<.8?48:zoom<1.5?42:zoom<2.5?24:18;
+ const v=view3,d=v.vista?(v.software?64:40):v.street?(v.software?30:20):zoom<.42?72:zoom<.8?44:zoom<1.5?(v.software?42:32):zoom<2.5?22:14;
  const R=v.vista?streetRange13()+550:v.street?streetRange13()+110:Math.min(10600,.55*Math.hypot(sx,sy/v.up)/zoom+360);
  const startX=Math.max(borderland.left,Math.floor((cam.x-R)/d)*d),endX=Math.min(borderland.right,cam.x+R);
  const startY=Math.max(borderland.top,Math.floor((cam.y-R)/d)*d),endY=Math.min(borderland.bottom,cam.y+R);
@@ -295,7 +351,7 @@ function pasture(x,y,k,j){
  // Contour-following narrow furrows with individually rooted stalks. Shallow
  // bands are triangulated across the natural relief instead of raised boxes.
  const yaw=((j*.819)%6.283),co=Math.cos(yaw),si=Math.sin(yaw),r=rng(j*347+91),len=74*k;
- const soil=terrain===3?0xb8b6a5:0x9e8155,grain=terrain===3?0xdddcd4:terrain===0?0x99aa54:terrain===1?0xc8ad58:0xd3a54b;
+ const soil=terrain===3?0xa4a393:0x756044,grain=terrain===3?0xd4d3c5:terrain===0?0x718e43:terrain===1?0xb5a058:0xba8d4c;
  function p(dx,dy,lift=.12){let a=x+dx*co-dy*si,b=y+dx*si+dy*co;return [a,b,groundZ(a,b)+lift]}
  M.base();
  let stride=cropScale>1.5?16:32;
@@ -304,11 +360,16 @@ function pasture(x,y,k,j){
   for(let a=-len;a<len;a+=stride){
    const b=Math.min(a+stride,len);
    let A=p(a,off-4*k),B=p(b,off-4*k),C=p(b,off+4*k),D=p(a,off+4*k);
-   const color=cropScale<.68&&terrain!==3?n%2?soil:grain:n%2?soil:0x8e7048;
+   const color=cropScale<.50&&terrain!==3?n%2?soil:grain:n%2?soil:0x695539;
    M.face(A,B,C,color);M.face(A,C,D,color);
-   if(terrain!==3&&cropScale>.68){
-    let P=p(a,off,1.2),Q=p(b,off,1.4);
-    M.rod(P,Q,2.1*k,grain,1.9*k,3)
+   if(terrain!==3&&cropScale>.50){
+    // Intermittent, tufted wheat rows have an uneven raised canopy and
+    // rooted edges rather than long solid tubes. Individual stems resolve
+    // on approach; the same rows persist at low zoom.
+    const base=p(a,off-2.5*k,.15),other=p(b,off-2.5*k,.15),side=p(b,off+2.5*k,.15),end=p(a,off+2.5*k,.15);
+    const h=(2.3+r()*1.3)*k,P=p(a+r()*2,off, h),Q=p(b-r()*2,off,h*(.76+r()*.37));
+    M.face(base,other,Q,grain,6);M.face(base,Q,P,grain,6);M.face(P,Q,side,grain,6);M.face(P,side,end,grain,6);
+    if(cropScale>1.25){const T=p((a+b)*.5,off+r()*2-1,h+1.4*k);M.face(base,P,T,grain,6);M.face(T,Q,other,grain,6)}
    }
   }
   if(cropScale>1.75&&terrain!==3)for(let m=-len;m<len;m+=6.3*k){
@@ -330,28 +391,149 @@ function pasture(x,y,k,j){
   }
  }
 }
-const meadowCells15=new Map();
-let meadowRevision15=-1;
-function meadowCell15(x,y,step,clear){
- if(meadowRevision15!==landRevision||meadowCells15.size>45000){
-  meadowCells15.clear();meadowRevision15=landRevision
+// Weathered, irregular bedrock chunks. The same boulders keep their original
+// gameplay footprint and position; their visible surfaces are no longer gems.
+function naturalRock18(x,y,z,rx,ry,h,color,quality,yaw,seed){
+ const r=rng(seed),n=quality?8:6,angles=[],facets=[],rings=[];
+ for(let j=0;j<n;j++){angles.push((j+(r()-.5)*.44)*Math.PI*2/n);facets.push(.76+r()*.38)}
+ M.base(x,y,z,yaw);
+ const p=(j,rad,height,dx=0,dy=0)=>[Math.cos(angles[j])*rx*rad*facets[j]+rx*dx,Math.sin(angles[j])*ry*rad*facets[j]+ry*dy,height];
+ for(let j=0;j<3;j++){
+  let row=[],shift=(r()-.5)*.25,rad=[1,.93,.51][j],height=[-.13,.31,.78][j];
+  for(let i=0;i<n;i++)row.push(p(i,rad*(.93+r()*.15),h*(height+(r()-.5)*.23),shift*j*.4,shift*j*.2));
+  rings.push(row)
  }
- const key=step+'/'+x+'/'+y;
- if(meadowCells15.has(key))return meadowCells15.get(key);
- const seed=(x*4973+y)*719,rnd=rng(seed),A=x+step*rnd(),B=y+step*rnd();
- let result=null;
- if(A>=borderland.left&&A<=borderland.right&&B>=borderland.top&&B<=borderland.bottom&&!wet(x,y)&&!wet(A,B)&&!roadNear(A,B,20)&&!onPath(A,B,paths3,12)&&!clear(A,B,2)&&!(typeof roadClear12==='function'&&roadClear12(s,A,B,2))&&!fieldQuery(A,B,95,80).some(p=>dist({x:A,y:B},p)<80*p.z)){
+ const crown=[rx*(r()-.5)*.38,ry*(r()-.5)*.32,h*(.84+r()*.16)];
+ const shade=(f,green=0)=>((Math.min(255,((color>>16)&255)*f*(1-green*.18))|0)<<16)|((Math.min(255,((color>>8)&255)*f*(1+green*.09))|0)<<8)|(Math.min(255,(color&255)*f*(1-green*.29))|0);
+ for(let i=0;i<n;i++){
+  const j=(i+1)%n;
+  for(let k=0;k<2;k++){
+   const c=shade(.79+r()*.29,k===1?r()*.4:0);
+   M.face(rings[k][i],rings[k][j],rings[k+1][i],c,18);M.face(rings[k][j],rings[k+1][j],rings[k+1][i],c,18)
+  }
+  M.face(rings[2][i],rings[2][j],crown,shade(.88+r()*.21,r()*.45),18)
+ }
+}
+function shrubFallback18(o,z,quality){
+ M.base(o.x,o.y,z,Math.sin(o.x)*3);
+ const r=rng((o.x*617+o.y*357)|0),color=terrain===2?0x8e7841:terrain===3?0x8a9384:0x5c773c;
+ const k=quality?7:4;
+ for(let j=0;j<k;j++){
+  const a=j*2.4,rad=(r()*.09+.12)*o.s,dx=Math.cos(a)*rad,dy=Math.sin(a)*rad,h=o.s*(.13+r()*.12);
+  M.rod([0,0,.2],[dx,dy,h],o.s*.014,0x685c3b,.04,3);
+  const c=j%2?color:terrain===3?0x9ca592:0x71864b;
+  M.gem(dx,dy,h*.72,o.s*(.09+r()*.07),o.s*(.09+r()*.06),h*.65,c,quality?6:5,4)
+ }
+}
+// One jittered, deterministic grid is sampled at all camera scales, with
+// stable positions and a bounded triangle/draw budget. Biome and correlated
+// meadow communities vary density, blade height and color over whole hills.
+const meadowCells18=new Map(),meadowTemplates18=new Map();
+let meadowRevision18=-2;
+function meadowCell18(x,y,step,clear){
+ if(meadowRevision18!==landRevision||meadowCells18.size>48000){meadowCells18.clear();meadowRevision18=landRevision}
+ const key=step+'/'+x+'/'+y;if(meadowCells18.has(key))return meadowCells18.get(key);
+ const seed=(Math.imul(x|0,4973)+Math.imul(y|0,17971))|0,r=rng(seed),A=x+step*r(),B=y+step*r();
+ let out=null;
+ const field=fieldQuery(A,B,100,95).some(p=>dist({x:A,y:B},p)<90*p.z);
+ if(A>=borderland.left&&A<=borderland.right&&B>=borderland.top&&B<=borderland.bottom&&!wet(A,B)&&!clear(A,B,5)&&
+    !(typeof roadClear12==='function'?roadClear12(s,A,B,14):onPath(A,B,paths3,12))&&!field){
   const z=groundZ(A,B),profile=typeof terrainWeights12==='function'?terrainWeights12(A,B):[0,0,0];
-  const alpine=profile[0]*terrainSmooth((z-130)/240),arid=profile[1],fen=profile[2];
-  if(rnd()>=Math.max(alpine*.79,arid*.63)){
-   const reed=Math.abs(A-river(B))<92||fen>.64&&rnd()<.38;
-   const growth=(terrain===3?.48:reed?2.3:1+1.16*rnd())*(1-alpine*.43);
-   const base=terrain===3?0x9a9e8c:reed?0x5a7139:arid>.53?0x90834b:terrain===2?0x89874f:0x526d37;
-   const tip=terrain===3?0xd4d9ca:reed?0xa5a75b:arid>.53?0xb7aa69:terrain===2?0xb5a568:0x9ab759;
-   result={A,B,z,reed,growth,base,tip,seed}
+  let alpine=profile[0]*terrainSmooth((z-135)/180),arid=profile[1],fen=profile[2];
+  const riverDistance=Math.abs(A-river(B)),waterEdge=riverDistance>68&&riverDistance<115;
+  const community=grassCommunity18(A,B),lush=terrainSmooth((community-.28)/.42);
+  const reed=waterEdge&&r()<.82||fen>.53&&r()<(.20+lush*.40);
+  const treeShade=treeQuery(A,B,82,82).some(o=>Math.hypot(o.x-A,o.y-B)<o.s*.32);
+  const coverage=reed?.9:(.32+lush*.62)*(1-alpine*.8)*(1-arid*.64)*(treeShade?.54:1)*(terrain===3?.43:1);
+  if(r()<coverage){
+   // Site skirt vegetation is slightly taller than lawn; old-growth reeds
+   // are grouped near the river rather than uniformly scattered at random.
+   const growth=(terrain===3?.62:reed?1.8:.76+lush*.64+r()*.50)*(1-alpine*.42);
+   const type=terrain===3?3:reed?4:arid>.5||terrain===2?2:treeShade||lush>.66?0:1;
+   out={A,B,z,seed,growth,type,yaw:r()*6.283,variant:(r()*3)|0,rank:r(),lush}
   }
  }
- meadowCells15.set(key,result);return result
+ meadowCells18.set(key,out);return out
+}
+const meadowColors18=[
+ [0x465b2d,0x6e8847,0x8b995d], // rich meadow and shade
+ [0x596b36,0x829750,0x9eaa67], // sunlight
+ [0x78723d,0x9b9657,0xb9ac70], // dry grasses
+ [0x8e9586,0xafb4a1,0xc3c8b8], // frost
+ [0x4b6539,0x73904a,0x969c55]  // reeds
+];
+function grassPatch18(type,detail,variant,phase,tick){
+ const r=rng((type+1)*26977+variant*9319),wind=(phase-.25)*.23;
+ const [base,tip,light]=meadowColors18[type],reed=type===4;
+ const bladeCount=detail===2?22:detail===1?12:7,clumps=detail===2?4:3;
+ for(let j=0;j<bladeCount;j++){
+  const group=j%clumps,a=group*2.39996+variant*.7,dist=group===0?0:3.0+group*1.75;
+  const theta=r()*6.283,c=Math.cos(theta),d=Math.sin(theta),angle=r()*6.283;
+  const radius=1.5+r()*2.5,dx=Math.cos(a)*dist+Math.cos(angle)*radius,dy=Math.sin(a)*dist+Math.sin(angle)*radius;
+  const h=(2.1+r()*3.9)*(reed?1.6:1),w=(reed?.42:.24+r()*.25)*(detail===0?1.45:1),bend=(.12+wind)*h;
+  const sideX=c*h*(.16+r()*.15)+bend,sideY=d*h*.25;
+  const L=[dx-d*w,dy+c*w,-.25],R=[dx+d*w,dy-c*w,-.25],end=[dx+sideX,dy+sideY,h*(1-.07*phase)];
+  const midL=[dx+sideX*.42-d*w*.63,dy+sideY*.42+c*w*.63,h*.57],midR=[dx+sideX*.42+d*w*.63,dy+sideY*.42-c*w*.63,h*.57];
+  if(detail===0){M.face(L,R,end,j%3===0?light:j%2?tip:base,6)}
+  else{
+   M.face(L,R,midR,base,6);M.face(L,midR,midL,j%2===0?tip:base,6);M.face(midL,midR,end,j%3===0?light:tip,6);
+   if(detail===2&&j%5===0)M.face(midL,[dx+sideX*.36,dy+sideY*.36,h*.60],end,light,6)
+  }
+  if(detail===2&&reed&&j%5===0){
+   // Mature reed seed heads are elongated, not a monochrome blob.
+   M.rod([end[0],end[1],end[2]-.6],[end[0]+.5,end[1]+.12,end[2]+2.1],.30,0x82734d,.17,4,6)
+  }
+ }
+ // Small seasonal wildflowers and seed panicles, limited to close clusters.
+ if(detail===2&&type<2&&variant===1){
+  for(let j=0;j<2;j++){
+   const x=(r()-.5)*8,y=(r()-.5)*8,h=4+r()*3,u=x+wind*1.2;
+   M.rod([x,y,0],[u,y+.55,h],.12,0x628143,.09,3,6);
+   for(let k=0;k<5;k++){
+    const a=k*6.283/5,b=(k+.53)*6.283/5;
+    M.face([u,y+.55,h],[u+.73*Math.cos(a),y+.55+.73*Math.sin(a),h+.16],[u+.79*Math.cos(b),y+.55+.79*Math.sin(b),h+.27],j?0xcabb73:0xc5c5aa,6)
+   }
+  }
+ }
+}
+function drawMeadow18(R,clear){
+ const v=view3,soft=!!v.software,quality=zoom,street=!!v.street;
+ if(zoom<(soft?1.25:.45)&&!street)return;
+ const step=soft?38:22,range=Math.min(R,street?(soft?280:645):v.vista?(soft?350:850):soft?570:950);
+ const X=Math.floor((cam.x-range)/step)*step,Y=Math.floor((cam.y-range)/step)*step,patches=[];
+ for(let y=Y;y<cam.y+range;y+=step)for(let x=X;x<cam.x+range;x+=step){
+  if(x<borderland.left-step||x>borderland.right||y<borderland.top-step||y>borderland.bottom||!onScene(x+step*.5,y+step*.5,45))continue;
+  const p=meadowCell18(x,y,step,clear);if(!p||!onScene(p.A,p.B,25,p.z))continue;
+  const d=perspective13()?Math.hypot(p.A-v.eye[0],p.B-v.eye[1],p.z-v.eye[2]):Math.hypot(p.A-cam.x,p.B-cam.y);
+  const px=perspective13()?v.focal/Math.max(25,d):zoom,height=5*p.growth*px;
+  if(height<1.65||soft&&height<3.2)continue;
+  // Smooth distribution change across distance using the fixed seeded rank;
+  // distant tuft geometry gracefully gives way to macro texture pigment.
+  const detail=height>18&&!soft?2:height>7&&!soft?1:0;
+  if(p.rank>Math.min(1,.32+height*.17))continue;
+  patches.push({p,detail,d,height})
+ }
+ // Stable nearest-first triangle budget: 55k GPU grass triangles at worst,
+ // 13k software. Geometry never grows with overall 5×5 world size.
+ const limit=soft?4600:48000;let used=0;
+ patches.sort((a,b)=>a.d-b.d);
+ const climate=typeof sky!=='undefined'&&typeof windAt==='function';
+ for(const e of patches){
+  const {p}=e;let {detail}=e,estimate=detail===2?(p.type===4?156:112):detail===1?36:7;
+  if(used+estimate>limit){if(used+7>limit)break;detail=0;estimate=7}used+=estimate;
+  const wind=climate?windAt(p.A,p.B):.65+.35*Math.sin(p.A*.021+p.B*.025+animClock*2.6);
+  // Eight wind poses cycle in small increments, preserving individual root
+  // positions and ensuring most instances share the same uploaded mesh.
+  const phase=Math.max(0,Math.min(6,Math.round(wind*3.5))),localPhase=phase/3.5;
+  const yaw=climate?Math.atan2(sky.dy,sky.dx)+(p.yaw/6.283-.5)*.44:p.yaw,scale=p.growth;
+  if(v.directLighting15&&typeof M.template15==='function'&&typeof M.instance15==='function'){
+   const key=p.type+'/'+detail+'/'+p.variant+'/'+phase;
+   let mesh=meadowTemplates18.get(key);
+   if(!mesh){mesh=M.template15(()=>{M.base();grassPatch18(p.type,detail,p.variant,localPhase)});meadowTemplates18.set(key,mesh)}
+   M.instance15(mesh,p.A,p.B,p.z-.34,yaw,scale)
+  }else{M.base(p.A,p.B,p.z-.34,yaw,scale);grassPatch18(p.type,detail,p.variant,localPhase)}
+ }
+ return {patches:patches.length,triBudget:used}
 }
 function flora3D(){
  const R=view3.vista?streetRange13()+550:view3.street?streetRange13()+100:Math.min(10600,Math.hypot(sx,sy/view3.up)*.55/zoom+290);
@@ -364,8 +546,8 @@ function flora3D(){
   const g=rng(Math.floor(r.x));
   for(let k=0;k<(quality?13:8);k++){
    let X=r.x+(g()-.5)*82,Y=r.y+(g()-.5)*46;
-   M.base(X,Y,groundZ(X,Y),g()*6.28);
-   M.gem(0,0,1,10+g()*13,11+g()*9,9+g()*23,k%2?0x706b60:0x989180,quality?6:4)
+   const z=groundZ(X,Y),yaw=g()*6.28,rx=10+g()*13,ry=11+g()*9,h=9+g()*15;
+   naturalRock18(X,Y,z-2.0,rx,ry,h,k%2?0x746f61:0x8c877b,quality,yaw,Math.floor(r.x)*13+k*97)
   }
  }
  for(let o of propQuery(cam.x,cam.y,R,R)){
@@ -374,14 +556,12 @@ function flora3D(){
   if(!onScene(o.x,o.y,100,z)||o.post||typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,6))continue;
   M.base(o.x,o.y,z,o.rail?0:Math.sin(o.x)*3);
   if(o.pic===12){
-   M.gem(0,0,-1,o.s*.43,o.s*.26,o.s*.42,0x878579,quality?6:4);
-   if(quality)M.gem(o.s*.28,o.s*.12,-2,o.s*.25,o.s*.16,o.s*.28,0x6f6d66,5)
+   naturalRock18(o.x,o.y,z-1.7,o.s*.43,o.s*.28,o.s*.43,0x837e70,quality,Math.sin(o.x)*3,(o.x*13+o.y*31)|0);
+   if(quality){let x=o.x+o.s*.28,y=o.y+o.s*.12;naturalRock18(x,y,groundZ(x,y)-2,o.s*.25,o.s*.16,o.s*.22,0x746f64,0,Math.sin(o.y)*2,(o.x*71+o.y*23)|0)}
   }else if(o.rail){M.box(0,0,5,11,2,3,0x75401c);M.box(0,0,3,2,2,7,0x684023)}
   else if(o.pic===14){M.box(0,0,11,2,2,24,0x62462c);M.box(0,0,21,21,3,5,0xaf7b3f)}
   else{
-   let tint=terrain===2?0x9a803c:terrain===3?0x8a9384:0x687b3b;
-   M.gem(0,0,1,o.s*.27,o.s*.23,o.s*.20,tint,4);
-   if(quality)M.gem(o.s*.13,-o.s*.13,2,o.s*.15,o.s*.14,o.s*.17,terrain===3?0xb5baa8:0x839847,4)
+   if(!(typeof shrub18==='function'&&shrub18(o,z,quality,animClock)))shrubFallback18(o,z,quality)
   }
  }
  for(let o of treeQuery(cam.x,cam.y,R,R)){
@@ -402,44 +582,5 @@ function flora3D(){
   let dt=animClock-e.t;if(dt>=3.3)continue;
   tree3D(e.o,e.z,quality,animClock,clamp(dt*dt*1.14,0,1),e.dir)
  }
- if(zoom<(view3.software?1.4:.88))return;
- // At strategy zoom each patch is a few blades; close views become a denser
- // bent-blade meadow with coherent gusts rather than a moving green texture.
- const step=view3.street?19:zoom>2.75?17:zoom>1.6?26:44;
- // Tufts, flowering heather and reeds share the ground normal and sway. A
- // deterministic scatter makes camera motion stable and eliminates popping.
- const grassR=view3.vista?Math.min(700,R):view3.street?Math.min(650,R):R;
- for(let y=Math.floor((cam.y-grassR)/step)*step;y<cam.y+grassR;y+=step)for(let x=Math.floor((cam.x-grassR)/step)*step;x<cam.x+grassR;x+=step){
-  if(x<borderland.left||x>borderland.right||y<borderland.top||y>borderland.bottom||!onScene(x,y,80))continue;
-  const cell=meadowCell15(x,y,step,clear);if(!cell)continue;
-  const {A,B,z,reed,growth,base,tip,seed}=cell;
-  if(!onScene(A,B,25,z))continue;
-  const d=perspective13()?Math.hypot(A-view3.eye[0],B-view3.eye[1],z-view3.eye[2]):Math.hypot(A-cam.x,B-cam.y);
-  // Distant grass smaller than a few screen pixels remains in the terrain
-  // texture; near paths keep dense moving tufts.
-  if(perspective13()&&d>260&&Math.abs((Math.imul(x|0,31)+Math.imul(y|0,37))%7)<(d>480?5:3))continue;
-  const rnd=rng(seed^0x5f746d33),climate=typeof sky!=='undefined'&&typeof windAt==='function';
-  const wind=climate?windAt(A,B):.8+.4*Math.sin(A*.021+B*.025+animClock*2.6);
-  const wx=climate?sky.dx:1,wy=climate?sky.dy:.25;
-  M.base(A,B,z-.18);
-  const blades=perspective13()&&d>250?3:quality===2?9:quality?6:4;
-  for(let j=0;j<blades;j++){
-   let dx=(rnd()-.5)*step*.30,dy=(rnd()-.5)*step*.30,h=(2.8+rnd()*4.6)*growth;
-   const angle=rnd()*Math.PI*2,c=Math.cos(angle),d=Math.sin(angle);
-   const w=(reed?.54:.40+rnd()*.20)*(quality?1:1.25),lean=h*(.18+.36*wind);
-   const bendX=wx*lean+c*h*.17,bendY=wy*lean+d*h*.17;
-   const left=[dx-d*w,dy+c*w,0],right=[dx+d*w,dy-c*w,0];
-   const middleLeft=[dx+bendX*.30-d*w*.57,dy+bendY*.30+c*w*.57,h*.58];
-   const middleRight=[dx+bendX*.30+d*w*.57,dy+bendY*.30-c*w*.57,h*.58];
-   const end=[dx+bendX,dy+bendY,h*(1-Math.min(.32,wind*.08))];
-   M.face(left,right,middleRight,base,6);M.face(left,middleRight,middleLeft,base,6);
-   M.face(middleLeft,middleRight,end,tip,6);
-   // Tall dune reeds or close blades reveal the sunlit spine.
-   if(quality===2&&j%3===0)M.face(middleLeft,[dx+bendX*.30,dy+bendY*.30,h*.59],end,tip,6)
-  }
-  if(quality===2&&terrain===0&&rnd()<.13){
-   M.rod([2,1,0],[3,2,5],.21,base,.13,3);
-   M.gem(3,2,5.2,.9,.72,.45,0xe2d685,4)
-  }
- }
+ drawMeadow18(R,clear)
 }

@@ -34,7 +34,7 @@ async function netDecode(input,expected,mode='coop'){
  let str=String(input||'').trim();
  const found=str.match(/TM17([CP])-([zu])([A-Za-z0-9_-]+)/);
  const expectedMode=netMode14(mode);
- if(!found||found[0].length>60000)throw Error('Use a fresh V17 invitation from the same multiplayer lobby.');
+ if(!found||found[0].length>60000)throw Error('Use a fresh V18 invitation from the same multiplayer lobby.');
  if((found[1]==='P'?'duel':'coop')!==expectedMode)throw Error('This invitation is for '+netLabel14(found[1]==='P'?'duel':'coop')+'. Open its matching lobby.');
  let bytes=netUnbase64(found[3]);
  if(found[2]==='z'){
@@ -85,7 +85,7 @@ function netLobby(prefill='',mode=netState?.mode||netLobbyMode14){
  const r=netState;netLobbyMode14=netMode14(mode);
  if(r&&netMode14(r.mode)!==netLobbyMode14){netNotify('Leave '+netLabel14(r.mode)+' before opening '+netLabel14(netLobbyMode14)+'.');netLobbyMode14=netMode14(r.mode);return}
  const duel=netLobbyMode14==='duel';
- let body='<header style="position:static;height:auto;display:flex;justify-content:space-between"><small>THORNMERE • V17</small><button class="act" data-net="close">Close ×</button></header><h2 id="netTitle">'+netLabel14(netLobbyMode14)+'</h2>';
+ let body='<header style="position:static;height:auto;display:flex;justify-content:space-between"><small>THORNMERE • V18</small><button class="act" data-net="close">Close ×</button></header><h2 id="netTitle">'+netLabel14(netLobbyMode14)+'</h2>';
  if(!r&&duel&&typeof duelLocal12!=='undefined'&&duelLocal12){body+='<p>Your practice match is still active. Resume it or exit before starting an online match.</p><div class="actions"><button class="act active" data-net="duelOpen">Resume practice</button><button class="act" data-net="practiceExit14">Exit practice</button></div>'}
  else if(!r){
   body+=(duel?'<p>Separate 1v1 seasonal strategy match. Two players start with six villagers and build rival estates, scout, raid and siege. Your co-op and campaign worlds are untouched.</p>':'<p>Share a live 3D campaign with up to three friends. The host owns the settlement, saves and permission settings. Every companion has their own lord.</p>')+'<label for="netName">Your player name</label><input id="netName" maxlength="20" value="Player"><div class="actions">'+(duel?'<button class="act active" data-net="duelHost">Host PvP match · Quick room</button><button class="act" data-net="duelPractice">Practice vs AI</button>':'<button class="act active" data-net="host">Host co-op campaign · Quick room</button>')+'</div><label for="netInput">Join '+(duel?'a rival match':'a co-op world')+'</label><textarea id="netInput" spellcheck="false" placeholder="Paste '+(duel?'TM17P':'TM17C')+' invitation here">'+netEsc(prefill)+'</textarea><div class="actions"><button class="act" data-net="join">Join '+(duel?'rival':'friend')+'</button></div><details><summary>Manual connection / optional TURN relay</summary><p>Quick room uses a public signalling service. Manual invitations work without that service. Both still require a compatible WebRTC network.</p><button class="act" data-net="'+(duel?'manualDuelHost':'manualHost')+'">Host with manual invite</button><p>Direct connections use STUN. Strict NAT or firewalls may require your own TURN service. Both players must use V17.</p><label for="turnURL14">TURN URL</label><input id="turnURL14" placeholder="turn:relay.example.com:3478"><label for="turnUser14">TURN username</label><input id="turnUser14" autocomplete="off"><label for="turnPass14">TURN credential</label><input id="turnPass14" type="password" autocomplete="off"><p>Relay credentials stay in this browser session; they are not copied into invites or saves.</p></details>';
@@ -122,7 +122,7 @@ function netRefreshLobby(){if(netDialog()?.open)netLobby();netSetButton()}
 function netClose(){const d=netDialog();if(d?.open)d.close()}
 function netInviteLink(code){
  if(typeof location==='undefined')return code;
- const u=new URL(location.href);u.searchParams.set('v',String(NET_VERSION));u.searchParams.set('online',netState?.mode==='duel'?'pvp':'coop');u.searchParams.delete('menu');u.hash='join='+code;return u.href
+ const u=new URL(location.href);u.searchParams.set('v','18');u.searchParams.set('online',netState?.mode==='duel'?'pvp':'coop');u.searchParams.delete('menu');u.hash='join='+code;return u.href
 }
 async function netCopy(value,field){
  try{if(navigator.clipboard){await navigator.clipboard.writeText(value);netShow('Copied. Send it privately in Discord.');return}}catch(_){}

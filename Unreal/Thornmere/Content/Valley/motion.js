@@ -179,8 +179,15 @@ function march(dt){
     if(o.cross||w===h&&Math.abs(a.x-o.x)>Math.abs(a.y-o.y))f.x=o.x+Math.sign(a.x-o.x||1)*(w+6);
     else f.y=o.y+Math.sign(a.y-o.y||1)*(h+6)
    }
+   const before=f.heading;
    plantFeet(f,f.x-px,f.y-py,f.size);
-   if(!f.stepping&&target)f.heading=headingTo(f,target)
+   // When a soldier braces, stops or turns toward a new opponent, steer
+   // the stationary pose instead of snapping the entire rig to its target.
+   // Moving heading still follows true ground distance/foot contact.
+   if(!f.stepping&&target&&Number.isFinite(before)){
+    const aim=headingTo(f,target),difference=Math.atan2(Math.sin(aim-before),Math.cos(aim-before));
+    f.heading=before+difference*(1-Math.exp(-tick*10))
+   }
   }
  }
  detached=detached.filter(f=>animClock<f.fall+5);

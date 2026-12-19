@@ -74,6 +74,10 @@ function meadow(c,q){
  c.restore()
 }
 function light(c,t,q){
+ // WebGL computes atmospheric perspective and lighting in world space.
+ // A second screen-wide tint or screen-space cloud shadow would wash out
+ // the photographic surface detail and slide when the camera turns.
+ if(typeof view3!=='undefined'&&view3.directLighting15)return;
  let cold=q===3,clear=s.weather==='Clear';
  const sync=typeof sky!=='undefined',light=sync?sky.light:1,tw=sync?sky.tw:Math.pow(Math.cos(Math.PI*(t%10)/10),6);
  const time=sync?sky.t:t;

@@ -229,4 +229,88 @@ const fragments3=(()=>{
  return {emit,frame,count:()=>pieces.length}
 })();
 function emit3D(kind,x,y,z,energy=1){fragments3.emit(kind,x,y,z,energy)}
-function debris3D(dt){fragments3.frame(dt)}
+function debris3D(dt){fragments3.frame(dt);precipitation3D18()}
+
+// Real world-space weather. The same camera basis and depth-tested geometry
+// as terrain/buildings make streaks pass in front of or behind real objects
+// instead of painting the same 2D streaks over every camera angle. Local cells
+// keep their seeds through camera turns; no simulation or game RNG involved.
+function precipitation3D18(){
+ if(typeof sky==='undefined'||typeof view3==='undefined'||view3.software)return 0;
+ const rain=sky.rain||0,snow=sky.snow||0;
+ if(rain+snow<.015||typeof cam==='undefined'||typeof M==='undefined')return 0;
+ const right=[view3.cos,-view3.sin],near=view3.street,t=sky.motionT||sky.t;
+ const span=near?245:Math.max(180,Math.min(940,Math.hypot(sx,sy/Math.max(.3,view3.up))*.42/Math.max(.15,zoom)));
+ const spacing=span<310?30:span<590?54:92,cx=cam.x-(near?view3.sin*90:0),cy=cam.y-(near?view3.cos*90:0);
+ const minx=Math.floor((cx-span)/spacing),maxx=Math.floor((cx+span)/spacing),miny=Math.floor((cy-span)/spacing),maxy=Math.floor((cy+span)/spacing);
+ const bound=typeof borderland==='undefined'?null:borderland;
+ // Reuse the collision system's cached settlement spatial grid; avoid a
+ // linear scan over all buildings per drop. Shelter volumes are conservative
+ // so we never put floor splashes inside occupied houses.
+ const shelter=typeof physics14!=='undefined'&&typeof s!=='undefined'&&s?.sites?physics14.statics(s):null;
+ const color=(c)=>c.map(v=>Math.round(Math.min(1,Math.max(0,v))*255)).reduce((n,v)=>(n<<8)|v,0);
+ const lit=Math.max(.42,sky.light||0),rainCol=color([.56+.13*lit,.65+.10*lit,.72+.08*lit]),snowCol=color([.73+.23*lit,.78+.20*lit,.86+.12*lit]);
+ const ringCol=color([.43+.15*lit,.53+.13*lit,.59+.15*lit]);
+ const frac=x=>x-Math.floor(x),windX=sky.dx*sky.wind,windY=sky.dy*sky.wind;
+ const seed=(x,y,j)=>Math.imul(x+4096,1597334677)^Math.imul(y+4096,3812015801)^Math.imul(j+219,83321);
+ let count=0,ripples=0;
+ const limit=near?750:980;
+ M.base();
+ for(let iy=miny;iy<=maxy;iy++)for(let ix=minx;ix<=maxx;ix++)for(let j=0;j<3;j++){
+  if(count>=limit)return count;
+  let state=seed(ix,iy,j),r=()=>((state=(Math.imul(state,1664525)+1013904223)|0)>>>0)/4294967296;
+  const density=r();
+  if(density>Math.min(1,rain+snow))continue;
+  const powder=r()*(rain+snow)>=rain;
+  const cycle=frac(t*(powder?.09+r()*.15:.8+r()*.5)+r()),travel=cycle*(powder?55:21);
+  const phase=r()*6.283,flutter=powder?3.8*Math.sin(t*1.15+phase):0;
+  let x=(ix+r())*spacing+windX*travel+flutter,y=(iy+r())*spacing+windY*travel+flutter*.34;
+  if(bound&&(x<bound.left||x>bound.right||y<bound.top||y>bound.bottom))continue;
+  const water=typeof wet==='function'&&wet(x,y)&&!(typeof isBridgeLane==='function'&&isBridgeLane(x,y));
+  let ground=groundZ(x,y),roof=false;
+  if(water)ground=Math.max(-4.2,ground);
+  const fall=powder?92+r()*52:96+r()*68;
+  // Rejection handles the frustum before requesting settlement collision
+  // candidates; weather work scales with the visible scene, not map area.
+  if(!onScene(x,y,12,ground+fall*.5))continue;
+  if(shelter)for(const o of shelter(x,y,x,y,0)){
+   if((o.type!=='site'&&o.type!=='fort')||o.low||Math.abs(x-o.x)>o.w||Math.abs(y-o.y)>o.h)continue;
+   if(Number.isFinite(o.yaw)){
+    const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),dx=x-o.x,dy=y-o.y;
+    if(Math.abs(cs*dx+sn*dy)>(o.hw??o.w)||Math.abs(cs*dy-sn*dx)>(o.hh??o.h))continue
+   }
+   ground=Math.max(ground,(o.z??groundZ(o.x,o.y))+o.height);roof=true
+  }
+  const z=ground+(1-cycle)*fall;
+  if(powder){
+   if(count+2>limit)return count;
+   // Two crossed, softly-sized flakes, drift in individual turbulence; no
+   // enormous white sprites floating over the entire world.
+   const radius=.24+r()*.33,tilt=.36*Math.sin(phase+t*.8),wx=right[0]*radius,wy=right[1]*radius;
+   const dx=wx*tilt,dy=wy*tilt;
+   M.tri(x-wx,y-wy,z,x+dx,y+dy,z-radius,x+wx,y+wy,z,snowCol,2);
+   M.tri(x-wx,y-wy,z,x+wx,y+wy,z,x-dx,y-dy,z+radius,snowCol,2);
+   count+=2;
+  }else{
+   // Thin triangular motion-blur streak, aligned with its fall trajectory.
+   // At steep tactical angles the same drop naturally foreshortens.
+   const length=7+r()*9,wide=.08+r()*.11,wx=right[0]*wide,wy=right[1]*wide;
+   const tx=x-windX*length*.13,ty=y-windY*length*.13;
+   M.tri(x-wx,y-wy,z,x+wx,y+wy,z,tx,ty,z+length,rainCol,2);count++;
+   // Small contact rings over water, or occasional puddles after sustained
+   // rain. No overlay through walls, no rings at arbitrary screen positions.
+   if(!roof&&cycle>.86&&ripples<42&&count+16<=limit&&(water||sky.wetness>.50&&r()>.88)){
+    const p=(cycle-.86)/.14,u=(1-p)*Math.min(.30,.12+.20*rain),rad=.6+2.5*p;
+    const h=ground+(water?.11:.23);if(u>.035){
+     for(let k=0;k<8;k++){
+      let a=k*Math.PI*.25,b=(k+1)*Math.PI*.25,X=Math.cos(a),Y=Math.sin(a),U=Math.cos(b),V=Math.sin(b);
+      const A=[x+rad*X,y+rad*Y,h],B=[x+rad*U,y+rad*V,h],C=[x+(rad+u)*U,y+(rad+u)*V,h],D=[x+(rad+u)*X,y+(rad+u)*Y,h];
+      M.tri(...A,...B,...C,ringCol,2);M.tri(...A,...C,...D,ringCol,2)
+     }
+     count+=16;ripples++;
+    }
+   }
+  }
+ }
+ return count
+}

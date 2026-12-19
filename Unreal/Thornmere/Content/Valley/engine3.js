@@ -1,7 +1,7 @@
 'use strict';
 // Orthographic camera, one metre-based model space, one Z-buffer. The software
 // path consumes the same world triangles as WebGL, including on embedded hosts.
-const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,gpuInstances17:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
+const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,gpuInstances17:false,cutout18:false,texture18:false,smoothActors18:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
 function orient(){
  let v=view3;v.sin=Math.sin(v.yaw);v.cos=Math.cos(v.yaw);v.up=Math.sin(v.pitch);v.back=Math.cos(v.pitch);
  v.z=groundZ(cam.x,cam.y);if(v.street)streetCamera13();else if(v.vista)vistaCamera13()
@@ -136,6 +136,38 @@ const M=(()=>{
  function local(a){return put(a[0],a[1],a[2])}
  function triangle(a,b,c,col,mat){tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],col,mat)}
  function face(a,b,c,col,mat=0){triangle(local(a),local(b),local(c),col,mat)}
+ // UVs for scanned foliage/mesh surfaces use R/G bytes; B carries seasonal
+ // palette and brightness. No new vertex stride, and cached instances retain UVs.
+ function uvFace(a,b,c,uvA,uvB,uvC,shade,mat){
+  if(!view3.cutout18){face(a,b,c,0x435a2d,4);return}
+  if(len+12>=buf.length){let bigger=new Float32Array(buf.length*2);bigger.set(buf);buf=bigger;colors=new Uint32Array(buf.buffer)}
+  const emit=(p,uv)=>{const q=local(p),u=Math.round(Math.min(1,Math.max(0,uv[0]))*255),v=Math.round(Math.min(1,Math.max(0,uv[1]))*255);
+   vertex(q[0],q[1],q[2],u|(v<<8)|((shade&255)<<16)|(mat<<24))};
+  emit(a,uvA);emit(b,uvB);emit(c,uvC)
+ }
+ // Octahedrally quantised vertex normals in the previously unused material
+ // tag ranges. All other assets use geometric normals as before.
+ function smoothInk18(n,mat,C=co/k,S=si/k){
+  const x=n[0]*C-n[1]*S,y=n[0]*S+n[1]*C,z=n[2];
+  const l=Math.abs(x)+Math.abs(y)+Math.abs(z)||1;let u=x/l,v=y/l;
+  if(z<0){const a=u;u=(1-Math.abs(v))*(a<0?-1:1);v=(1-Math.abs(a))*(v<0?-1:1)}
+  const base=mat===8?32:mat===9?96:mat===10?160:224,tall=mat===7?3:7;
+  return base+Math.round((u*.5+.5)*7)+8*Math.round((v*.5+.5)*tall)
+ }
+ function smoothFace(a,b,c,na,nb,nc,col,mat){
+  if(!view3.directLighting15||![7,8,9,10].includes(mat)){face(a,b,c,col,mat);return}
+  if(len+12>=buf.length){let bigger=new Float32Array(buf.length*2);bigger.set(buf);buf=bigger;colors=new Uint32Array(buf.buffer)}
+  const rgb=((col>>>16)&255)|(col&0xff00)|((col&255)<<16);
+  const emit=(p,n)=>{const q=local(p);vertex(q[0],q[1],q[2],rgb|(smoothInk18(n,mat)<<24))};
+  emit(a,na);emit(b,nb);emit(c,nc)
+ }
+ function rotateInk18(value,C,S){
+  const tag=value>>>24;if(tag<32)return value;
+  const base=tag<96?32:tag<160?96:tag<224?160:224,mat=base===32?8:base===96?9:base===160?10:7;
+  const index=tag-base,tall=mat===7?3:7;let x=(index%8)*2/7-1,y=Math.floor(index/8)*2/tall-1,z=1-Math.abs(x)-Math.abs(y);
+  if(z<0){const a=x;x=(1-Math.abs(y))*(a<0?-1:1);y=(1-Math.abs(a))*(y<0?-1:1)}
+  return (value&0xffffff)|(smoothInk18([x,y,z],mat,C,S)<<24)
+ }
  function quad(a,b,c,d,col,mat=0){triangle(a,b,c,col,mat);triangle(c,d,a,col,mat)}
  function box(x,y,z,w,d,h,col,angle=0,mat=0){
   let u=Math.cos(angle)*w*.5,v=Math.sin(angle)*w*.5,a=-Math.sin(angle)*d*.5,b=Math.cos(angle)*d*.5;
@@ -192,7 +224,7 @@ const M=(()=>{
   if(need>buf.length){const bigger=new Float32Array(Math.max(need*2,buf.length*2));bigger.set(buf.subarray(0,len));buf=bigger;colors=new Uint32Array(buf.buffer)}
   const C=Math.cos(yaw)*scale,S=Math.sin(yaw)*scale,ink=new Uint32Array(src.buffer,src.byteOffset,src.length);
   for(let i=0;i<src.length;i+=4){
-   const a=src[i],b=src[i+1];buf[len++]=x+a*C-b*S;buf[len++]=y+a*S+b*C;buf[len++]=z+src[i+2]*scale;colors[len++]=ink[i+3]
+   const a=src[i],b=src[i+1];buf[len++]=x+a*C-b*S;buf[len++]=y+a*S+b*C;buf[len++]=z+src[i+2]*scale;colors[len++]=rotateInk18(ink[i+3],C/scale,S/scale)
   }
  }
  function finish17(){
@@ -205,7 +237,7 @@ const M=(()=>{
   }
   batches17.clear();pendingTriangles17=0
  }
- return {base,box,rod,gem,face,tri,template15,instance15,append15,begin(){base();len=0;batches17.clear();groups17=[];pendingTriangles17=0},
+ return {base,box,rod,gem,face,uvFace,smoothFace,tri,template15,instance15,append15,begin(){base();len=0;batches17.clear();groups17=[];pendingTriangles17=0},
  data(){finish17();return buf.subarray(0,len)},groups17:()=>groups17,
  count:()=>len/12+pendingTriangles17+groups17.reduce((n,b)=>n+b.mesh.length/12*b.transforms.length/6,0)}
 
@@ -235,7 +267,7 @@ function gpuRenderer(surface){
     instancePose.y+vertex.x*instanceTurn.y+vertex.y*instanceTurn.x,instancePose.z+vertex.z*instancePose.w);
  }
  uniform vec3 center;uniform vec4 camera;uniform vec2 scale;uniform float extent;uniform vec2 sunLean;uniform vec4 street;uniform vec2 lens;
- flat out vec4 tint;out vec3 sun;out vec3 pos;out float distanceY;
+ flat out vec4 tint;out vec3 sun;out vec3 pos;out float distanceY;out vec2 leafUV18;out vec3 smoothNormal18;flat out float mat18;
  void main(){
   vec3 p=instancePosition17();vec3 d=p-center;
   float fx=dot(d.xy,camera.xy),fy=dot(d.xy,vec2(-camera.y,camera.x));
@@ -247,12 +279,26 @@ function gpuRenderer(surface){
    gl_Position=vec4(a*lens.x,(e.z*camera.w-b*camera.z)*lens.y,dist*1.00040008-4.00080016,dist);
   }
   vec3 sc=vec3((d.xy+sunLean*d.z)/extent,-d.z/2048.);
-  tint=col;pos=p;sun=.5+.5*sc;distanceY=fy*scale.y;
+  tint=col;leafUV18=col.rg;pos=p;
+  float ntag=floor(col.a*255.+.5);mat18=ntag;smoothNormal18=vec3(0.);
+  if(ntag>=32.){
+   float base=ntag<96.?32.:ntag<160.?96.:ntag<224.?160.:224.;
+   mat18=base==32.?8.:base==96.?9.:base==160.?10.:7.;
+   float idx=ntag-base,divisor=base==224.?3.:7.;
+   vec2 oct=vec2(mod(idx,8.)/7.,floor(idx/8.)/divisor)*2.-1.;
+   vec3 n=vec3(oct,1.-abs(oct.x)-abs(oct.y));
+   if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x<0.?-1.:1.,n.y<0.?-1.:1.);
+   if(grouped17)n.xy=vec2(n.x*instanceTurn.x-n.y*instanceTurn.y,n.x*instanceTurn.y+n.y*instanceTurn.x)/max(.0001,instancePose.w);
+   smoothNormal18=normalize(n);
+  }
+  sun=.5+.5*sc;distanceY=fy*scale.y;
  }`);
  shader(gl.FRAGMENT_SHADER,`
- flat in vec4 tint;in vec3 sun;in vec3 pos;in float distanceY;
+ flat in vec4 tint;in vec3 sun;in vec3 pos;in float distanceY;in vec2 leafUV18;in vec3 smoothNormal18;flat in float mat18;
  uniform float stamp;uniform float mist;uniform float wetness;uniform float shadowPower;
  uniform sampler2D earth;uniform highp sampler2DShadow depthMap;
+ uniform sampler2D materialAtlas18;uniform bool textured18;
+ uniform vec4 atmosphere18;uniform vec3 actualSun18,horizon18,zenith18;uniform float skyFill18;
  uniform vec4 bounds;uniform vec3 daylight;uniform vec4 camera;uniform vec2 sunLean;uniform vec4 street;
  out vec4 result;
  float hash2(vec2 p){
@@ -263,6 +309,28 @@ function gpuRenderer(surface){
   vec2 i=floor(p),f=fract(p);
   f=f*f*(3.-2.*f);
   return mix(mix(hash2(i),hash2(i+vec2(1.,0.)),f.x),mix(hash2(i+vec2(0.,1.)),hash2(i+1.),f.x),f.y);
+ }
+ // Original scanned material sheet: 3x3 tiles, each 512 texels with
+ // wrap-padded eight pixel edges. Mirror repeating ground textures to
+ // avoid abrupt seams; gradients are from the unwrapped world position.
+ vec2 tileOrigin18(float id){return vec2(mod(id,3.),floor(id/3.));}
+ vec2 atlasCoord18(float id,vec2 uv){return (tileOrigin18(id)+(.015625+uv*.96875))/3.;}
+ vec4 tile18(float id,vec2 uv){
+  vec2 p=1.-abs(fract(uv*.5)*2.-1.);
+  float low=1./1536.;
+  return textureGrad(materialAtlas18,atlasCoord18(id,p),
+    clamp(dFdx(uv)*.3229167,vec2(-.027),vec2(.027)),
+    clamp(dFdy(uv)*.3229167,vec2(-.027),vec2(.027)));
+ }
+ vec4 foliage18(float id,vec2 uv){return texture(materialAtlas18,atlasCoord18(id,uv));}
+ float alphaCut18(vec2 uv){
+  float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
+  return mix(.36,.24,smoothstep(.018,.14,footprint));
+ }
+ vec3 texMod18(vec3 a,vec3 average,float influence){
+  // Preserve painting, seasonal colour and variations without adding a
+  // second harsh lighting effect to diffuse photographic colour.
+  return mix(vec3(1.),clamp(a/max(average,vec3(.05)),vec3(.27),vec3(2.05)),influence);
  }
  float shadowFactor(){
   if(any(lessThan(sun,vec3(.001)))||any(greaterThan(sun,vec3(.999))))return 1.;
@@ -288,30 +356,53 @@ function gpuRenderer(surface){
   return mix(1.,lit,smoothstep(.005,.034,min(edge.x,edge.y)));
  }
  void main(){
-  float material=floor(tint.a*255.+.5);
+  float material=mat18;
   vec3 rgb=tint.rgb;
   vec3 eye=street.w>.5?normalize(street.xyz-pos):normalize(vec3(-camera.y*camera.w,camera.x*camera.w,camera.z));
   vec3 cp=cross(dFdx(pos),dFdy(pos));
-  vec3 normal=cp/max(length(cp),.000001);
+  vec3 normal=length(smoothNormal18)>.1?normalize(smoothNormal18):cp/max(length(cp),.000001);
   if(dot(normal,eye)<0.)normal=-normal;
   vec3 light=normalize(vec3(-sunLean,1.));
   float rough=.88,specular=.012,translucent=0.;
   float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
   float microMask=1.-smoothstep(.35,1.45,footprint);
+  // Actual solar elevation is separate from the capped shadow camera.
+  vec3 realSun=length(actualSun18)>.1?normalize(actualSun18):light;
+  float cloudCover=atmosphere18.x,groundFog=atmosphere18.y;
   if(material==15.){
    vec3 ray=normalize(pos-street.xyz);
    float up=clamp(ray.z,0.,1.);
-   vec3 zenith=vec3(.26,.48,.71),horizon=vec3(.73,.81,.83);
-   vec3 sk=mix(horizon,zenith,pow(up,.48));
-   vec2 p=ray.xy/(.19+max(ray.z,0.))*1.55+vec2(stamp*.006,0.);
-   float cloud=noise2(p)*.52+noise2(p*2.4)*.27+noise2(p*5.3)*.14+noise2(p*10.7)*.07;
-   float coverage=smoothstep(.49-wetness*.21,.69-wetness*.12,cloud)*smoothstep(.015,.16,up);
-   sk=mix(sk,mix(vec3(.96,.96,.93),vec3(.53,.59,.64),wetness),coverage*.89);
-   float glint=pow(max(dot(ray,light),0.),90.);
-   sk+=vec3(.32,.23,.12)*glint;
-   result=vec4(sk*daylight,1.);return;
+   vec3 zenith=length(zenith18)>.01?zenith18:vec3(.24,.43,.65),
+        horizon=length(horizon18)>.01?horizon18:vec3(.73,.80,.84);
+   vec3 sk=mix(horizon,zenith,pow(up,.55));
+   // Two layers of advected cloud, with longer wavelengths at the horizon.
+   vec2 p=ray.xy/(.12+max(ray.z,0.))*2.0+vec2(stamp*.0043,stamp*.0012);
+   float c=noise2(p)*.54+noise2(p*2.31)*.27+noise2(p*5.15)*.13+noise2(p*11.6)*.06;
+   float low= .56-cloudCover*.27, coverage=smoothstep(low,low+.17,c)*smoothstep(.0,.10,up);
+   float detailCloud=noise2(p*3.5+vec2(.17,-.31));
+   float litCloud=clamp(.65+.30*detailCloud+.20*dot(ray,realSun),0.,1.);
+   vec3 cloudColor=mix(vec3(.99,.98,.94),vec3(.52,.58,.63),clamp(cloudCover*.86+wetness*.22,0.,1.))*(.86+.14*detailCloud);
+   sk=mix(sk,cloudColor,coverage*.94);
+   float facing=max(dot(ray,realSun),0.);
+   float sunDisk=smoothstep(.99972,.9999,facing)*smoothstep(-.04,.08,realSun.z);
+   float aureole=pow(facing,22.)*.09+pow(facing,300.)*.18;
+   sk+=vec3(1.,.79,.46)*(sunDisk*1.8+aureole)*atmosphere18.w*(1.-coverage*.85);
+   result=vec4(clamp(sk,0.,1.),1.);return;
   }
-  if(material==1.){
+  if(material==16.||material==17.){
+   vec4 a=foliage18(material==16.?7.:8.,leafUV18);
+   if(!textured18||a.a<alphaCut18(leafUV18))discard;
+   float seasonInk18=floor(tint.b*255.+.5),season=floor(seasonInk18/64.),shade=mod(seasonInk18,64.)/63.;
+   rgb=a.rgb*(.72+.73*shade);
+   if(material==16.&&season==2.)rgb=mix(rgb,vec3(rgb.g*1.36,rgb.g*.83,rgb.b*.62),.73);
+   else if(season==0.)rgb*=vec3(1.03,1.10,.89);
+   else if(season==3.)rgb=mix(rgb,vec3(.64,.67,.65),.22);
+   rgb*=1.-.13*wetness;
+   // Thin leaves transmit a fraction of incident light. Turn crossed
+   // foliage plane normals upward a little instead of making dark cards.
+   normal=normalize(normal+vec3(0.,0.,.38));
+   rough=.64-.24*wetness;specular=.025+.055*wetness;translucent=.19;
+  }else if(material==1.){
    vec2 uv=(pos.xy-bounds.xy)/bounds.zw;
    rgb*=texture(earth,uv).rgb;
    // Stable world-space microtexture survives rotation and zoom. Octaves whose
@@ -322,6 +413,17 @@ function gpuRenderer(surface){
    float fine=(noise2(pos.xy*2.2)-.5)*.105*(1.-smoothstep(.24,.68,span));
    // Visible at landscape scale instead of vanishing with grass microdetail.
    float vegetation=smoothstep(-.018,.062,rgb.g-rgb.r);
+   if(textured18){
+    vec3 grass=tile18(0.,pos.xy/32.).rgb;
+    vec3 soilTex=tile18(1.,pos.xy/27.).rgb;
+    vec3 grassMacro=tile18(0.,pos.xy/148.+vec2(.37,.13)).rgb;
+    vec3 fineGrass=texMod18(grass,vec3(.2706,.2824,.1451),.68);
+    vec3 coarseGrass=texMod18(grassMacro,vec3(.2706,.2824,.1451),.32);
+    vec3 dirtTex=texMod18(soilTex,vec3(.459,.392,.325),.86);
+    rgb*=mix(dirtTex,fineGrass*coarseGrass,vegetation);
+    // More neutral naturally worn soil and cooler shade greens.
+    rgb=mix(rgb,rgb*vec3(.88,.92,.97),vegetation*.24);
+   }
    float macro=(noise2(pos.xy*.021)-.5)*.16+(noise2(pos.xy*.007)-.5)*.20;
    rgb*=1.+coarse+turf+fine+macro*(.38+.62*vegetation);
    // Pebbles and worn mineral grains at street scale, in world coordinates.
@@ -370,27 +472,28 @@ function gpuRenderer(surface){
    float knots=noise2(uv*vec2(.21,.085));
    float splits=smoothstep(.17,.34,groove)*smoothstep(.23,.46,knots);
    rgb*=ridges*(1.-.18*wetness)*mix(.79,1.09,splits);
+   if(textured18)rgb*=texMod18(tile18(6.,uv/vec2(16.,38.)).rgb,vec3(.349,.294,.231),.84);
    rgb+=vec3(.022,.03,.014)*smoothstep(.64,.86,knots);
    rough=.9-wetness*.32;specular=.012+wetness*.03;
   }else if(material==6.){
-   rgb*=.86+.24*noise2(pos.xy*.36+pos.z*.19);
+   rgb*=.78+.36*noise2(pos.xy*.36+pos.z*.19);
    rgb+=vec3(.022,.034,.013)*wetness;
    rough=.79-wetness*.4;specular=.021+wetness*.07;translucent=.08;
   }else if(material==3.){
-   float wa=sin(pos.y*.255+stamp*1.75+sin(pos.x*.081)*1.8);
-   float wb=cos(pos.x*.19-stamp*.88+sin(pos.y*.112));
-   float ripples=pow(max(wa*wb,0.),7.);
-   float rippleMask=1.-smoothstep(2.,6.,max(length(dFdx(pos.xy)),length(dFdy(pos.xy))));
-   float flow=noise2(pos.xy*.029+vec2(0.,stamp*.11));
-   rgb*=.87+.25*flow;
-   rgb+=vec3(.35,.48,.46)*ripples*rippleMask;
-   rgb+=vec3(.065,.085,.1)*wetness*noise2(pos.xy*.5+stamp*.8);
-   rgb=mix(rgb,vec3(.40,.58,.63),.12+.10*flow);
-   normal=normalize(vec3(wa*.11,wb*.065,1.));
-   // Fresnel reflection rises at the grazing angle.
-   float fresnel=.035+.85*pow(1.-max(dot(normal,eye),0.),5.);
-   rgb=mix(rgb,vec3(.46,.62,.69),fresnel*.63);
-   rough=.28+.15*wetness;specular=.26;
+   vec2 p=pos.xy;
+   float waveA=sin(dot(p,vec2(.152,.237))+stamp*1.25+noise2(p*.022)*5.);
+   float waveB=sin(dot(p,vec2(-.081,.355))-stamp*.93+noise2(p*.031)*3.);
+   float waveC=sin(dot(p,vec2(.52,-.259))+stamp*1.91);
+   float rippleMask=1.-smoothstep(1.8,8.,footprint);
+   normal=normalize(vec3((waveA*.065+waveC*.026*rippleMask),(waveB*.076+waveC*.031*rippleMask),1.));
+   float flow=noise2(p*.024+vec2(0.,stamp*.035));
+   vec3 deep=vec3(.095,.185,.169),shallow=vec3(.28,.33,.225);
+   vec3 water=mix(deep,shallow,smoothstep(.24,.79,flow)*.34);
+   water=mix(water,rgb*.62,.30);
+   float fresnel=.025+.94*pow(1.-max(dot(normal,eye),0.),5.);
+   vec3 reflected=mix(horizon18,zenith18,clamp(normal.z*.32,0.,1.));
+   rgb=mix(water,reflected,fresnel*.84);
+   rough=.19+.26*wetness;specular=.43;
   }else if(material==7.){
    float hammered=noise2(vec2(pos.x+pos.y*.6,pos.z)*1.28);
    rgb*=mix(1.,.84+.32*hammered,microMask);
@@ -411,6 +514,17 @@ function gpuRenderer(surface){
    // texture slides as buildings or the camera move.
    vec2 uv=abs(normal.z)>.83?pos.xy:vec2(abs(normal.x)>abs(normal.y)?pos.y:pos.x,pos.z);
    float n=noise2(uv*.22),f=noise2(uv*1.85);
+   if(textured18){
+    if(material==11.)rgb*=texMod18(tile18(4.,uv/vec2(26.,68.)).rgb,vec3(.439,.361,.282),.81);
+    else if(material==12.)rgb*=texMod18(tile18(5.,uv/vec2(44.,44.)).rgb,vec3(.753,.686,.580),.73);
+    else if(material==13.)rgb*=texMod18(tile18(2.,uv/vec2(39.,34.)).rgb,vec3(.514,.475,.416),.88);
+    else{
+     vec3 rn=normal.z<0.?-normal:normal;
+     vec2 dir=length(rn.xy)>.01?normalize(rn.xy):vec2(0.,1.);
+     vec2 roofUV=vec2(dot(pos.xy,vec2(dir.y,-dir.x)),dot(pos.xy,dir)*rn.z-pos.z*length(rn.xy));
+     rgb*=texMod18(tile18(3.,roofUV/vec2(25.,21.)).rgb,vec3(.408,.325,.275),.91);
+    }
+   }
    if(material==11.){
     float grain=noise2(uv*vec2(.81,.075)+vec2(noise2(uv*.045)*2.,0.));
     float grain2=noise2(uv*vec2(2.6,.15));
@@ -431,17 +545,17 @@ function gpuRenderer(surface){
     float mortar=min(min(u,1.-u)*1.8,min(v,1.-v));
     float edge=smoothstep(.035,.095,mortar);
     float visible=1.-smoothstep(1.4,4.,footprint);
-    rgb*=mix(1.,mix(.65,.82+.30*key,edge),visible)*(.91+.14*n+(f-.5)*.16*microMask);
+    rgb*=mix(1.,mix(.65,.82+.30*key,edge),visible*(textured18?.24:1.))*(.91+.14*n+(f-.5)*.16*microMask);
     rough=.94;
    }else{
     vec2 slope=length(normal.xy)>.01?normalize(normal.xy):vec2(0.,1.);
     vec2 ridge=vec2(slope.y,-slope.x);
-    vec2 roof=vec2(dot(pos.xy,ridge)/3.8,(pos.z+.16*dot(pos.xy,slope))/2.65);
+    vec2 roof=vec2(dot(pos.xy,ridge)/3.8,(dot(pos.xy,slope)*abs(normal.z)-pos.z*length(normal.xy))/2.65);
     float row=floor(roof.y),u=fract(roof.x+mod(row,2.)*.5),v=fract(roof.y);
     float edge= smoothstep(.0,.08,min(u,1.-u))*smoothstep(.0,.17,v);
     float key=hash2(vec2(floor(roof.x+mod(row,2.)*.5),row));
     float show=1.-smoothstep(1.,2.9,footprint);
-    rgb*=mix(1.,(.63+.38*key)*(.62+.38*edge),show)*(.71+.38*n+(f-.5)*.09*microMask);
+    rgb*=mix(1.,(.63+.38*key)*(.62+.38*edge),show*(textured18?.20:1.))*(.71+.38*n+(f-.5)*.09*microMask);
     rough=.82-.25*wetness;
    }
    // Bump perturbation for exposed micro-relief at near camera distances.
@@ -454,6 +568,23 @@ function gpuRenderer(surface){
     normal=normalize(normal+(tangent*bump.x+bitangent*bump.y)*relief*microMask);
    }
    rgb*=1.-wetness*.12;
+  }else if(material==18.){
+   vec2 uv=abs(normal.z)>.6?pos.xy:vec2(abs(normal.x)>abs(normal.y)?pos.y:pos.x,pos.z);
+   float fractal=noise2(uv*.10)*.6+noise2(uv*.62)*.3+noise2(uv*2.)*.1;
+   // Reuse irregular mineral detail only at high frequency; no artificial
+   // masonry courses on geological outcrops.
+   if(textured18)rgb*=texMod18(tile18(1.,uv/vec2(12.,19.)).rgb,vec3(.459,.392,.325),.40);
+   rgb*=.76+.46*fractal;
+   float moss=smoothstep(.45,.78,noise2(pos.xy*.052+pos.z*.047))*smoothstep(.2,.85,normal.z);
+   rgb=mix(rgb,rgb*vec3(.83,1.03,.68),moss*.7);
+   rough=.94-.27*wetness;specular=.018+.03*wetness;
+  }else if(material==19.){
+   vec2 slope=length(normal.xy)>.01?normalize(normal.xy):vec2(0.,1.);
+   vec2 roof=vec2(dot(pos.xy,vec2(slope.y,-slope.x)),dot(pos.xy,slope)*abs(normal.z)-pos.z*length(normal.xy));
+   float reed=noise2(roof*vec2(1.8,.052)),surfacePatch18=noise2(roof*.075);
+   rgb*=.69+.37*reed+.25*surfacePatch18;
+   if(textured18)rgb*=texMod18(tile18(4.,roof/vec2(29.,72.)).rgb,vec3(.439,.361,.282),.40);
+   rough=.94-.17*wetness;
   }else if(material==0.){
    // Subtle general mesh patina. Do not wash flat-dyed geometry with high
    // contrast noise; material tags provide more specific surface treatments.
@@ -464,28 +595,37 @@ function gpuRenderer(surface){
   if(material!=2.){
    float lit=shadowFactor();
    float diffuse=max(0.,dot(normal,light));
-   float skyAccess=.69+.31*max(normal.z,0.);
-   // Evaluate illumination in approximate linear light, then convert back
-   // to display RGB. Cool hemispherical bounce plus warm directional sun
-   // gives exposed masonry depth rather than multiplying a baked grey tint.
-   vec3 ambient=vec3(.20,.275,.36)*skyAccess;
-   vec3 direct=vec3(1.04,.955,.82)*(.22+diffuse*.75)*mix(1.,lit,shadowPower);
-   vec3 lightEnergy=ambient+direct*shadowPower;
-   // Preserve ambient night readability while keeping specular energy low.
-   lightEnergy+=vec3(.16)*(1.-shadowPower);
+   float skyAccess=.52+.48*max(normal.z,0.);
+   float skyEnergy=skyFill18>.01?skyFill18:.38;
+   float solar=atmosphere18.w>0.?atmosphere18.w:shadowPower;
+   vec3 ambient=mix(vec3(.75,.84,1.0),vec3(.92,.94,.98),cloudCover)*skyEnergy*skyAccess;
+   ambient+=vec3(.090,.079,.057)*(1.-max(normal.z,0.))*(.45+.55*solar);
+   float sunlight=solar*mix(1.,lit,clamp(shadowPower*.98,0.,1.));
+   sunlight*=mix(1.,.78+.22*smoothstep(.34,.70,noise2(pos.xy*.002+vec2(stamp*.001,stamp*.0004))),cloudCover);
+   float warm=1.-smoothstep(.08,.6,realSun.z);
+   vec3 directTint=mix(vec3(1.14,1.04,.86),vec3(1.30,.83,.52),warm);
+   vec3 direct=directTint*(.075+diffuse*.96)*sunlight;
    vec3 halfway=normalize(eye+light);
-   float highlight=pow(max(0.,dot(normal,halfway)),mix(60.,10.,rough));
-   vec3 linear=max(vec3(0.),rgb*rgb)*lightEnergy;
-   linear+=vec3(1.,.91,.76)*highlight*specular*diffuse*lit*shadowPower;
-   // Thin leaves transmit a little warm light at oblique/backlit angles.
-   linear+=rgb*rgb*vec3(.93,1.04,.32)*translucent*(1.-diffuse)*lit*shadowPower;
-   rgb=sqrt(max(vec3(0.),linear))*daylight;
+   float highlight=pow(max(0.,dot(normal,halfway)),mix(86.,9.,rough));
+   vec3 linear=max(vec3(0.),rgb*rgb)*(ambient+direct);
+   linear+=directTint*highlight*specular*diffuse*lit*solar;
+   linear+=rgb*rgb*vec3(.92,1.05,.43)*translucent*(1.-diffuse)*lit*solar;
+   // Soft film shoulder protects the highlights, keeping material colour
+   // under changing daylight rather than clipping all bright white walls.
+   linear=linear/(1.+max(vec3(0.),linear-.65)*.29);
+   rgb=sqrt(max(vec3(0.),linear));
+   rgb*=mix(vec3(1.),daylight,.30);
    if(material==0.)rgb*=1.-.11*wetness;
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
-  rgb=rgb*vec3(1.02,1.,.96)+.010*(grain-.5);
-  float haze=street.w>.5?clamp(1.-exp(-length(pos-street.xyz)*(.000068+.00027*mist)),0.,.78):clamp((.14-.12*distanceY)*mist,0.,.62);
-  rgb=mix(rgb,vec3(.73,.80,.83)*(.75+.25*daylight),haze);
+  rgb=rgb*vec3(1.015,1.,.978)+.004*(grain-.5);
+  float dist=street.w>.5?length(pos-street.xyz):max(0.,350.-distanceY*270.);
+  float aerosol=atmosphere18.z>.000001?atmosphere18.z:.00012+.00025*mist;
+  float airDensity=.45+.55*exp(-max(pos.z,0.)*.0055);
+  float haze=clamp(1.-exp(-dist*aerosol*airDensity),0.,.90);
+  if(street.w<.5)haze*=.28+.32*groundFog;
+  vec3 fogColor=length(horizon18)>.01?horizon18:vec3(.68,.77,.82)*(.72+.28*daylight);
+  rgb=sqrt(mix(max(vec3(0.),rgb*rgb),fogColor*fogColor,haze));
   result=vec4(clamp(rgb,0.,1.),1.);
  }`);
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -501,25 +641,34 @@ function gpuRenderer(surface){
   return vec3(instancePose.x+vertex.x*instanceTurn.x-vertex.y*instanceTurn.y,
     instancePose.y+vertex.x*instanceTurn.y+vertex.y*instanceTurn.x,instancePose.z+vertex.z*instancePose.w);
  }
- uniform vec3 center;uniform float extent;uniform vec2 sunLean;flat out float material;
+ uniform vec3 center;uniform float extent;uniform vec2 sunLean;flat out float material;out vec2 leafUV18;
  void main(){
   vec3 p=instancePosition17();vec3 d=p-center;
   gl_Position=vec4((d.xy+sunLean*d.z)/extent,-d.z/2048.,1.);
-  material=floor(col.a*255.+.5);
+  material=floor(col.a*255.+.5);leafUV18=col.rg;
  }`,shadowProgram);
  shader(gl.FRAGMENT_SHADER,`
- flat in float material;
- void main(){if(material==2.||material==3.||material==6.||material==15.)discard;}
+ flat in float material;in vec2 leafUV18;
+ uniform sampler2D materialAtlas18;uniform bool textured18;
+ void main(){
+  if(material==2.||material==3.||material==6.||material==15.)discard;
+  if(material==16.||material==17.){
+   float id=material==16.?7.:8.;
+   vec2 uv=(vec2(mod(id,3.),floor(id/3.))+.015625+leafUV18*.96875)/3.;
+   float span=max(length(dFdx(leafUV18)),length(dFdy(leafUV18)));
+   if(!textured18||texture(materialAtlas18,uv).a<mix(.36,.24,smoothstep(.018,.14,span)))discard;
+  }
+ }
  `,shadowProgram);
  gl.linkProgram(shadowProgram);if(!gl.getProgramParameter(shadowProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shadowProgram));
  const shadowCenter=gl.getUniformLocation(shadowProgram,'center'),shadowSpan=gl.getUniformLocation(shadowProgram,'extent'),shadowLean=gl.getUniformLocation(shadowProgram,'sunLean');
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
  const uniform=k=>gl.getUniformLocation(program,k),vbo=gl.createBuffer(),loc={};
- for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower','street','lens'])loc[key]=uniform(key);
+ for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower','street','lens','atmosphere18','actualSun18','horizon18','zenith18','skyFill18','textured18'])loc[key]=uniform(key);
  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
- const map=gl.createTexture(),depth=gl.createTexture(),fb=gl.createFramebuffer();
+ const map=gl.createTexture(),depth=gl.createTexture(),materials18=gl.createTexture(),fb=gl.createFramebuffer();
  const cap=gl.getParameter(gl.MAX_TEXTURE_SIZE),rb=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
  let S=Math.min(2048,cap);
  function tex(t,filter){
@@ -537,6 +686,20 @@ function gpuRenderer(surface){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  gl.uniform1i(uniform('depthMap'),1);gl.uniform1i(uniform('earth'),0);
  tex(map,gl.LINEAR);
+ gl.uniform1i(uniform('materialAtlas18'),2);
+ gl.useProgram(shadowProgram);gl.uniform1i(gl.getUniformLocation(shadowProgram,'materialAtlas18'),2);
+ const shadowTex18=gl.getUniformLocation(shadowProgram,'textured18');
+ gl.useProgram(program);
+ // Atlas is local and optional. If decoding fails the original shaders
+ // and solid crown meshes are retained instead of leaving holes in trees.
+ let textureReady18=false,decoded18=null;
+ if(typeof Image==='function'){
+  const image=new Image();image.onload=()=>{if(image.width===1536&&image.height===1536)decoded18=image};
+  image.src='material18.webp?v=18';
+ }
+ gl.activeTexture(gl.TEXTURE2);tex(materials18,gl.LINEAR);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([120,120,120,255]));
+ gl.activeTexture(gl.TEXTURE0);
  // Geometry templates are stored in GPU buffers once; only six floats per
  // visible soldier/tree update each frame. A memory/entry cap bounds residency.
  const instanceVbo17=gl.createBuffer(),resident17=new Map();let residentBytes17=0;
@@ -569,8 +732,19 @@ function gpuRenderer(surface){
  const fullQuality=profile==='high',lowQuality=profile==='performance',limitQuality=lowQuality?.76:mobile?.86:1;
  let last=-1,fit=null,quality=fullQuality?1:lowQuality?.70:mobile?.72:1,lastFrame=0,slow=0,fast=0,bufferIndex=0;
  const slots=[{vbo,allocated:0},{vbo:gl.createBuffer(),allocated:0}];
- view3.directLighting15=true;view3.gpuInstances17=true;
+ view3.directLighting15=true;view3.gpuInstances17=true;view3.smoothActors18=true;
  return function render(data,land,version){
+  if(decoded18&&!textureReady18){
+   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,materials18);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,decoded18);gl.generateMipmap(gl.TEXTURE_2D);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);
+   const ext=gl.getExtension('EXT_texture_filter_anisotropic');
+   if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+   textureReady18=true;view3.cutout18=true;view3.texture18=true;decoded18=null;
+  }
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,materials18);
+  gl.useProgram(program);gl.uniform1i(loc.textured18,textureReady18?1:0);
   const stamp=performance.now(),interval=lastFrame?stamp-lastFrame:16.7;lastFrame=stamp;
   // Native HD is preferred; sustained slow frame delivery chooses a stable
   // lower render target, leaving the HUD sharp at its original resolution.
@@ -619,6 +793,12 @@ function gpuRenderer(surface){
   gl.uniform1f(loc.shadowPower,shadowStrength());
   gl.uniform2f(loc.sunLean,...sun);
   gl.uniform3f(loc.daylight,...lightTint());
+  const atmosphere=typeof sky!=='undefined'?sky:{};
+  gl.uniform4f(loc.atmosphere18,atmosphere.cloud??.22,atmosphere.fog??0,atmosphere.aerosol??.00014,atmosphere.direct??shadowStrength());
+  gl.uniform3f(loc.actualSun18,...(atmosphere.actualSun||[-sun[0],-sun[1],1]));
+  gl.uniform3f(loc.horizon18,...(atmosphere.horizon||[.70,.79,.85]));
+  gl.uniform3f(loc.zenith18,...(atmosphere.zenith||[.27,.47,.70]));
+  gl.uniform1f(loc.skyFill18,atmosphere.skyFill??.39);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
   const wantedShadow=Math.min(cap,!fullQuality&&(quality<.74||mobile)?1024:2048);
   if(wantedShadow!==S){
@@ -626,7 +806,7 @@ function gpuRenderer(surface){
   }
   gl.bindTexture(gl.TEXTURE_2D,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(shadowProgram);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
+  gl.useProgram(shadowProgram);gl.uniform1i(shadowTex18,textureReady18?1:0);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
   const first=Math.min(data.length/4,view3.shadowFirst15||0);
   const groups17=M.groups17();
   gl.uniform1i(groupShadow17,0);gl.drawArrays(gl.TRIANGLES,first,data.length/4-first);
@@ -823,6 +1003,6 @@ function initRenderer(){
  let make=()=>{const node=document.createElement('canvas');node.id='landscape3D';node.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';canvas.before(node);return node};
  let surface=make();
  try{render3=gpuRenderer(surface)}catch(e){console.warn('Graphics fallback',e)}
- if(!render3){surface.remove();surface=make();render3=softRenderer(surface);view3.software=true;view3.directLighting15=false;view3.gpuInstances17=false}
- else surface.addEventListener('webglcontextlost',e=>{e.preventDefault();surface.remove();render3=softRenderer(make());view3.software=true;view3.directLighting15=false;view3.gpuInstances17=false})
+ if(!render3){surface.remove();surface=make();render3=softRenderer(surface);view3.software=true;view3.directLighting15=false;view3.gpuInstances17=false;view3.cutout18=false;view3.texture18=false;view3.smoothActors18=false}
+ else surface.addEventListener('webglcontextlost',e=>{e.preventDefault();surface.remove();render3=softRenderer(make());view3.software=true;view3.directLighting15=false;view3.gpuInstances17=false;view3.cutout18=false;view3.texture18=false;view3.smoothActors18=false})
 }

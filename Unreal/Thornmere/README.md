@@ -1,6 +1,16 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=17) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=17) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=17) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=17)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=18) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=18) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=18) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=18)
+
+## V18 · Living Earth
+- Original 1536×1536 photo-style material atlas for grass, gravel roads, weathered oak, plaster, masonry, clay shingles, bark, oak foliage and pine needles. The GPU renders the atlas with mipmaps and anisotropic filtering; the original geometry renderer remains the offline fallback.
+- Real leaf silhouettes are alpha-clipped in both lighting and shadow passes. Branches and woodland assets use multiple LODs and instanced meshes. Meadow clumps sway in coherent gusts with a bounded geometry budget, and the original collision/road layout stays intact.
+- Varied original medieval house silhouettes, jetty overhangs, masonry, thatch, window recesses and gatehouses. Cached complete buildings reduce repeated mesh generation. Characters have improved gait, original clothing, armor and smooth vertex-normal shading.
+- Daylight follows the existing US time toggle, with cloud attenuation, solar direction, distance fog, wet materials, true world-space precipitation and shelter-aware rain effects. Use **US time** to switch to always-day lighting for a clear view at night.
+- Rendering changes only: the co-op and PvP protocol remains version 17 compatible; fresh menu and shared quick-room links load V18. Campaign saves and road construction are unchanged.
+- The original Meshy T2.5 cottage concept was generated with 5 existing free credits; it was not downloaded or redistributed because the task did not offer a downloadable file. The shipped houses, actors, foliage, texture atlas and animations are independently generated or built for Thornmere. No paid assets were purchased.
+- Research for future physics work: [Awesome Game Physics](https://github.com/awelist/awesome-game-physics) is a catalog of libraries, references and simulation approaches; it is not a dependency. Any future library will be reviewed for browser performance, multiplayer determinism and its license before adoption.
+- This is a real browser-rendered asset and lighting upgrade, not a claim of native AAA photorealism. Hardware FPS depends on GPU, resolution, zoom and scene complexity.
 
 ## V17 · The Iron Roads
 - No automatic roads: only roads you plan and complete become visible travel routes. Villagers choose faster connected roads using weighted pathfinding; without roads they walk off-road at 73% base speed. Road ends and plots snap to four access points, including quarter-turn rotation. Construction, upgrades and removal refresh routes.
@@ -26,7 +36,7 @@
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=17&online=coop) · [**PvP V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=17&online=pvp)
+[**Co-op V18**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=18&online=coop) · [**PvP V18**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=18&online=pvp)
 
 ## V14 · Foundations and Frontiers
 

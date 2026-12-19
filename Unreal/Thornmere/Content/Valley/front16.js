@@ -15,7 +15,7 @@ $('settingsButton').onclick=()=>show16('settingsMenu');
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{show16('homeMenu');drawCrest13($('menuCrest'),house16)});
 document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{
  if(saved16?.realm&&!confirm('Begin a fresh dynasty? The current autosave and spring checkpoint will be replaced.'))return;
- location.href='./?mode=realm&v=17&start='+b.dataset.start
+ location.href='./?mode=realm&v=18&start='+b.dataset.start
 });
 const form16=$('identityForm');
 for(const [key,options] of Object.entries({crest:crestIcons13,outfit:lordOutfits13,skin:skinTones13,hair:['Brown','Black','Fair','Red','Grey','White','Shaved']})){
