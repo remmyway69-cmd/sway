@@ -28,6 +28,7 @@ if(typeof globalThis!=='undefined')globalThis.thornmereAdditionalPosts=newLandma
 // angle. The landmark remains at its immutable coordinate in every campaign.
 const pointColors={stone:0x998d79,shade:0x5b564d,light:0xc6b8a1,moss:0x657747,wood:0x76503a,roof:0x574031,iron:0x444749,gold:0xd7c38a,cloth:0x8b4d38};
 function landmark3D(p,z,d,t,claimed=false){
+ if(p.kind==='cave'&&typeof drawCave12==='function'){drawCave12(p,z,d,t,claimed);return}
  const C=pointColors,high=d===2,seed=p.id*137.13,theta=Math.round(p.id%4)*Math.PI*.5;
  const scale=1.45,rot=theta,base=(x=0,y=0,Z=0,r=rot)=>M.base(p.x+x,p.y+y,z+Z*scale,r,scale);
  base();
@@ -198,7 +199,7 @@ function landmark3D(p,z,d,t,claimed=false){
 function points3D(){
  const posts=typeof farPosts!=='undefined'?farPosts:[];
  let detail=zoom<.82?0:zoom<2.05?1:2;
- for(let p of posts)if(p.id>=12&&onScene(p.x,p.y,105)){
+ for(let p of posts)if(p.id>=12&&onScene(p.x,p.y,p.kind==='cave'?230:105)){
   landmark3D(p,groundZ(p.x,p.y),detail,typeof sky!=='undefined'?sky.t:animClock,s.hero?.visited?.includes(p.id))
  }
 }

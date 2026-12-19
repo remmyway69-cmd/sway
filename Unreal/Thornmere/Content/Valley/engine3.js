@@ -108,7 +108,8 @@ const M=(()=>{
  return {base,box,rod,gem,face,tri,begin(){base();len=0},data:()=>buf.subarray(0,len),count:()=>len/12}
 })();
 
-// Material byte: 0 mesh, 1 terrain, 2 emissive, 3 water, 4 foliage, 5 bark, 6 grass.
+// Material byte: 0 mesh, 1 terrain, 2 emissive, 3 water, 4 foliage, 5 bark, 6 grass,
+// 7 metal, 8 textile, 9 leather, 10 skin.
 // A normalized byte attribute preserves true RGB color in WebGL. The shader
 // expands only the fourth component back to its integer material identifier.
 function gpuRenderer(surface){
@@ -136,7 +137,7 @@ function gpuRenderer(surface){
  flat in vec4 tint;in vec3 sun;in vec3 pos;in float distanceY;
  uniform float stamp;uniform float mist;uniform float wetness;uniform float shadowPower;
  uniform sampler2D earth;uniform highp sampler2DShadow depthMap;
- uniform vec4 bounds;uniform vec3 daylight;
+ uniform vec4 bounds;uniform vec3 daylight;uniform vec4 camera;uniform vec2 sunLean;
  out vec4 result;
  float hash2(vec2 p){
   vec3 q=fract(vec3(p.xyx)*.1031);
@@ -159,12 +160,28 @@ function gpuRenderer(surface){
     texture(depthMap,q+vec3(unit*vec2(.88,-.88),0.))+
     texture(depthMap,q+vec3(unit*vec2(-.88,.88),0.))+
     texture(depthMap,q+vec3(unit*vec2(.88,.88),0.)));
+  // Only mixed-depth penumbras need the additional wide taps.
+  if(lit>.02&&lit<.98){
+   float wide=.25*(texture(depthMap,q+vec3(2.1*unit.x,0.,0.))+
+    texture(depthMap,q+vec3(-2.1*unit.x,0.,0.))+
+    texture(depthMap,q+vec3(0.,2.1*unit.y,0.))+
+    texture(depthMap,q+vec3(0.,-2.1*unit.y,0.)));
+   lit=mix(lit,wide,.28);
+  }
   vec2 edge=min(sun.xy,1.-sun.xy);
   return mix(1.,lit,smoothstep(.005,.034,min(edge.x,edge.y)));
  }
  void main(){
   float material=floor(tint.a*255.+.5);
   vec3 rgb=tint.rgb;
+  vec3 eye=normalize(vec3(-camera.y*camera.w,camera.x*camera.w,camera.z));
+  vec3 cp=cross(dFdx(pos),dFdy(pos));
+  vec3 normal=cp/max(length(cp),.000001);
+  if(dot(normal,eye)<0.)normal=-normal;
+  vec3 light=normalize(vec3(-sunLean,1.));
+  float rough=.88,specular=.012,translucent=0.;
+  float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
+  float microMask=1.-smoothstep(.35,1.45,footprint);
   if(material==1.){
    vec2 uv=(pos.xy-bounds.xy)/bounds.zw;
    rgb*=texture(earth,uv).rgb;
@@ -175,12 +192,16 @@ function gpuRenderer(surface){
    float turf=(noise2(pos.xy*.72)-.5)*.13*(1.-smoothstep(.7,2.3,span));
    float fine=(noise2(pos.xy*2.2)-.5)*.105*(1.-smoothstep(.24,.68,span));
    rgb*=1.+coarse+turf+fine;
-   float roughness=noise2(pos.xy*.50);
-   rgb+=vec3(.021,.018,.012)*roughness*(1.-smoothstep(.7,2.1,span));
+   float soil=noise2(pos.xy*.50);
+   rgb+=vec3(.021,.018,.012)*soil*(1.-smoothstep(.7,2.1,span));
    // Shallow, irregular saturated soil patches and sky reflections in rain.
    float puddle=smoothstep(.51,.79,noise2(pos.xy*.075))*wetness;
    rgb*=1.-.23*wetness-.10*puddle;
    rgb=mix(rgb,vec3(.38,.47,.49),puddle*.20);
+   rough=.85-.64*puddle;specular=.012+.16*puddle;
+   // Low amplitude height-field relief is derived in metres, not screen space.
+   vec2 bump=vec2(noise2(pos.xy*.5+vec2(.28,0.))-soil,noise2(pos.xy*.5+vec2(0.,.28))-soil);
+   normal=normalize(normal+vec3(bump*.22*microMask,0.));
   }else if(material==4.){
    // Layered mottled foliage with individual leaflet-shaped flecks. The grain
    // follows the world rather than the camera, and fades in distant canopies.
@@ -190,9 +211,13 @@ function gpuRenderer(surface){
    float leaves=noise2(uv*vec2(1.08,.74));
    float leafmask=1.-smoothstep(.7,2.4,span);
    float fleck=smoothstep(.46,.80,leaves)*leafmask;
-   rgb*=.78+.37*cluster+.31*fleck;
+   float broad=noise2(uv*.071);
+   rgb*=.73+.31*cluster+.29*fleck+.24*broad;
+   rgb=mix(rgb,rgb*vec3(1.12,1.01,.82),smoothstep(.46,.86,broad)*.3);
    rgb+=vec3(.045,.056,.013)*fleck*(1.+wetness*.45);
    rgb*=1.-.12*wetness;
+   rough=.72-wetness*.31;specular=.035+.055*wetness;
+   translucent=.075+.07*leafmask;
   }else if(material==5.){
    // Weathered longitudinal bark ridges and fine breaks in the grooves.
    vec2 uv=vec2(pos.x*.8+pos.y*.76,pos.z);
@@ -200,10 +225,15 @@ function gpuRenderer(surface){
    float groove=noise2(uv*vec2(1.2,.071));
    float crack=smoothstep(.27,.61,groove);
    float ridges=mix(.93,.73+.37*crack,1.-smoothstep(.85,3.2,span));
-   rgb*=ridges*(1.-.18*wetness);
+   float knots=noise2(uv*vec2(.21,.085));
+   float splits=smoothstep(.17,.34,groove)*smoothstep(.23,.46,knots);
+   rgb*=ridges*(1.-.18*wetness)*mix(.79,1.09,splits);
+   rgb+=vec3(.022,.03,.014)*smoothstep(.64,.86,knots);
+   rough=.9-wetness*.32;specular=.012+wetness*.03;
   }else if(material==6.){
    rgb*=.86+.24*noise2(pos.xy*.36+pos.z*.19);
    rgb+=vec3(.022,.034,.013)*wetness;
+   rough=.79-wetness*.4;specular=.021+wetness*.07;translucent=.08;
   }else if(material==3.){
    float wa=sin(pos.y*.255+stamp*1.75+sin(pos.x*.081)*1.8);
    float wb=cos(pos.x*.19-stamp*.88+sin(pos.y*.112));
@@ -214,10 +244,44 @@ function gpuRenderer(surface){
    rgb+=vec3(.35,.48,.46)*ripples*rippleMask;
    rgb+=vec3(.065,.085,.1)*wetness*noise2(pos.xy*.5+stamp*.8);
    rgb=mix(rgb,vec3(.40,.58,.63),.12+.10*flow);
+   normal=normalize(vec3(wa*.11,wb*.065,1.));
+   // Fresnel reflection rises at the grazing angle.
+   float fresnel=.035+.85*pow(1.-max(dot(normal,eye),0.),5.);
+   rgb=mix(rgb,vec3(.46,.62,.69),fresnel*.63);
+   rough=.28+.15*wetness;specular=.26;
+  }else if(material==7.){
+   float hammered=noise2(vec2(pos.x+pos.y*.6,pos.z)*1.28);
+   rgb*=mix(1.,.84+.32*hammered,microMask);
+   rough=.3;specular=.28;
+  }else if(material==8.){
+   vec2 uv=vec2(pos.x+pos.y*.64,pos.z-pos.x*.39);
+   float weave=.5+.5*sin(uv.x*7.6)*sin(uv.y*9.1);
+   rgb*=1.+.14*(weave-.5)*microMask;
+   rough=.93;specular=.009;
+  }else if(material==9.){
+   float grain=noise2(vec2(pos.x+pos.y*.42,pos.z)*2.2);
+   rgb*=1.+.19*(grain-.5)*microMask;
+   rough=.63-.20*wetness;specular=.038;
+  }else if(material==10.){
+   rough=.72;specular=.033;translucent=.025;
+  }else if(material==0.){
+   // Subtle general mesh patina. Do not wash flat-dyed geometry with high
+   // contrast noise; material tags provide more specific surface treatments.
+   float patina=noise2(vec2(pos.x+pos.y*.61,pos.z+pos.y*.17)*.41);
+   rgb*=.94+.12*patina;
+   rough=.82-.24*wetness;specular=.016+.018*wetness;
   }
   if(material!=2.){
    float lit=shadowFactor();
-   rgb*=mix(vec3(1.)-vec3(.47,.40,.28)*shadowPower,vec3(1.),lit);
+   float diffuse=max(0.,dot(normal,light));
+   float skyAccess=.86+.14*max(normal.z,0.);
+   vec3 ambient=vec3(.48,.59,.71)*skyAccess;
+   rgb*=mix(mix(vec3(1.),ambient,shadowPower),vec3(1.),lit);
+   vec3 halfway=normalize(eye+light);
+   float highlight=pow(max(0.,dot(normal,halfway)),mix(58.,9.,rough));
+   rgb+=vec3(1.,.88,.69)*highlight*specular*diffuse*lit*shadowPower;
+   // Thin leaves transmit a little warm light at oblique/backlit angles.
+   rgb+=rgb*vec3(.93,1.04,.32)*translucent*(1.-diffuse)*lit*shadowPower;
    rgb*=daylight;
    if(material==0.)rgb*=1.-.11*wetness;
   }
@@ -433,6 +497,15 @@ function softRenderer(surface){
      const wa=Math.sin((cam.y+py)*.255+stamp*1.75)*Math.cos((cam.x+px)*.19-stamp*.88);
      const shine=wa>.61?(wa-.61)*(wa-.61)*180:0;
      r+=shine*.8;g+=shine;b+=shine*.92
+    }else if(mat>=7&&mat<=10){
+     // Preserve actor material separation on the software path with stable
+     // world-position grain. Metals and skin are intentionally smoother.
+     const x=((cam.x+px)*2.2)|0,y=((cam.y+py+z0)*2.1)|0;
+     const seed=(Math.imul(x+397,374761393)^Math.imul(y+719,668265263))>>>0;
+     const m=(seed%101)/100-.5;
+     const grain=mat===7?.06:mat===8?.16:mat===9?.18:.025;
+     const q=(1+m*grain)*(1-.09*wet);
+     r*=q;g*=q;b*=q
     }else if(wet){r*=1-.11*wet;g*=1-.11*wet;b*=1-.11*wet}
     pixels[idx]=0xff000000|(Math.min(255,r*tint[0]*(1-.47*shadow))|0)|((Math.min(255,g*tint[1]*(1-.40*shadow))|0)<<8)|((Math.min(255,b*tint[2]*(1-.28*shadow))|0)<<16)
    }

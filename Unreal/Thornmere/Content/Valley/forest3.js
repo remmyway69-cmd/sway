@@ -19,8 +19,19 @@ const woodland3=(()=>{
   const pine=o.tree===14,seed=Math.imul(Math.round(o.x*31+o.y*131),2654435761)>>>0;
   const u=(seed&255)/255,v=((seed>>>8)&255)/255,w=((seed>>>16)&255)/255;
   const q=season(s),winter=q===3;
-  const colors=pine?conifers[q]:leaves[q][u<.36?0:u<.69?1:u<.94?2:3];
-  const height=o.s*.67,spread=(pine?.214:.277)*(.82+.35*v),high=detail===2,far=typeof zoom==="number"&&(zoom<.74||(typeof view3!=="undefined"&&view3.software&&zoom<1.55));
+  // Species variation is deterministic, so a tree retains its identity
+  // across camera LOD changes, seasons, reloads and multiplayer sessions.
+  const tall=!pine&&(o.tree===16||w>.72),birch=tall&&u<.43;
+  const fir=pine&&v>.57;
+  const baseColors=pine?conifers[q]:leaves[q][u<.36?0:u<.69?1:u<.94?2:3];
+  function tone(c,f,r,g,b){
+   return (Math.min(255,Math.max(0,((c>>>16)&255)*f+r))|0)<<16 |
+    (Math.min(255,Math.max(0,((c>>>8)&255)*f+g))|0)<<8 |
+    (Math.min(255,Math.max(0,(c&255)*f+b))|0)
+  }
+  const colors=baseColors.map((c,i)=>tone(c,.93+.14*w,birch?7:(u-.5)*10,fir?1:(v-.5)*8,pine?5:(w-.5)*10));
+  const hscale=tall?1.14:fir?1.11:.96+.095*w;
+  const height=o.s*.67,spread=(pine?.214:tall?.223:.291)*(.81+.37*v)*(fir?.85:1),high=detail===2,far=typeof zoom==="number"&&(zoom<.74||(typeof view3!=="undefined"&&view3.software&&zoom<1.55));
   // Local X is aligned with the fall vector only when the tree is cut.
   M.base(o.x,o.y,z,fall?dir:0,height);
   const climate=typeof sky!=='undefined'&&typeof windAt==='function';
@@ -29,12 +40,13 @@ const woodland3=(()=>{
   const vx=climate?sky.dx:1,vy=climate?sky.dy:.23;
   const a=Math.max(0,Math.min(1,fall)),tilt=(pine?1.408:1.332)*a;
   const co=Math.cos(tilt),si=Math.sin(tilt);
-  const bark=seed%3===0?0x674330:seed%3===1?0x503428:0x654838;
+  const bark=birch?0xa4a294:fir?0x635043:seed%3===0?0x6b4d35:seed%3===1?0x514136:0x675344;
   // Bend the rooted trunk smoothly, with a separate leaf-level flutter.
   function pt(x,y,h,leaf=false){
    const flex=h*h*(1-a),fl=leaf?(x*2+y+h)*flutter*(1-a):0;
    x+=flex*(wind*vx+(u-.5)*.082)+fl;
    y+=flex*(wind*vy+(w-.5)*.055)-fl*.65;
+   h*=hscale;
    return [co*x+si*h,y,Math.max(-.016,h*co-x*si)]
   }
   const leafFace=(A,B,C,color)=>M.face(A,B,C,color,4);
@@ -47,9 +59,10 @@ const woodland3=(()=>{
    let prev,prevMid;
    for(let i=0;i<=sides;i++){
     const j=i%sides,cs=ring[j][0],sn=ring[j][1];
-    const radial=r*(.755+.35*((j*43+seed)%31)/30);
+    const radial=r*(.67+.43*((j*43+seed)%31)/30);
+    const lobe=(fir?.08:.19)*r*Math.sin(j*2.391+spin);
     const dx=radial*(cs*c-sn*d),dy=radial*(cs*d+sn*c);
-    let p=pt(x+dx,y+dy,h+(j%2?.126:-.17)*r,true);
+    let p=pt(x+dx,y+dy,h+(j%2?.126:-.17)*r+lobe,true);
     let mid=pt(x+dx*.57,y+dy*.57,h+top*.45+(j%2?.12:-.05)*r,true);
     if(i){
      if(far)leafFace(prev,p,peak,(i+seed)%5?highlight:side);
@@ -70,7 +83,7 @@ const woodland3=(()=>{
    for(let level=0;level<3;level++){
     const f=[.54,1,.69][level],dz=[-.64,.04,.66][level];
     rows.push(ring.map(([cs,sn],i)=>{
-     let variation=.79+.38*((i*37+seed+Math.floor(spin*50)+level*13)%53)/52;
+     let variation=.74+.45*((i*37+seed+Math.floor(spin*50)+level*13)%53)/52;
      let a=cs*c-sn*d,b=cs*d+sn*c;
      return pt(x+a*r*f*variation,y+b*ry*f*variation,h+rh*(dz+.19*Math.sin(i*4.71+phase+level)),true)
     }))
@@ -105,6 +118,28 @@ const woodland3=(()=>{
   else{
    barkRod(low,lower,pine?.037:.053,bark,pine?.030:.036,detail?7:5);
    barkRod(lower,fork,pine?.03:.036,bark,.023,detail?6:4)
+  }
+  if(high){
+   // Detached branch scars and irregular, ring-like birch markings.
+   // These are real geometry following the trunk bend rather than decals
+   // that float as the camera rotates or a tree is cut.
+   const rr=pine?.038:.05,n=birch?6:3;
+   for(let i=0;i<n;i++){
+    const h=.075+.073*i,a=phase+i*2.399+(seed%5)*.2,r=rr*(1-h*.95);
+    const cx=Math.cos(a),cy=Math.sin(a);
+    if(birch){
+     const spread=.52+(i%3)*.30,band=.008+(i%2)*.006;
+     let A=pt(Math.cos(a-spread)*r,Math.sin(a-spread)*r,h-band);
+     let B=pt(cx*r*1.05,cy*r*1.05,h-band*.55);
+     let C=pt(cx*r*1.05,cy*r*1.05,h+band);
+     let D=pt(Math.cos(a-spread)*r,Math.sin(a-spread)*r,h+band*.35);
+     M.face(A,B,C,0x45433b,5);M.face(A,C,D,0x59534b,5)
+    }else{
+     const root=pt(cx*r*.69,cy*r*.69,h),end=pt(cx*r*1.28,cy*r*1.28,h+.038);
+     barkRod(root,end,.012,bark,.006,4);
+     barkRod(end,pt(cx*r*1.30,cy*r*1.30,h+.039),.007,0x9c7858,.006,4)
+    }
+   }
   }
   if(winter&&!pine){
    // Leafless oak and beech show their branching structure in snowy months.
@@ -153,7 +188,7 @@ const woodland3=(()=>{
    // Stagger the cone layers, with the longest boughs near the ground.
    const layers=high?7:5;
    for(let i=0;i<layers;i++){
-    const f=i/(layers-1),h=.283+.493*f,r=spread*(1-.49*f);
+    const f=i/(layers-1),h=(fir?.245:.283)+.493*f,r=spread*(1-(fir?.63:.49)*f);
     const sp=phase+i*.61;
     tier(.013*Math.sin(sp),.008*Math.cos(sp),h,r,.367-.143*f,.067,1+(i>layers*.51),high?10:8,sp,i===layers-1);
     if(high&&!winter)for(let j=0;j<5;j++){
@@ -169,12 +204,12 @@ const woodland3=(()=>{
    barkRod(fork,pt(.02,0,.763),.024,bark,.014,4);
    const count=high?5:4;
    for(let i=0;i<count;i++){
-    const a=phase+i*tau/count,da=spread*(.62+.155*((i+seed)%3)/2);
-    const x=Math.cos(a)*da,y=Math.sin(a)*da,h=.563+.083*((seed+2*i)%3);
+    const a=phase+i*tau/count+.16*Math.sin(i*4.1+phase),da=spread*(.54+.22*((i+seed)%3)/2);
+    const x=Math.cos(a)*da,y=Math.sin(a)*da,h=.54+.087*((seed+2*i)%3)+(tall?.044:0);
     const elbow=pt(x*.54,y*.54,h-.126),tip=pt(x,y,h);
     barkRod(fork,high?elbow:tip,.017,bark,high?.012:.006,3);
     if(high)barkRod(elbow,tip,.012,bark,.005,3);
-    shell(x,y,h,spread*.67,spread*.56,.19+.06*v,high?8:6,a,i%2?1:2);
+    shell(x,y,h,spread*(tall?.55:.69),spread*.56,.19+.075*v,high?8:6,a,i%2?1:2);
     if(high){
      for(let j of [-1,1]){
       let ang=a+j*.76,tx=x+Math.cos(ang)*spread*.38,ty=y+Math.sin(ang)*spread*.38,th=h+.08-.035*j;
@@ -183,7 +218,7 @@ const woodland3=(()=>{
      }
      for(let j=0;j<3;j++){
       const d=a+(j-1)*.85,dx=x+Math.cos(d)*spread*.52,dy=y+Math.sin(d)*spread*.52;
-      spray(dx,dy,h+.13+(j%2)*.06,d,spread*.35,1+(i%2));
+      spray(dx,dy,h+.13+(j%2)*.06,d,spread*(.29+.08*((i*3+j+seed)%3)),1+(i%2));
      }
     }
    }

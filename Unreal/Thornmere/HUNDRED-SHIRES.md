@@ -1,6 +1,6 @@
 # The Hundred Shires
 
-[Play the campaign](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=11) · [Open the short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=11) · [Play the Bell Siege](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=11)
+[Play the campaign](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=12) · [Open the short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=12) · [Play the Bell Siege](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=12)
 
 A generation ago, the river barons chained the river and collected a toll at every bridge. Each charter you earn frees a stretch of the road. Start in Alderwick. Finish in Crownmere.
 

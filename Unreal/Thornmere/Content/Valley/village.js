@@ -139,7 +139,18 @@ const villageLife=(()=>{
   const duty=town.jobs[o.i];
   o.home=town.homes[o.i%town.homes.length]||town.hall;
   o.job=duty?.b||null;o.slot=duty?.slot??o.i;
+  o.wildRole=s.npcWildOrders?.[o.i]||null;
+  if(o.wildRole){o.job=null;o.trade=o.wildRole==='hunt'?'Hunter':'Fisher';return}
+  o.wildAction=null;
   o.trade=o.job?(roles[o.job.build?'frame':o.job.k]||roles.hall)[0]:['Baker','Tenant','Courier','Herbalist'][o.i%4]
+ }
+ function mirrorWild(o,w){
+  o.x=w.x;o.y=w.y;o.heading=w.heading;o.aim=w.heading;o.path=[];o.speed=0;o.flee=false;
+  o.wildRole=w.role;o.trade=w.role==='hunt'?'Hunter':'Fisher';o.job=null;o.wildAction=w.wildAction||null;
+  o.where=w.where;o.wait=w.wildAction?Math.max(0,w.wildAction.duration-w.wildAction.time):w.wait||0;o.duration=w.wildAction?.duration||1;
+  o.activity={site:{x:w.x,y:w.y},clip:w.clip,where:w.where};
+  o.phase=w.wildAction?Math.min(1,w.wildAction.time/w.wildAction.duration):w.phase;
+  o.clip=w.wildAction?(w.wildAction.kind==='hunt'?'bowAttack':w.wildAction.kind==='harvest'?'loot':'fish'):w.clip
  }
  function task(o,stop){
   const duty=o.job,home=o.home,sale=town.market||town.hall;
@@ -256,8 +267,10 @@ const villageLife=(()=>{
    if(mapChanged){layoutVersion=layout;terrainIndex=index;survey()}
    household();
    for(let o of walkers){
-    const old=o.job,slot=o.slot;register(o);
-    const reassigned=old!==o.job||slot!==o.slot;
+    const old=o.job,slot=o.slot,oldWild=o.wildRole;register(o);
+    const wild=typeof wildWorkerFor==='function'&&wildWorkerFor(s,o.i);
+    if(wild){mirrorWild(o,wild);continue}
+    const reassigned=old!==o.job||slot!==o.slot||oldWild!==o.wildRole;
     if(reassigned||mapChanged&&(o.path.length||blocked[cell(o.x,o.y)])){
      o.flee=false;if(reassigned)o.stop=0;
      journey(o,task(o,o.stop))
@@ -273,6 +286,8 @@ const villageLife=(()=>{
     const o={i,kind:i%2?'porter':'wright',name:typeof npcName==='function'?npcName(i):jobs[i%jobs.length]+' '+family[Math.floor(i/jobs.length)%family.length]+(i>=jobs.length*family.length?' the Younger':''),
      size:12.1+(i*73%17)*.083,stop:0,trip:0,stride:i*.618%1,alert:i*.173%1,heading:0};
     register(o);
+    const wild=typeof wildWorkerFor==='function'&&wildWorkerFor(s,o.i);
+    if(wild){mirrorWild(o,wild);walkers.push(o);continue}
     if(!o.job)o.stop=o.trip=i%4;
     o.activity=task(o,o.stop);
     let k=clearCell(station(o,o.activity.site),reserved);
@@ -282,9 +297,13 @@ const villageLife=(()=>{
     o.heading=o.aim;o.phase=i*.381%1;o.wait*=.13+i*.477%1;walkers.push(o)
    }
   }
+  for(let o of walkers){
+   const wild=typeof wildWorkerFor==='function'&&wildWorkerFor(s,o.i);
+   if(wild)mirrorWild(o,wild)
+  }
   while(dt>1e-6){
    let h=Math.min(dt,1/15);hours+=h;
-   for(let o of walkers)update(o,h);
+   for(let o of walkers)if(!o.wildRole)update(o,h);
    dt-=h
   }
  }

@@ -33,7 +33,7 @@ function unpack(data){
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
  if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8)))reject();
- if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>8||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
+ if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>44||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
  const ids=new Set();
  function entity(b){
   if(!pos(b)||!valid(b.id,1,g.serial)||ids.has(b.id))reject();
@@ -42,7 +42,7 @@ function unpack(data){
  if(g.sites[0]?.k!=='hall'||!Number.isFinite(g.clock)||g.clock<0)reject();
  for(let b of g.sites){
   entity(b);
-  if(!valid(b.lv,1,2)||!valid(b.skin,0,21)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge','well','inn','workshop'].includes(b.k))reject();
+  if(!valid(b.lv,1,3)||!valid(b.skin,0,22)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge','well','inn','workshop','towncentre'].includes(b.k))reject();
   if(b.breaking!==undefined&&(!Number.isFinite(b.breaking)||b.breaking<=0||b.breaking>2.4||b.k==='hall'))reject()
  }
  for(let u of [...g.army,...g.foes]){
@@ -82,6 +82,12 @@ function unpack(data){
  }else if(g.campWins!==undefined||g.army.some(a=>a.raidCamp!==undefined)||g.foes.some(a=>a.campRaid!==undefined))reject();
  for(let a of g.army)if(a.raidCamp!==undefined&&(!valid(a.raidCamp,0,g.camps.length-1)||g.camps[a.raidCamp].state==='captured'))reject();
  for(let a of g.foes)if(a.campRaid!==undefined&&(!valid(a.campRaid,0,g.camps.length-1)||g.camps[a.campRaid].state!=='siege'||!pos(a.sentry)))reject();
+ if(typeof validateWildlife12==='function'&&!validateWildlife12(g))reject();
+ if(typeof validateRoads12==='function'&&!validateRoads12(g,ids))reject();
+ if(g.progress12!==undefined&&typeof progressValid12==='function'&&!progressValid12(g,g.progress12))reject();
+ if(typeof townCentresValid12==='function'&&!townCentresValid12(g)||typeof module!=='undefined'&&!require('./towncentres12.js').townCentresValid12(g))reject();
+ if(g.hero?.vitality!==undefined&&(!Number.isFinite(g.hero.vitality)||g.hero.vitality<0||g.hero.vitality>100))reject();
+ if(g.army.some(a=>a.escortPeer!==undefined&&!(a.escortPeer==='host'||/^[a-f0-9]{24}$/.test(a.escortPeer))))reject();
  if(g.swordTarget!==undefined&&!valid(g.swordTarget,1,g.serial))reject();
  if(g.forts!==undefined){
   if(!Array.isArray(g.forts)||g.forts.length>160)reject();

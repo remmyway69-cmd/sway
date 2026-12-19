@@ -1,6 +1,7 @@
 const realmLink=new URLSearchParams(location.search).get('mode');
 const battleLink=new URLSearchParams(location.search).get('mode')==='battle';
 let s=newGame(),paused=false,speed=1,unitID=0,plotID=0,hover=0,panel='',modal='',buildKey='',cursor=null,follow=null;
+let outcomeCue12='',battleHorn12=false;
 let audio=null,music=true,nature=true,muted=false,volume=.55,oldCam=null,minute=0,keys={},stored=battleLink?'thornmere.3.skirmish.':'thornmere.3.',lastStamp=0,simTime=0;
 function tone(hz,d=.28,gain=.055,type='sine',delay=0){
  if(!audio||muted||!volume)return;gain*=volume;
@@ -20,7 +21,7 @@ function restore(key){
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
 function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
-function enter(game){simTime=0;s=game;stored=prefix(game);prepareJourney();begin3();raidCamps(s);scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center(keep,1.0);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
+function enter(game){simTime=0;outcomeCue12='';battleHorn12=false;musterSeat12=0;s=game;stored=prefix(game);prepareJourney();if(typeof wildlife12==='function')wildlife12(s);begin3();raidCamps(s);scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center(keep,1.0);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
 function openModal(k){
  modal=k;el('modal').classList.toggle('survey',k==='survey');keys={};drag=null;el('veil').hidden=!k;let html='';
  if(!k)return;
@@ -48,6 +49,7 @@ function openModal(k){
  }else if(k==='remove'){html='<h2>Dismantle this site?</h2><p>Losing homes or storage can cause overcrowding or spoil goods. Recover half the timber cost.</p>'+btn('Dismantle','confirmremove',false,'primary')+btn('Keep building','resume',false,'primary')}
  else if(k==='call'){html='<h2>Sound the challenge?</h2><p>Summon a new raiding party from an unknown direction. This adds to the scheduled raids and raises the strength of future enemies.</p>'+btn('Sound the horn','summon',false,'primary')+btn('Stand down','resume',false,'primary')}
  else if(k==='over'||k==='win'){
+  if(outcomeCue12!==k){outcomeCue12=k;if(typeof soundEvent==='function')soundEvent(k==='win'?'victory':'defeat')}
   html='<small>Year '+year(s)+' · '+s.awards.length+' honours</small><h2>'+(k==='win'?(s.battle?'The ford is yours':'A free borough'):'The end of a reign')+'</h2><p>'+(s.over||(s.battle?'The siege is broken. Your banners hold the high hall.':'You kept the ford through winter. The valley now holds its own charter. Your people await your next order.'))+'</p>';
   if(k==='win'&&!s.battle)html+=btn('Continue in free play','resume',false,'primary');
   if(s.realm&&has('spring'))html+=btn('Retry from the last spring','load:spring',false,'primary');
@@ -67,6 +69,9 @@ function selectUnit(u,focus){
 }
 function issue(key){
  if(typeof netIssue==='function'&&netIssue(key))return;
+ if(typeof roadIssue12==='function'&&roadIssue12(key))return;
+ if(typeof progressIssue12==='function'&&progressIssue12(key))return;
+ if(typeof wildlifeIssue==='function'&&wildlifeIssue(key))return;
  if(typeof npcIssue==='function'&&npcIssue(key))return;
  if(typeof weaponIssue==='function'&&weaponIssue(key))return;
  if(key==='skyToggle'){skyToggle();return}if(key==='skyZone'){skyCycle();return}
@@ -84,7 +89,7 @@ function issue(key){
  case 'marker':if(s.realm?.field)center(s.realm.field,.91);break;
  case 'dispatch':
   if(!u){panel='army';el('panel').scrollTop=0;fail='Select a company first.'}
-  else if(s.realm?.field){let f=s.realm.field;u.to={x:f.x,y:f.y};center(f,.91);note(u.type+' marching to the field marker.')}break;
+  else if(s.realm?.field){escortCancel12(u);let f=s.realm.field;u.to={x:f.x,y:f.y};center(f,.91);note(u.type+' marching to the field marker.')}break;
  case 'writ':realmView='writ';openPanel('realm');return;
  case 'tab':realmView=arg;el('panel').scrollTop=0;break;
  case 'long':restoreRealm();return;
@@ -120,7 +125,10 @@ function issue(key){
  case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
  case 'alert':unpin3();if(s.foes.length)center(s.foes[0],.82);break;
  case 'place':buildKey=buildKey===arg?'':arg;cursor=null;break;
- case 'upgrade':if(b)fail=upgrade(s,b);break;
+ case 'upgrade':if(b){fail=upgrade(s,b);if(!fail){dirty=true;burst(b.x,b.y,'wood',0,'Tier '+b.lv);foley('upgrade',b.x,b.y);note(plans[b.k][0]+' · '+(typeof buildingTierName==='function'?buildingTierName(b.k,b.lv):'Tier '+b.lv))}}break;
+ case 'charter12':if(typeof progressOrder12==='function')fail=progressOrder12(s,arg);break;
+ case 'escortNear':case 'escortDismiss':fail=escortQuick12(s,s.hero,cmd==='escortDismiss','host');if(!fail)note(cmd==='escortDismiss'?'Escort dismissed':'Nearby company ordered to protect your lord');break;
+ case 'wildlifeHunt':case 'wildlifeFish':case 'wildlifeHarvest':case 'wildlife':break;
  case 'confirmremove':if(b&&dismantle(s,b)){dirty=true;openPanel('');if(paused)note('Resume time to dismantle.')}openModal('');break;
  case 'toggle':{let o=s.sites.find(e=>e.id===n);if(o)o.open=!o.open;assign(s);break}
  case 'sort':sortBy=sortBy==='name'?'stock':'name';break;
@@ -130,13 +138,14 @@ function issue(key){
  case 'tax':case 'ration':s[cmd]=n;break;
  case 'reply':fail=reply(s,n);break;
  case 'repair':if(s.hall===100)fail='The hall is already sound';else if(s.inv.stone<8)fail='Repairs require 8 stone';else{s.hall=Math.min(100,s.hall+35);s.inv.stone-=8}break;
- case 'raise':fail=muster(s,arg);if(!fail)selectUnit(s.army[s.army.length-1],false);break;
+ case 'musterSeat12':musterSeat12=n;panel='army';plotID=0;buildKey='';if(musterSeat12){const seat=s.sites.find(b=>b.id===musterSeat12&&b.k==='towncentre');if(seat)center(seat)}refresh(true);return;
+ case 'raise':{const order=typeof townCentreOrder12==='function'?townCentreOrder12(arg):{type:arg,id:0};fail=order?muster(s,order.type,order.id):'Invalid recruit order';if(!fail)selectUnit(s.army[s.army.length-1],false);break;}
  case 'select':selectUnit(s.army.find(a=>a.id===n),true);break;
- case 'stance':if(u){u.stance=arg;u.to=null}break;
+ case 'stance':if(u){fail=orderEscort12(s,u,arg);if(!fail&&isEscort12(u)){foley('warhorn',u.x,u.y);note(u.type+' company · '+arg+' your lord')}}break;
  case 'order':s.book[arg]=!s.book[arg];break;
  case 'shape':if(u)u.shape=arg;break;
  case 'refill':if(u){if(!can(s,{gear:5,gold:8})||u.n>=u.max||spare(s)<1)fail='Requires casualties, 5 arms, 8 crowns and 1 worker';else{u.n=Math.min(u.n+5,u.max);u.grit=100;change(s,{gear:5,gold:8},-1);assign(s)}}break;
- case 'summon':if(!s.foes.length&&!s.battle)raid(s);openModal('');break
+ case 'summon':if(!s.foes.length&&!s.battle){raid(s);foley('warhorn',keep.x,keep.y);foley('alarm',keep.x,keep.y)}openModal('');break
  }
  if(fail)note(fail);let stage=s.stage;check(s);if(stage!==s.stage)chime();refresh()
 }
@@ -160,11 +169,12 @@ function interact(o,right,repeat,individual=false){
    if(c&&c.state!=='captured'){issue('raidGo:'+c.id);return}
    if(wet(o.x,o.y)&&!bridge(o.y)){note('Choose dry land beyond the ford.');return}
    if(u.raidCamp!==undefined){let err=recallCampRaid(s,u.id);if(err)note(err)}
-   u.to=o;unpin3();foley('wood',u.x,u.y);note(u.type+' marching');return
+   escortCancel12(u);u.to=o;unpin3();foley('wood',u.x,u.y);note(u.type+' marching');return
   }
   unpin3();openPanel('');return
  }
  if(buildKey){
+  if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)){const why=placeRoad12(s,buildKey,drag?.lay||o,o,crossWall);if(why){note(why);return}dirty=true;landStamp='';foley('build',o.x,o.y);note('Road queued · spare workers build it');if(!repeat){buildKey='';openPanel('')}else refresh(true);return}
   if(works[buildKey]){layDefences(o,repeat);return}
   const why=build(s,buildKey,o.x,o.y);if(why){note(why);return}
   clearTrees(o.x,o.y,90);dirty=true;foley('hammer',o.x,o.y);
@@ -197,7 +207,7 @@ canvas.onpointerdown=e=>{
  if(e.button===1)e.preventDefault();
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
-  turn:e.button===1,angle:turnTo,tilt:tiltTo,lay:['wall','stonewall','stakes'].includes(buildKey)&&e.button===0?point(e.clientX,e.clientY):null}
+  turn:e.button===1,angle:turnTo,tilt:tiltTo,lay:['wall','stonewall','stakes','track','paved'].includes(buildKey)&&e.button===0?point(e.clientX,e.clientY):null}
 };
 canvas.onpointermove=e=>{
  if(drag?.turn&&e.buttons){
@@ -221,14 +231,14 @@ canvas.onpointerup=e=>{
  drag=null
 };
 document.addEventListener('keydown',e=>{
- if(document.getElementById('netDialog')?.open||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
+ if(document.getElementById('netDialog')?.open||document.getElementById('duelDialog')?.open||(typeof duelActive12==='function'&&duelActive12())||e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
  const k=e.key.toLowerCase();if(k===' '||k==='f5'||k==='tab'&&(!modal||modal==='survey'))e.preventDefault();if(e.repeat)return;audioStart();
  if(oldCam){issue('skip');return}
  if(k==='tab'&&(!modal||modal==='survey')){issue('survey');return}
  if(k==='escape'&&exploring&&!modal){endWalk();return}
  if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
- if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',t:'weapon',y:'heraldry',h:'hud',z:'rotate',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+ if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
  let dt=Math.min(.15,(ms-lastStamp)/1000);lastStamp=ms;now=ms/1000;
@@ -244,15 +254,17 @@ function frame(ms){
  netDX=dx;netDY=dy;
  if(!guest&&(exploring||s.hero.z>0))walkFrame(dt,exploring?dx:0,exploring?dy:0);
  if(!exploring&&(x||y)){unpin3();cam.x+=dx*dt*587/zoom;cam.y+=dy*dt*587/zoom;confine()}
- if(!guest&&!paused&&!s.realm?.finished){
- let sites=s.sites.length,forts=s.forts.length,day=s.day,stage=s.stage,raids=s.raid,prior=s.log[0];
+ if(!guest&&!paused&&!s.realm?.finished&&!(typeof duelActive12==='function'&&duelActive12())){
+ let sites=s.sites.length,forts=s.forts.length,day=s.day,stage=s.stage,raids=s.raid,wins=s.won,prior=s.log[0];
+ if(s.battle&&!battleHorn12){battleHorn12=true;foley('warhorn',keep.x,keep.y)}
  simTime+=dt*speed;
  while(simTime>=.05){
   if(!s.over&&!(s.battle&&s.victory)&&!s.realm?.ready)workTick(.05);
   step(s,.05,combatFX);simTime-=.05
  }
  if(sites!==s.sites.length||forts!==s.forts.length)dirty=true;
- if(stage!==s.stage)chime();if(raids!==s.raid){tone(110,1,.08,'sawtooth');tone(147,1.3,.045,'triangle',.37)}
+ if(stage!==s.stage)chime();if(raids!==s.raid){foley('warhorn',keep.x,keep.y);foley('alarm',keep.x,keep.y)}
+ if(wins!==s.won&&!s.battle&&typeof soundEvent==='function')soundEvent('victory')
  if(s.over||s.battle&&s.victory){
   if(!finishAt)finishAt=animClock+1.43;
   if(animClock>=finishAt){s.seen=true;openModal(s.over?'over':'win')}
@@ -266,6 +278,7 @@ function frame(ms){
  }
  if(typeof netFrame==='function')netFrame(dt,netDX,netDY);
  if(typeof climateFrame==='function')climateFrame(dt);
+ if(exploring&&typeof updateExpedition12==='function')updateExpedition12();
  if(exploring&&typeof heroWeaponLabel==='function'){const w=el('weapon'),label='T · '+heroWeaponLabel(s.hero);if(w.textContent!==label)w.textContent=label}
  const running=!modal&&(!paused||oldCam),elapsed=running?dt*(oldCam?1:speed):0;
  if(dirty||season(s)!==terrain)makeLayer();

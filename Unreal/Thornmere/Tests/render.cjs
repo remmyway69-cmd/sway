@@ -2,7 +2,7 @@
 // land projection. The Canvas mock is only a pixel sink, not a fake renderer.
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const files=['archive','points','sim','traveller','landscape','atlas','wilds','journey','weapons','motion','climate','terrain3','engine3','architecture','actors3d','npcorders','village','particles3','forest3','camps3','world3'];
+const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','sim','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','architecture','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
 const src=files.map(k=>fs.readFileSync(__dirname+'/../Content/Valley/'+k+'.js','utf8')).join('\n');
 function surface(w=32,h=32){
  let canvas={width:w,height:h,style:{},shot:null};
@@ -123,7 +123,7 @@ function pageHarness(mode){
  // Material rasterization has its own test above. Keep boot smoke focused on
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
- frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===30);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
+ frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
  if(battleLink){
   assert(s.battle&&paused);issue('pause');frame(70);assert(animClock>0);
   issue('fortify');assert(panel==='build'&&buildTab==='forts');assert(works.ballista&&works.stonewall&&works.stakes&&plans.inn&&plans.well&&plans.workshop);

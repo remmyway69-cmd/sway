@@ -18,7 +18,7 @@ function setHeroWeapon(h,arg){
 function weaponIssue(key){
  const [cmd,arg]=key.split(':');if(cmd!=='weapon')return false;
  if(!s.hero)return true;
- if(heroAct){note('Finish the action before switching weapons');return true}
+ if(heroAct||s.hero.wildAction){note('Finish the action before switching weapons');return true}
  if(!setHeroWeapon(s.hero,arg||'')){note('Unknown weapon');return true}
  const spec=weaponSpec(s.hero);
  const e=typeof document!=='undefined'&&document.getElementById('weapon');

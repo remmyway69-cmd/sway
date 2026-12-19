@@ -1,6 +1,6 @@
 # Thornmere · The Bell Siege
 
-[**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=11) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=11) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=11)
+[**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=12) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=12) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=12)
 
 ## Co-op with friends
 
@@ -10,6 +10,25 @@
 4. Keep the host tab open and active. Guests control their own lord and share settlement orders with the host. Only the host saves the campaign.
 
 This is private, direct WebRTC co-op, not a dedicated server or Discord bot. No Discord login is required. The exchange uses STUN to establish a direct connection; restrictive firewalls or NAT may prevent connection without a TURN relay. Only share invites with trusted friends.
+
+
+## V12 · Living Kingdom
+
+- **Build → Roads:** drag a track or dressed-stone road. Click an existing dirt run with Paved selected to upgrade. Free workers construct visible roadworks; completed roads speed travel and support trade.
+- **Town expansion:** build four additional town centres, each with 36 housing places and 60 storage per resource when staffed. Each recruits up to nine 24-soldier companies (216 per centre; 864 additional soldiers across four). Recruit from your chosen seat in Muster. Armies require arms, food, crowns and workers.
+- **Tiers:** all fourteen normal buildings have three distinct models and rising production or capacity. Tier III requires 48 residents. Secondary town centres are fixed-tier.
+- **Wildlife:** Explore with F, use K at a suitable animal, fish pool, or carcass. Bow hunting, reeling and harvesting have timed actions, stamina and real food rewards. Assign NPC hunters or fishers in their inspector.
+- **Escort:** choose Follow or Protect for a selected company in Muster, or use Call guard/Dismiss in Explore. Protect intercepts damage near the lord. Wounded lords recover at the high hall.
+- **Progression:** Chronicle includes fifteen local estate accords. Fund research through sustained economy, discovery, road building, defense and wildlife gathering to unlock production, protection and trade benefits.
+- **Terrain:** mountain ridges, hills, lowlands, varied vegetation, eight cave-mouth landmarks and caches. Caves are explorable from the entrance, not traversable underground levels.
+- **Sound and visuals:** revised PBR-inspired procedural surfaces, shadows, foliage, character details and spatial sound, including human vocal synthesis, warhorns, alarm bells and outcome music. The 3D art remains stylized, not photorealistic scanned assets.
+
+### Friends and PvP
+
+Click **Co-op** or **PvP** and choose Host co-op world, Host PvP match, or Practice vs AI. A co-op room shares the campaign, while Rival Estates is a separate two-seat seasonal-strategy match with individual treasuries, three orders per season, construction, upgrades, trade, espionage, recruitment and staged raids/sieges. It does not change a campaign save. Rival Estates uses a strategy interface; it is not a separate free-roaming 3D multiplayer world.
+
+For online sessions, generate the invite, send it privately in Discord, have your friend Join and send you their answer code, then paste the answer and click Connect friend. Both must keep the page open. V12 requires V12 on both ends. Direct WebRTC can fail behind strict NAT/firewalls; a relay service is not bundled. Use Practice vs AI offline if a direct connection is unavailable.
+
 
 ## Real-world sky
 
@@ -46,7 +65,7 @@ Press **G** in a campaign to explore 40 outposts in 25 districts across a 15,200
 
 ## Explore and command people
 
-The map contains 30 waystations and landmarks, plus 40 capturable raider camps. Use **Tab** to locate them. Walk or ride there, search nearby, and press **E** to claim rewards and open nearby land for settlement. Press **T** to change weapons; ranges, stamina use and strike timing are different. Follow a villager with **N** or select one directly to speak and assign a new workplace. Named orders persist in the save and respect the available work roster and staffed slots.
+The map contains 38 waystations and landmarks (including eight cave sites), plus 40 capturable raider camps. Use **Tab** to locate them. Walk or ride there, search nearby, and press **E** to claim rewards and open nearby land for settlement. Press **T** to change weapons; ranges, stamina use and strike timing are different. Follow a villager with **N** or select one directly to speak and assign a new workplace. Named orders persist in the save and respect the available work roster and staffed slots.
 
 ## Shape a settlement
 

@@ -9,7 +9,7 @@ function prepareJourney(){
 }
 function endWalk(){
  if(!exploring)return;
- heroAct=null;exploring=false;keys={};cam.z=1;confine();
+ heroAct=null;if(s.hero)s.hero.wildAction=null;exploring=false;keys={};cam.z=1;confine();
  if(!s.hero.z){s.hero.vx=s.hero.vy=0}
  el('travel').hidden=true;el('trail').classList.remove('active');el('trail').textContent='Explore  ·  F';
  el('mission').hidden=!!panel;el('time').querySelector('.pause').title='Pause / resume (Space)'
@@ -33,7 +33,7 @@ function walkHint(){
  if(target)el('needle').style.transform='rotate('+Math.atan2(w.y-h.y,w.x-h.x)+'rad)';
  el('fatigue').style.width=h.energy+'%';el('fatigue').style.background=h.energy<20?'#e89a74':'#bcd596';
  let a=district(h.x,h.y);
- const place=districts[a]+' · '+h.ground+' · '+h.visited.length+' / '+farPosts.length;
+ const place=districts[a]+' · '+(typeof terrainTitle12==='function'?terrainTitle12(h.x,h.y)+' · ':'')+h.ground+' · '+h.visited.length+' / '+farPosts.length;
  if(el('place').textContent!==place)el('place').textContent=place;
  let mount=h.mounted?'Q  Dismount':'Q  Mount';
  if(el('mount').textContent!==mount)el('mount').textContent=mount;
@@ -44,8 +44,9 @@ function walkFrame(dt,x,y){
  let h=s.hero;
  if(!paused){
   travelTime+=dt;
-  let env={sites:s.sites,weather:s.weather,near:allTerrain,roads:segments,forts:s.forts,paths:paths3};
+  let env={sites:s.sites,weather:s.weather,near:allTerrain,roads:segments,forts:s.forts,paths:paths3,roads12:s.roads12,roadRevision12:s.roadRevision12};
   while(travelTime>=PHYSICS_DT){
+   if(typeof wildHeroStep==='function'){const busy=!!h.wildAction;wildHeroStep(s,h,PHYSICS_DT);if(busy){travelTime-=PHYSICS_DT;continue}}
    if(heroAct){actionTick(PHYSICS_DT);travelTime-=PHYSICS_DT;continue}
    let event=travelTick(h,{x,y,fast:keys.shift},env);
    if(exploring&&event&&(h.running||h.mounted||event==='land')&&h.ground!=='Road')burst(h.x,h.y,'step');
@@ -117,6 +118,7 @@ function cartography(target,large=false){
  for(let f of s.forts||[])oval(c,x(f),y(f),u,u,'#ffecac');
  let me=s.hero;
  oval(c,x(me),y(me),4*u,4*u,'#102834');oval(c,x(me),y(me),2.6*u,2.6*u,'#94f7ff');
+ if(large&&typeof wildlifeMap12==='function')wildlifeMap12(c,w,h,s);
  if(large){c.font='bold 14px Georgia';c.fillStyle='#132d26';c.fillRect(x(keep)-38,y(keep)-35,76,20);c.fillStyle='#fff5c9';c.fillText('High hall',x(keep),y(keep)-20)}
 }
 function drawMini(){cartography(el('mini'))}
@@ -125,7 +127,7 @@ function openSurvey(){
  let o=farPosts[h.target];
  const kinds={orchard:'Orchard',circle:'Ancient monument',lodge:'Shelter',bazaar:'Trading post',well:'Water source',beacon:'Beacon tower',observatory:'Observatory',mill:'Windmill',chapel:'Sacred ruin',kiln:'Kiln yard',ferry:'Caravan landing',gatehouse:'Gatehouse',camp:'Waystation',ruin:'Ruins',watch:'Watchfire',quarry:'Quarry'};
  const chosen=o?'<section class="poiSelected" style="padding:9px 12px;margin:7px 0;border:1px solid #b1965c70;background:#142628;"><small>'+districts[district(o.x,o.y)]+' · '+(kinds[o.kind]||'Landmark')+'</small><h3>'+o.name+'</h3><p>'+o.story+'</p><p><strong>'+(h.visited.includes(o.id)?'Secured · Local expansion unlocked':'Reward · '+costs(o.reward))+'</strong> · '+Math.round(dist(h,o))+' paces away</p></section>':'';
- return '<button class="close" data-cmd="resume" title="Close map">×</button><small>25 districts · 40 outposts &nbsp; · &nbsp; '+h.visited.length+' / '+farPosts.length+' landmarks claimed</small><h2>Roads of Thornmere</h2><canvas id="chart" style="max-height:calc(92vh - 286px)" width="900" height="574"></canvas><p>Red circles show raider camps. Gold diamonds reveal landmarks; green diamonds are secured. Walk or ride within 115 paces to claim their supplies. Click open land to move the camera.</p>'+chosen+'<div class="routeFoot">'+btn(o?'Travel toward '+o.name:'Explore on foot','goWalk',true)+btn('High hall','goHall')+btn('Close · Tab','resume')+'</div>'
+ return '<button class="close" data-cmd="resume" title="Close map">×</button><small>25 districts · 40 outposts &nbsp; · &nbsp; '+h.visited.length+' / '+farPosts.length+' landmarks claimed</small><h2>Roads of Thornmere</h2><canvas id="chart" style="max-height:calc(92vh - 286px)" width="900" height="574"></canvas><p>Red circles show raider camps. Gold diamonds reveal landmarks; green diamonds are secured. Aqua marks stocked fishing pools and pale green dots mark wildlife. Walk or ride within 115 paces to claim their supplies. Click open land to move the camera.</p>'+chosen+'<div class="routeFoot">'+btn(o?'Travel toward '+o.name:'Explore on foot','goWalk',true)+btn('High hall','goHall')+btn('Close · Tab','resume')+'</div>'
 }
 function surveyClick(e){
  let point=mapPoint(e,el('chart')),c=campAt(s,point.x,point.y,135),o=farPosts.find(a=>dist(point,a)<152);
@@ -140,8 +142,8 @@ function travelAction(cmd){
   case 'goWalk':openModal('');startWalk();return true;
   case 'goHall':openModal('');endWalk();center(keep,1);return true;
   case 'wander':if(exploring)endWalk();else startWalk();return true;
-  case 'mount':if(exploring&&!h.z&&!h.vz&&!paused&&!heroAct){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
-  case 'jump':if(exploring&&!paused&&!heroAct)vault(h);return true;
+  case 'mount':if(exploring&&!h.z&&!h.vz&&!paused&&!heroAct&&!h.wildAction){h.mounted=!h.mounted;walkHint();tone(h.mounted?196:147)}return true;
+  case 'jump':if(exploring&&!paused&&!heroAct&&!h.wildAction)vault(h);return true;
   case 'claim':startAction('loot');return true;
   case 'strike':startAction('attack');return true
  }

@@ -55,6 +55,7 @@ function combatFX(a,b,n){
   hitAt=animClock+(heroBow?.36:hero?0:ranged?.65:.33),victims=b===keep||b.kind?[]:companyRig(b,b.n+n).fighters;
  const source=hero||a.k||a.kind?null:companyRig(a);
  if(source){
+  if(!ranged&&typeof foley==='function')foley('grunt',a.x,a.y);
   source.until=animClock+(ranged?1.55:1.03);source.target=b;
   for(const [j,f] of source.fighters.entries()){
    const victim=victims[j%victims.length]||b;
@@ -81,7 +82,9 @@ function combatFX(a,b,n){
  // Sorting for damage must not scramble all surviving formation slots.
  victims.sort((p,q)=>p.index-q.index);
  const struck=n?detached[detached.length-n]:victims[0]||b;
+ 
  burst(struck.x,struck.y,b===keep||b.kind?'wood':ranged?'arrowhit':a.type==='Axes'||hero&&a.weapon==='axe'?'axe':'steel',hitAt-animClock,b===keep?'−6 hall':b.kind?'Breach':n?'−'+n:'Hit');
+ if(victims.length||n){const e=effects[effects.length-1];if(e)e.hurt=true}
  if(b===keep&&!s.hall)burst(keep.x,keep.y,'crash',.36);
  if(!hero&&source&&!ranged)for(let j=1;j<Math.min(5,victims.length);j++)
   burst(victims[j].x,victims[j].y,'steel',hitAt-animClock+victims[j].stagger);
@@ -103,7 +106,7 @@ function march(dt){
    f.index=j;
    let goal=formation(a,j,group.fighters.length,meet);
    let d=dist(f,goal),v=(1-Math.exp(-dt*19));
-   let k=Math.min(v,dt*(meet?88:64)/(d||1)),dx=(goal.x-f.x)*k,dy=(goal.y-f.y)*k;
+   let k=Math.min(v,dt*(meet?88:Math.max(64,a.escortPace||0))/(d||1)),dx=(goal.x-f.x)*k,dy=(goal.y-f.y)*k;
    // Ignore subpixel drift after reaching the assigned place.
    const swing=animClock-f.strike;
    if(d<.18||(swing>=0&&swing<.623)||(animClock>=f.hit&&animClock<f.hit+.29)){dx=dy=0}
@@ -130,7 +133,7 @@ function nearbyChest(h){
 }
 function startAction(kind,aim){
  const h=s.hero;
- if(!exploring||paused||heroAct||h.z||h.vz||modal)return;
+ if(!exploring||paused||heroAct||h.wildAction||h.z||h.vz||modal)return;
  const chest=kind==='loot'?nearbyChest(h):null,post=kind==='loot'&&!chest?waypostAt(h):null;
  if(kind==='loot'&&!chest&&(!post||h.visited.includes(post.id))){
   note(post?post.name+' is open for construction.':'Move beside a chest or waystation.');return
@@ -138,6 +141,7 @@ function startAction(kind,aim){
  const isAttack=kind==='attack',spec=isAttack&&typeof weaponSpec==='function'?weaponSpec(h):{range:56,cost:10,duration:.706,contact:.54,clip:'attack',foley:'swish'};
  if(isAttack&&h.energy<spec.cost){note('Rest to regain stamina.');return}
  if(isAttack){
+  if(spec.id!=='bow'&&typeof foley==='function')foley('grunt',h.x,h.y);
   h.energy-=spec.cost;
   if(!aim)aim=s.foes.filter(b=>b.n>0&&dist(b,h)<spec.range+18).sort((a,b)=>dist(a,h)-dist(b,h))[0];
   if(spec.id!=='bow')soundAt(h.x,h.y,spec.foley)
@@ -188,14 +192,14 @@ function actionTick(dt){
 function workTick(dt){
  for(let o of s.sites){
   if(!o.breaking&&!(o.build&&o.staff))continue;
-  const demo=!!o.breaking,time=demo?2.4-o.breaking:(o.k==='home'?3.2:5.5)-o.build;
+  const demo=!!o.breaking,time=demo?2.4-o.breaking:(o.k==='home'?3.2:o.k==='towncentre'?10:5.5)-o.build;
   if(demo&&time<1.4&&time+dt>=1.4)burst(o.x,o.y,'crash');
-  if(!demo&&o.build<=dt+.000001)burst(o.x,o.y+19,'wood',0,'Complete');
+  if(!demo&&o.build<=dt+.000001){burst(o.x,o.y+19,'wood',0,'Complete');if(typeof foley==='function')foley('complete',o.x,o.y)}
   if(demo&&time>1.55)continue;
   for(let side of [-1,1]){
    let t=time/.716+(side<0?.45:0)-.55;
    if(Math.floor(t+dt/.716)>Math.floor(t))
-    burst(o.x+side*Math.min(bxSize(o)*.235,58),o.y+12,'wood')
+    {burst(o.x+side*Math.min(bxSize(o)*.235,58),o.y+12,'wood');if(!demo&&typeof foley==='function')foley('build',o.x,o.y)}
   }
  }
 }
@@ -205,7 +209,7 @@ function animate(dt){
   if(!e.played&&animClock>=e.t){e.played=true;if(e.kind==='arrow'){
     if(typeof foley==='function'&&animClock-lastArrow>.08){foley('arrow',e.x,e.y,e.tx,e.ty);lastArrow=animClock}
    }else{
-    soundAt(e.x,e.y,e.kind==='arrowhit'?'impact':e.kind);
+    soundAt(e.x,e.y,e.kind==='arrowhit'?'impact':e.kind);if(e.hurt&&typeof foley==='function')foley('hurt',e.x,e.y);
     if(typeof emit3D==='function')emit3D(e.kind==='axe'?'steel':e.kind,e.x,e.y,groundZ(e.x,e.y)+(e.kind==='step'||e.kind==='blast'||e.kind==='crash'?0:11))
    }}
   return animClock-e.t<e.duration

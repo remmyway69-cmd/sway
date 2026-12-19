@@ -17,9 +17,10 @@ function visitPost(g){
  if(farPosts.slice(0,12).every(p=>h.visited.includes(p.id))&&!g.awards.includes('Keeper of the roads')){
   g.awards.push('Keeper of the roads');change(g,{gold:200});log(g,'Keeper of the roads · 200 crowns')
  }
- if(farPosts.length>12&&h.visited.length===farPosts.length&&!g.awards.includes('Trailblazer of the Shires')){
+ if(farPosts.length>=30&&farPosts.slice(0,30).every(p=>h.visited.includes(p.id))&&!g.awards.includes('Trailblazer of the Shires')){
   g.awards.push('Trailblazer of the Shires');change(g,{gold:400,gear:20});log(g,'Trailblazer of the Shires · 400 crowns and 20 arms')
  }
+ if(farPosts.some(p=>p.kind==='cave')&&farPosts.filter(p=>p.kind==='cave').every(p=>h.visited.includes(p.id))&&!g.awards.includes('Warden of the deep')){g.awards.push('Warden of the deep');change(g,{gold:160,iron:35});log(g,'Warden of the deep · 160 crowns and 35 iron')}
  return ''
 }
 function vault(h){
@@ -87,7 +88,8 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  let oldX=h.x,oldY=h.y,wasUp=h.z>0;
  let dx=controls.x,dy=controls.y,mag=Math.hypot(dx,dy);
  if(mag){dx/=mag;dy/=mag;if(dx)h.face=Math.sign(dx)}
- let paved=onPath(h.x,h.y,world.paths||[],9)||isBridgeLane(h.x,h.y)||((typeof segments!=='undefined'&&roads===segments&&typeof roadNear==='function')?roadNear(h.x,h.y):onPath(h.x,h.y,roads));
+ const road12=typeof roadSurface12==='function'?roadSurface12(world,h.x,h.y):'';
+ let paved=!!road12||onPath(h.x,h.y,world.paths||[],9)||isBridgeLane(h.x,h.y)||((typeof segments!=='undefined'&&roads===segments&&typeof roadNear==='function')?roadNear(h.x,h.y):onPath(h.x,h.y,roads));
  let snow=weather==='Snow'||weather==='Frost',rain=weather==='Rain';
  let rough=!paved&&(Math.sin(h.x*.013)+Math.cos(h.y*.014)>.83);
  h.ground=paved?'Road':snow?'Snow':rain?'Mud':Math.abs(h.x-river(h.y))<87?'Sand':rough?'Heather':'Grass';
@@ -95,7 +97,8 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  const fast=mag&&controls.fast&&!h.tired&&h.energy>0;
  h.energy=clamp(h.energy+dt*(fast?mounted?-8:-12:h.z>0?0:mag?6:13),0,100);
  if(!h.energy)h.tired=true;
- let speed=(mounted?fast?234:133:fast?132:74)*(paved?1.18:snow?.77:rain?.79:rough?.82:1);
+ let speed=(mounted?fast?234:133:fast?132:74)*(road12?roadPlans12[road12].speed:paved?1.18:snow?.77:rain?.79:rough?.82:1);
+ if(mag&&!paved&&typeof groundZ==='function'){const slope=(groundZ(h.x+dx*16,h.y+dy*16)-groundZ(h.x,h.y))/16;speed*=clamp(1-slope*.48,.59,1.09)}
  // Force limited traction. Braking and turning take longer in mud, frost or mid-jump.
  let grip=(snow?.48:rain?.67:1)*(mounted?440:535)*(!mag?2.85:h.vx*dx+h.vy*dy<0?2.15:1)*(h.z>0?.14:1);
  let vx=dx*speed-h.vx,vy=dy*speed-h.vy,k=Math.min(1,grip*dt/(Math.hypot(vx,vy)||1));
@@ -110,7 +113,7 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
   }
   for(let b of sites){
    if(Math.abs(h.x-b.x)>133||Math.abs(h.y-b.y)>96)continue;
-   let size=(b.k==='hall'?78:b.k==='shrine'?61:b.k==='tower'?30:b.k==='mill'?34:39)*(b.lv>1?1.14:1);
+   let size=(b.k==='hall'||b.k==='towncentre'?78:b.k==='shrine'?61:b.k==='tower'?30:b.k==='mill'?34:39)*(b.lv>1?1.14:1);
    resolveContact(h,b.x,b.y,size,size*.41,rad)
   }
   for(let o of local){

@@ -6,6 +6,7 @@ const W=3040,H=1940,keep={x:1450,y:914},ford=[430,963,1490,-545,-1350,-1690,2140
 const seasons=['Spring','Summer','Autumn','Winter'], difficulties=['Peaceful','Steward','Iron oath'];
 const resources={wood:'Timber',stone:'Stone',grain:'Grain',food:'Food',iron:'Iron',gear:'Arms',gold:'Crowns'};
 const costs=c=>Object.entries(c).map(([k,n])=>n+' '+resources[k].toLowerCase()).join(' · ')||'Free';
+const town12=typeof module!=='undefined'?require('./towncentres12.js'):null;
 const plans={
  home:['Cottage',1,0,{wood:12},'Beds for 6 people. Upgrade for 6 more.'],
  wood:['Woodcutter',5,2,{wood:8},'6 timber daily, or 9 near woodland.'],
@@ -21,6 +22,7 @@ const plans={
  well:['Stone well',19,1,{wood:10,stone:12},'Clean water saves up to 2 food from spoilage and raises loyalty.'],
  inn:['Wayfarer inn',20,2,{wood:22,stone:8,gold:12},'Serves 2 food for 8 crowns and +2 loyalty daily.'],
  workshop:['Fletcher workshop',21,2,{wood:16,stone:6},'Converts 2 timber into 1 arm and 3 crowns daily.'],
+ towncentre:town12?town12.townCentrePlan12:typeof townCentrePlan12!=='undefined'?townCentrePlan12:['Town centre',22,4,{wood:90,stone:72,gold:150},'Additional seat: 9 companies, 216 soldiers, 36 beds, 60 stock capacity.'],
  hall:['High hall',0,0,{},'The seat of rule. Protect it from raiders.']
 };
 const rocks=[{x:1590,y:461},{x:725,y:1250},{x:2600,y:790}],woods=[{x:880,y:675},{x:1370,y:1440},{x:695,y:1100},{x:1740,y:630},{x:2470,y:1330},{x:1460,y:385}];
@@ -35,6 +37,7 @@ function regionId(x,y){
 }
 let additionalPosts=globalThis.thornmereAdditionalPosts;
 if(typeof module!=='undefined')try{additionalPosts=require('./points.js').additionalPosts}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e}
+const caves12=typeof cavePosts12!=='undefined'?cavePosts12:typeof module!=='undefined'?require('./terrain12.js').cavePosts12:[];
 const farPosts=[
  ['Tollgate Camp',358,1040,9,'The wool merchants offer a purse for reopening the west road.',{gold:55}],
  ['Elkwood Lodge',-1210,420,11,'The foresters lay in seasoned oak for the town.',{wood:64}],
@@ -48,7 +51,7 @@ const farPosts=[
  ['Willow Rest',520,2850,9,'The last river convoy has a cargo of lumber and arms.',{wood:35,gear:12}],
  ['The Low Chapel',-1610,3470,15,'The sisters offer bread for the journey home.',{food:65}],
  ['Briar Hollow',-2210,1850,8,'Charcoal burners teach the guild to smelt bog iron.',{iron:44}]
-].concat(additionalPosts||[]).map(([name,x,y,pic,story,reward,kind],id)=>({id,name,x,y,pic,story,reward,kind:kind||['camp','lodge','ruin','well','watch','ruin','lodge','chapel','quarry','camp','chapel','well'][id]}));
+].concat(additionalPosts||[],caves12||[]).map(([name,x,y,pic,story,reward,kind],id)=>({id,name,x,y,pic,story,reward,kind:kind||['camp','lodge','ruin','well','watch','ruin','lodge','chapel','quarry','camp','chapel','well'][id]}));
 const greatRoads=[
  [[0,1115],[-486,1010],[-820,656],[-1210,490],[-1690,-78],[-2070,-735],[-2520,-1290]],
  [[-2520,-1290],[-1450,-1070],[-650,-1160],[130,-1050],[705,-1140],[1570,-1350],[2070,-1350],[2800,-1350],[3020,-1300],[4060,-870],[5270,-680]],
@@ -91,9 +94,9 @@ function rand(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed
 function site(s,k,x,y,build){return {id:++s.serial,k,x,y,build,lv:1,open:true,staff:plans[k][2],shot:0,skin:k==='home'?1+s.serial%4:plans[k][1]}}
 const season=s=>Math.floor((s.day-1)/10)%4, year=s=>Math.floor((s.day-1)/40)+1;
 const number=(s,k)=>s.sites.filter(b=>b.k===k&&!b.build).length,active=(s,k)=>s.sites.filter(b=>b.k===k&&!b.build&&b.open&&b.staff===plans[k][2]).reduce((v,b)=>v+b.lv,0);
-const beds=s=>s.sites.reduce((a,b)=>a+(b.k==='home'&&!b.build?6*b.lv:0),0),cap=s=>110+120*active(s,'store')+(s.realm?.ranks[0]||0)*10;
+const beds=s=>s.sites.reduce((a,b)=>a+(b.k==='home'&&!b.build?6*b.lv:0),0)+(town12?town12.townCentreBeds12(s):typeof townCentreBeds12==='function'?townCentreBeds12(s):0),cap=s=>110+120*active(s,'store')+(s.realm?.ranks[0]||0)*10+(town12?town12.townCentreStorage12(s):typeof townCentreStorage12==='function'?townCentreStorage12(s):0);
 const workers=s=>Math.max(0,Math.floor(s.pop*.68)-s.army.reduce((v,m)=>v+Math.ceil(m.n/5),0)),
- spare=s=>workers(s)-s.sites.reduce((v,b)=>v+(b.build?1:b.staff),0);
+ spare=s=>workers(s)-s.sites.reduce((v,b)=>v+(b.build?1:b.staff),0)-(typeof wildLabor==='function'?wildLabor(s):0);
 const can=(s,c)=>Object.entries(c).every(([k,v])=>s.inv[k]>=v);
 function change(s,c,f=1){for(let k in c)s.inv[k]=Math.max(0,Math.min(k==='gold'?99999:cap(s),s.inv[k]+c[k]*f))}
 function log(s,t){s.log.unshift({d:s.day,t});s.log.length=Math.min(s.log.length,45)}
@@ -106,11 +109,13 @@ function blocked(s,k,x,y){
  if(x<borderland.left+90||x>borderland.right-90||y<borderland.top+95||y>borderland.bottom-80)return 'Outside the fief';
  if(Math.abs(x-river(y))<116)return 'Keep the riverbank clear';
  if(rocks.some(p=>dist(p,{x,y})<62))return 'Place beside the outcrop';
- if(s.sites.some(p=>Math.hypot(p.x-x,(p.y-y)*1.3)<(p.k==='hall'?140:108)))return 'Another plot is too close';
+ if(k==='towncentre'){const why=town12?town12.townCentreBlock12(s,x,y):typeof townCentreBlock12==='function'?townCentreBlock12(s,x,y):'';if(why)return why}
+ if(s.sites.some(p=>Math.hypot(p.x-x,(p.y-y)*1.3)<(p.k==='towncentre'||k==='towncentre'?150:p.k==='hall'?140:108)))return 'Another plot is too close';
  if(farPosts.some(p=>dist(p,{x,y})<124))return 'Keep the waystation open';
  const camps=s.camps||[];
  if(camps.some(p=>dist(p,{x,y})<(p.state==='captured'?105:210)))return 'Keep the encampment clear';
  if(s.forts?.some(f=>wallGap({x,y},f)<46))return 'Keep fortifications clear';
+ if(typeof roadClear12==='function'&&roadClear12(s,x,y,49))return 'Keep the built road clear';
  if(s.hero&&dist(s.hero,{x,y})<77)return 'Move your lord off this plot';
  if(!s.sites.some(p=>!p.build&&dist(p,{x,y})<445)&&!farPosts.some(p=>s.hero?.visited.includes(p.id)&&dist(p,{x,y})<445)&&!camps.some(p=>p.state==='captured'&&dist(p,{x,y})<520))return 'Build near a settlement, claimed camp or waystation';
  if(!can(s,plans[k][3]))return 'Need '+costs(plans[k][3]);
@@ -118,9 +123,11 @@ function blocked(s,k,x,y){
 }
 function build(s,k,x,y){
  let why=blocked(s,k,x,y);if(why)return why;
- change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:5.5);s.sites.push(b);if(s.remains)s.remains=s.remains.filter(o=>dist(o,b)>75);assign(s);return ''
+ change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:k==='towncentre'?10:5.5);s.sites.push(b);if(s.remains)s.remains=s.remains.filter(o=>dist(o,b)>75);assign(s);return ''
 }
 function upgrade(s,b){
+ const q=typeof buildingUpgradeQuote==='function'?buildingUpgradeQuote(s,b):typeof module!=='undefined'?require('./upgrade12.js').buildingUpgradeQuote(s,b):null;
+ if(q){if(q.error)return q.error;change(s,q.price,-1);b.lv=q.next;if(b.k==='home')b.skin=3;log(s,plans[b.k][0]+' upgraded to Tier '+b.lv+'.');return ''}
  if(b.lv>1||b.k==='hall'||b.build||b.breaking)return 'Already at its limit';
  if(!can(s,{wood:14,stone:8,gold:12}))return 'Need 14 timber, 8 stone and 12 crowns';
  change(s,{wood:14,stone:8,gold:12},-1);b.lv++;if(b.k==='home')b.skin=3;log(s,plans[b.k][0]+' upgraded.');return ''
@@ -161,6 +168,7 @@ function daily(s){
   if(q!==3)gain.grain+=(biome===0?2:biome===3?-1:0)*active(s,'farm')
  }
  if(s.camps)campDaily(s);
+ if(typeof roadDaily12==='function')gain.gold+=roadDaily12(s);
  change(s,gain);
  let grain=Math.min(active(s,'mill')*6,v.grain,Math.floor((cap(s)-v.food)/2));
  if(grain>0){v.grain-=grain;change(s,{food:grain*2})}
@@ -181,18 +189,19 @@ function daily(s){
  const votes=[(s.ration-1)*3+(hungry?-9:1)+(cold?-4:0)+(crowd?-7:0),
  (1-s.tax)*4+(active(s,'market')?1:-4)+(v.wood<12?-3:0),
  (s.hall<60?-7:1)+(v.gold?0:-8)+(s.foes.length?-3:0)];
- for(let i=0;i<3;i++)s.estates[i]=clamp(s.estates[i]+votes[i]+Math.min(2,active(s,'shrine')),0,100);
+ for(let i=0;i<3;i++)s.estates[i]=clamp(s.estates[i]+votes[i]+Math.min(3,active(s,'shrine')),0,100);
  if(s.estates[1]<35)v.gold=Math.max(0,v.gold-5);
  if(s.estates[0]<35)v.grain=Math.max(0,v.grain-3);
  if(s.estates[2]<35)for(let a of s.army)a.grit=Math.max(0,a.grit-6);
  const dissent=s.estates.filter(n=>n<35).length;
  
- s.mood=clamp(s.mood-dissent*2+([2,0,-4][s.tax]+[-3,0,2][s.ration]+Math.min(3,active(s,'shrine')*2)+Math.min(3,cleanWater)+Math.min(4,inns*2)+(bad?0:1)-(hungry?13:0)-(cold?8:0)-(crowd?7:0)-(v.gold===0?4:0)),0,100);
+ s.mood=clamp(s.mood-dissent*2+([2,0,-4][s.tax]+[-3,0,2][s.ration]+Math.min(6,active(s,'shrine')*2)+Math.min(3,cleanWater)+Math.min(6,inns*2)+(bad?0:1)-(hungry?13:0)-(cold?8:0)-(crowd?7:0)-(v.gold===0?4:0)),0,100);
  if(bad||s.mood<30){s.pop=Math.max(0,s.pop-2);log(s,(hungry?'Hunger':cold?'Lack of fuel':crowd?'Overcrowding':'Unrest')+' drove two villagers away.')}
  else if(s.mood>=60&&s.pop<beds(s)&&s.day%2===0){s.pop+=Math.min(3,beds(s)-s.pop);log(s,'New tenants moved into the valley.')}
  if(!s.battle&&s.day%6===1&&s.pet<0)s.pet=s.decree%petitions.length;
  if(s.realm)realmDay(s);else if(s.level>0&&s.day%([0,12,8][s.level])===0)raid(s);
  if(s.pop<6||!s.mood)s.over='The last households abandoned Thornmere.';
+ if(typeof progressDawn12==='function')progressDawn12(s);
  assign(s);for(let k in v)s.delta[k]=v[k]-before[k];check(s);if(s.realm)assize(s)
 }
 function check(s){
@@ -203,8 +212,10 @@ function check(s){
 function company(s,type,x,y,n,red){
  return {id:++s.serial,type,n,max:n,red,x,y,to:null,hp:0,grit:100,cool:0,stance:red?'Advance':'Guard',flash:0,angle:red?Math.PI:0,shape:'Ranks'}
 }
-function muster(s,type){
- if(s.army.length>=Math.min(8,2+active(s,'barracks')*2))return 'Staff a garrison for more companies';
+function muster(s,type,id=0){
+ if(id){const fn=town12?.townCentreMuster12||(typeof townCentreMuster12==='function'?townCentreMuster12:null);return fn?fn(s,type,id,{company,rand,assign,change,spare,log,validSpawn:(g,p,b)=>p.y>borderland.bottom-30||p.y<borderland.top+30||p.x<borderland.left+30||p.x>borderland.right-30||wet(p.x,p.y)||g.sites.some(q=>q!==b&&dist(q,p)<55)?{x:b.x,y:b.y}:p}):'Town centre unavailable.'}
+ if(!['Pikes','Bows','Axes'].includes(type))return 'Invalid company type.';
+ if(s.army.filter(a=>!a.centre).length>=Math.min(8,2+active(s,'barracks')*2))return 'Staff a garrison for more companies';
  if(type==='Bows'&&!active(s,'barracks'))return 'Archers need a staffed garrison';
  const c={gear:15,gold:25,food:8};if(!can(s,c))return 'Need '+costs(c);if(spare(s)<3)return 'Free 3 workers';
  change(s,c,-1);s.army.push(company(s,type,1500+rand(s)*230,945+rand(s)*160,15,false));assign(s);log(s,type+' mustered at the hall.');return ''
@@ -404,7 +415,7 @@ function walk(a,b,step){
  a.angle=Math.atan2(y-a.y,x-a.x);a.x=x;a.y=y
 }
 function dismantle(s,b){
- if(!s.sites.includes(b)||b.k==='hall'||b.build||b.breaking)return false;
+ if(!s.sites.includes(b)||b.k==='hall'||b.build||b.breaking||b.k==='towncentre'&&s.army.some(a=>a.centre===b.id))return false;
  b.breaking=2.4;return true
 }
 function ruinGround(s,b){
@@ -449,7 +460,7 @@ function combat(s,dt,fx){
   }
  }
  for(let b of s.sites)if(b.k==='tower'&&!b.build&&b.open&&b.staff){
- b.shot-=dt;let e=target(b,s.foes,285);if(e&&b.shot<=0){hit(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=1.6}}
+ b.shot-=dt;let e=target(b,s.foes,typeof towerRange==='function'?towerRange(b):285+35*(b.lv-1));if(e&&b.shot<=0){hit(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=typeof towerReload==='function'?towerReload(b):1.6-.15*(b.lv-1)}}
  for(let a of [...s.army,...s.foes]){
  if(!a.n)continue;
  a.cool-=dt;a.flash=Math.max(0,a.flash-dt);
@@ -464,18 +475,20 @@ function combat(s,dt,fx){
  const order=a.red&&s.forts?.length?siegeOrder(s,a,dt,fx):null;
  if(order?.obstacle)continue;
  if(order?.decoy){walk(a,order.decoy,dt*51);continue}
- let foe=target(a,op,a.red?365:a.stance==='Advance'?540:a.stance==='Hold'?range:250);
+ const escort=typeof escortPlan12==='function'?escortPlan12(s,a,range):null;
+ let foe=escort?escort.foe:target(a,op,a.red?365:a.stance==='Advance'?540:a.stance==='Hold'?range:250);
  // Encampment guards protect their own compound rather than marching to the hall.
  if(a.campRaid!==undefined&&a.sentry&&foe&&dist(a.sentry,foe)>350)foe=null;
  // The watch relays a breach to nearby idle campaign guards. March orders
  // and Hold stances take precedence. Remote patrols keep their assignments.
  if(!foe&&!a.red&&!s.battle&&a.stance==='Guard'&&!a.to&&dist(a,keep)<680)foe=target(keep,op,320);
  if(a.grit<21&&!a.red){
+  if(typeof escortCancel12==='function')escortCancel12(a);
   if(a.raidCamp!==undefined)delete a.raidCamp;
   a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
  }
- let move=a.to||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
- if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1));
+ let move=a.to||(escort&&a.grit>=21?(foe&&dist(a,foe)<=range?null:escort.move):null)||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
+ if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1));
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
@@ -513,6 +526,9 @@ function step(s,dt,fx=()=>{}){
  if(s.camps)campStep(s,dt,false,fx);
  const inBattle=s.foes.length>0;
  combat(s,dt,fx);
+ if(typeof heroVitals12==='function')heroVitals12(s,dt,(h,n,covered)=>{if(typeof lordHit12==='function')lordHit12(h,n,covered)});
+ if(typeof wildlifeStep==='function')wildlifeStep(s,dt,typeof netVisiblePeers==='function'?netVisiblePeers().map(p=>p.h):[]);
+ if(typeof roadTick12==='function')roadTick12(s,dt);
  if(s.camps)campStep(s,dt,true,fx);
  if(s.realm&&inBattle&&!s.foes.length)assize(s);
  if(s.realm?.ready||s.over)return;
@@ -792,7 +808,7 @@ function campRoadGap(p){
 function campClear(p,chosen=[]){
  return Math.abs(p.x-river(p.y))>250&&dist(p,keep)>585
   &&!village.some(([,x,y])=>dist(p,{x,y})<230)
-  &&!farPosts.some(o=>dist(p,o)<230)&&!rocks.some(o=>dist(p,o)<200)
+  &&!farPosts.slice(0,30).some(o=>dist(p,o)<230)&&!rocks.some(o=>dist(p,o)<200)
   &&!fieldSites.some(([x,y])=>dist(p,{x,y})<230)
   &&campRoadGap(p)>125&&!chosen.some(o=>dist(p,o)<520)
 }
@@ -877,6 +893,7 @@ function orderCampRaid(s,campId,unitId){
  const pay=campRaidCost(s,c,a);
  if(!can(s,pay))return 'Prepare supplies · '+costs(pay);
  change(s,pay,-1);
+ if(typeof escortCancel12==='function')escortCancel12(a);
  a.raidCamp=c.id;a.to={x:c.x,y:c.y};a.stance='Advance';
  if(c.state==='open')c.state='march';
  log(s,a.type+' company dispatched to '+c.name+(pay.food?' · '+costs(pay):''));return ''

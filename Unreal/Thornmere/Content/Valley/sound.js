@@ -1,6 +1,6 @@
 'use strict';
 // Two independent loop cursors let the score follow the player across the valley.
-const soundState={tracks:[],layers:[],noise:null,ready:false,bird:0,next:0};
+const soundState={tracks:[],layers:[],noise:null,ready:false,bird:0,next:0,duckUntil:0};
 function loadPreferences(){
  try{
   const v=JSON.parse(localStorage.getItem('thornmere.sound')||'{}');
@@ -76,7 +76,9 @@ function mixSound(dt,force=false){
  if(force)fieldSound.master(master);
  let focus=exploring?s.hero:cam,travel=clamp((dist(focus,keep)-430)/820,0,1);
  let flow=clamp(1-Math.abs(focus.x-river(focus.y))/490,0,1);
- let t=audio.currentTime,fade=1-Math.exp(-dt*.94),level=master*(modal?.34:s.foes.length?.42:.62);
+ let t=audio.currentTime,fade=1-Math.exp(-dt*.94),level=master*(modal?.28:s.foes.length?.36:.54);
+ // Warning horns, watches and outcome music briefly make room in the score.
+ if(t<soundState.duckUntil){level*=.28;fade=1-Math.exp(-dt*7.6)}
  soundState.tracks.forEach((track,i)=>{
   let desire=music?level*Math.sqrt(i?travel:1-travel):0;
   track.volume=clamp(master&&music?track.volume+fade*(desire-track.volume):0,0,1)
@@ -118,8 +120,15 @@ const fieldSound=(()=>{
   crash:[1.48,.69,.28,3],break:[.82,.57,.12,3],rustle:[.42,.20,.23,0],
   grass:[.28,.22,.058,1],sand:[.25,.23,.058,1],mud:[.36,.24,.058,1],
   snow:[.32,.26,.058,1],stone:[.23,.24,.058,1],boards:[.29,.27,.058,1],
-  hoof:[.24,.28,.055,1],land:[.34,.39,.15,2],fuse:[.78,.22,.24,1]
+  hoof:[.24,.28,.055,1],land:[.34,.39,.15,2],fuse:[.78,.22,.24,1],
+  grunt:[.64,.35,.32,2],hurt:[.89,.47,.24,3],
+  alarm:[5.00,.59,4.75,5],warhorn:[3.92,.64,3.2,5],
+  victory:[4.7,.65,3.5,5],defeat:[4.7,.60,3.5,5],
+  hunt:[.65,.36,.18,2],deer:[.89,.32,.7,2],
+  splash:[.78,.35,.19,2],fish:[1.2,.40,.35,3],
+  build:[.88,.38,.20,2],complete:[1.73,.46,.42,4],upgrade:[2.10,.49,.45,4]
  };
+ const takesFor=kind=>kind==='grunt'||kind==='hurt'?5:cues[kind][3]>=4?1:2;
  function render(kind,variant){
   let seed=7123321+Object.keys(cues).indexOf(kind)*70191+variant*754;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -165,7 +174,72 @@ const fieldSound=(()=>{
     grit(t+r*d,lo*(.47+.5*rand()),hi,amp*(.17+.83*rand())*(1-.73*r),.002+.01*rand(),.00036)
    }
   }
-  const f=variant?1.063:.973;
+  const f=variant===0?.973:variant===1?1.063:.85+variant*.09;
+  // A breath-driven vowel model: glottal pulses, changing pitch and a
+  // resonant vocal tract (three parallel bandpass formants). No sampled
+  // dialogue is used. Independent pitch, timing and tract lengths prevent
+  // an army of identical voices.
+  function vocal(start,duration,f0,pain,amp){
+   const k=Math.round(start*rate),n=Math.min(Math.floor(duration*rate),size-k);
+   const formants=[{x1:0,x2:0,y1:0,y2:0},{x1:0,x2:0,y1:0,y2:0},{x1:0,x2:0,y1:0,y2:0}];
+   const phaseOffset=rand()*tau,tract=.86+.29*rand();
+   let phase=0,prev=0,breath=0;
+   for(let j=0;j<n;j++){
+    let p=j/n,t=j/rate;
+    const breathShape=Math.min(1,p*16,(1-p)*4)*Math.exp(-p*.75);
+    const inflection=pain?1.21+.36*Math.exp(-p*19)-.46*p:.92+.31*Math.sin(Math.PI*p)-.14*p;
+    phase=(phase+f0*inflection*(1+.014*Math.sin(tau*7.1*t+phaseOffset)+.009*(rand()-.5))/rate)%1;
+    // A smooth opening, short closing glottal pulse with variable aspiration.
+    let pulse=phase<.53?.5-.5*Math.cos(Math.PI*phase/.53):phase<.75?Math.cos(Math.PI*.5*(phase-.53)/.22):0;
+    let source=(pulse-prev)*7;prev=pulse;
+    const w=rand()*2-1;breath=w*.72+breath*.28;
+    source+=breath*(pain?.27:.36)*(.45+.55*(1-p));
+    if(j%32===0){
+     const frequencies=pain?[780-290*p,1420-210*p,2560]:[455+230*Math.sin(p*Math.PI),1070+330*p,2340];
+     formants.forEach((r,i)=>{
+      const hz=frequencies[i]*tract,ang=tau*hz/rate;
+      const a=Math.sin(ang)/(2*(hz/[150,220,330][i]));r.b=a/(1+a);r.a1=-2*Math.cos(ang)/(1+a);r.a2=(1-a)/(1+a)
+     })
+    }
+    let resonant=0;
+    formants.forEach((r,i)=>{
+     const y=r.b*(source-r.x2)-r.a1*r.y1-r.a2*r.y2;
+     r.x2=r.x1;r.x1=source;r.y2=r.y1;r.y1=y;
+     resonant+=y*[1.3,.71,.37][i]
+    });
+    const strain=.82+.18*Math.sin(tau*(pain?21:17)*t+phaseOffset);
+    out[k+j]+=amp*breathShape*strain*(resonant+.14*source)
+   }
+  }
+  // A natural horn or reedless brass tone: lips begin with breath, bloom
+  // into harmonics, and relax slowly as the player's air pressure falls.
+  function horn(start,duration,hz,amp,bright=1){
+   const k=Math.round(start*rate),n=Math.min(size-k,Math.round(duration*rate));
+   const offsets=Array.from({length:9},()=>rand()*.77);
+   let phase=0,wind=0;
+   for(let j=0;j<n;j++){
+    const t=j/rate,p=j/n;
+    const shape=Math.min(1,t/.075,(duration-t)/.145)*(1-.16*p);
+    const pressure=(1-.025*Math.exp(-t*15)+.0032*Math.sin(t*tau*4.6)+.0013*Math.sin(t*tau*8.7));
+    phase=(phase+hz*pressure*tau/rate)%tau;
+    let resonant=0;
+    for(let h=1;h<=9;h++)resonant+=Math.sin(phase*h+offsets[h-1])*(h===1?1:Math.exp(-h*(1.09-.38*bright))*(h%2?1.04:1.29));
+    const noise=rand()*2-1;wind=wind*.94+noise*.06;
+    out[k+j]+=(resonant+wind*.53+(noise-wind)*.037)*amp*shape
+   }
+  }
+  function bell(start,hz,amp){
+   const body=[[.5,.37,1.09],[1,.54,.89],[1.194,.38,.74],[1.502,.19,.64],[2.009,.29,.62],[2.68,.19,.47],[3.025,.18,.33],[4.137,.1,.23],[5.91,.09,.14]];
+   grit(start,210,6800,amp*.83,.032);knock(start,181,amp*.42);
+   ring(start,hz,amp,.81,body);ring(start+.003,hz*1.00436,amp*.51,.76,body)
+  }
+  // Small hollow-body plucked strings for earned rewards and outcomes.
+  // These add melodic information without resembling a modern UI beep.
+  function pluck(start,hz,amp,decay=.44){
+   knock(start,hz*1.7,amp*.14);
+   for(let h=1;h<=8;h++)mode(start,h*hz*(1+h*h*.00022),amp*(h===1?1:.62/h),decay/(1+h*.17),0,.005+h*.0003);
+   mode(start,hz*.993,amp*.37,decay*.74,0,.009);
+  }
   switch(kind){
    case 'bow':{
     // Draw, leather grip under tension, release, then a damped delay-line string.
@@ -230,12 +304,74 @@ const fieldSound=(()=>{
      }
     }
     break;
-   case 'peal':{
-    const body=[[.5,.37,1.09],[1,.54,.89],[1.194,.38,.74],[1.502,.19,.64],[2.009,.29,.62],[2.68,.19,.47],[3.025,.18,.33],[4.137,.1,.23],[5.91,.09,.14]];
-    grit(0,210,6800,.83,.032);knock(0,181,.42);
-    ring(0,367,1,.81,body);ring(.003,368.6,.51,.76,body);
+   case 'peal':bell(0,367,1);break;
+   case 'alarm':
+    bell(0,292,1);bell(.86,292,.96);bell(1.72,292,1.05);break;
+   case 'warhorn':
+    horn(.025,.91,146.83,.94,.82);horn(1.10,.59,196,.77,.89);horn(1.84,1.4,146.83,1,.92);
+    grit(0,380,3400,.25,.06,.056);grit(1.07,350,2900,.2,.055,.035);
+    break;
+   case 'grunt':
+    vocal(.018,.30+rand()*.11,(111+variant*19)*(.92+rand()*.14),false,1.1);
+    grit(.016,500,4300,.18,.05,.027);grit(.29,340,4600,.29,.061,.042);
+    break;
+   case 'hurt':
+    grit(.003,330,5100,.28,.033,.012);
+    vocal(.018,.43+rand()*.10,(147+variant*20)*(.92+rand()*.14),true,1.05);
+    grit(.42,240,3800,.24,.08,.033);mode(.032,86*f,.14,.065,20);
+    break;
+   case 'victory':
+    // A rising open-fifth call followed by the warm resolution of a lute.
+    horn(.03,.52,146.83,.55,.75);horn(.61,.45,220,.57,.8);horn(1.13,.53,293.66,.65,.88);horn(1.74,1.38,293.66,.53,.65);
+    horn(1.74,1.2,146.83,.28,.4);
+    [146.83,220,293.66,369.99,440,293.66].forEach((hz,i)=>pluck(.07+i*.48,hz,.28+i*.022,.61));
+    pluck(2.91,369.99,.43,.71);pluck(3.03,440,.31,.59);break;
+   case 'defeat':
+    // A falling minor lament, muted drum and a last solitary low string.
+    horn(.05,.72,196,.54,.48);horn(.97,.83,174.61,.49,.44);horn(1.96,1.38,146.83,.58,.34);
+    [196,174.61,164.81,146.83,110].forEach((hz,i)=>pluck(.13+i*.76,hz,.29,.73));
+    knock(2.52,75,.24);mode(2.54,57,.24,.19,8);break;
+   case 'hunt':
+    grit(0,430,6100,.36,.034,.161);grit(.026,1960,11800,.31,.02,.142);
+    flecks(.028,.20,16,1450,9200,.28);
+    grit(.185,1950,12000,.82,.016,.002);knock(.18,207*f,.43);
+    mode(.181,176*f,.31,.061,86);grit(.196,890,8200,.37,.04,.037);break;
+   case 'deer':
+    // Hooves and a brief higher-pitched alarm snort in the brush.
+    for(let j=0;j<3;j++)knock(.027+j*.175,282*f+j*46,.62/(1+j*.21));
+    grit(0,580,5700,.38,.069,.046);grit(.081,1380,4100,.31,.057,.07);
+    mode(.078,392*f,.24,.091,159,.036);
+    flecks(.026,.62,63,1520,12100,.41);break;
+   case 'splash':
+   case 'fish':{
+    const count=kind==='fish'?3:1;
+    for(let j=0;j<count;j++){
+     const t=j*.237,amp=1-j*.14;
+     grit(t,140,2030,.64*amp,.063,.011);grit(t+.008,1450,10300,.67*amp,.037,.013);
+     // Isolated falling water droplets and collapses of small air bubbles.
+     for(let k=0;k<15;k++){
+      const q=rand(),hz=360+rand()*1400;
+      mode(t+.034+q*.215,hz,.18*(1-q)*amp,.012+rand()*.02,-hz*.21,.002)
+     }
+     flecks(t+.013,.29,18,1300,10100,.31*amp)
+    }
+    if(kind==='fish'){grit(.14,550,5300,.18,.063,.14);knock(.68,137,.49);flecks(.69,.30,17,880,9200,.29)}
     break
    }
+   case 'build':
+    // Three distinct tool contacts, board settling, then scattered chips.
+    for(const [t,hz,a] of [[.016,276,1],[.24,233,.69],[.49,306,.83]]){
+     knock(t,hz*f,a*.72);ring(t,957*f,a*.35,.071,[[1,.7,1],[2.11,.45,.77],[4.5,.22,.39]]);
+     grit(t+.041,720,5600,a*.18,.037,.023)
+    }
+    flecks(.45,.26,21,680,6700,.33);break;
+   case 'complete':
+   case 'upgrade':
+    knock(.013,186*f,.57);grit(.043,380,4600,.28,.077,.052);
+    knock(.25,287*f,.51);knock(.45,308*f,.68);
+    pluck(.61,196,.43,.61);pluck(.79,293.66,.40,.57);pluck(.99,392,.34,.58);
+    if(kind==='upgrade'){pluck(1.17,493.88,.34,.6);pluck(1.29,587.33,.27,.50);bell(.84,784,.16)}
+    break;
    case 'coins':
     for(let i=0;i<5;i++){
      let t=.076*i+.018*rand();
@@ -346,10 +482,13 @@ const fieldSound=(()=>{
   limiter.threshold.value=-12;limiter.ratio.value=6;limiter.knee.value=8;
   limiter.attack.value=.003;limiter.release.value=.18;
   bus=audio.createGain();bus.gain.value=muted||document.hidden?0:volume;
-  limiter.connect(audio.destination);bus.connect(limiter);
+  const headroom=audio.createGain();headroom.gain.value=.91;
+  limiter.connect(headroom);headroom.connect(audio.destination);bus.connect(limiter);
   // First-use sounds remain available immediately. Spread the rest across
   // spare frames so a large melee does not require a simultaneous bank bake.
-  const pending=Object.keys(cues).flatMap(k=>k==='peal'||k==='blast'?[k+'0']:[k+'0',k+'1']);
+  const priority=['grunt','hurt','alarm','warhorn','victory','defeat','hunt','deer','splash','fish','build','upgrade','complete'];
+  const pending=[...priority,...Object.keys(cues).filter(k=>!priority.includes(k))]
+   .flatMap(k=>Array.from({length:takesFor(k)},(_,i)=>k+i));
   function bake(){
    const key=pending.shift();
    buffer(key.slice(0,-1),Number(key.slice(-1)));
@@ -363,7 +502,7 @@ const fieldSound=(()=>{
   // can restrict workers, so retain the single-cue idle queue there.
   if(typeof Worker!=='undefined'&&location.protocol!=='file:'){
    try{
-    const worker=new Worker('sound.js?v=11');
+    const worker=new Worker('sound.js?v=12');
     worker.onmessage=({data})=>{
      if(!data){worker.terminate();return}
      buffer(data.kind,data.take,data.samples)
@@ -387,14 +526,14 @@ const fieldSound=(()=>{
  function play(kind,x,y,tx,ty,level=1){
   if(!audio||!bus||!volume||muted||document.hidden||audio.state==='suspended'||!Object.prototype.hasOwnProperty.call(cues,kind))return;
   const [duration,gain,interval,priority]=cues[kind],now=audio.currentTime;
-  if(now-(last.get(kind)??-1)<interval)return;
+  if(now-(last.get(kind)??-Infinity)<interval)return;
   let yaw=typeof view3!=='undefined'?view3.yaw||0:0;
   let width=Math.max(100,sx/(2*zoom)),height=Math.max(94,sy/(2*zoom));
   let cs=Math.cos(yaw),sn=Math.sin(yaw);
   const panAt=(X,Y)=>clamp(((X-cam.x)*cs-(Y-cam.y)*sn)/width,-.93,.93);
   let dx=x-cam.x,dy=y-cam.y,right=dx*cs-dy*sn,forward=dy*cs+dx*sn;
   let d=Math.hypot(right/width,forward/height*(typeof view3!=='undefined'?view3.up||.73:.73));
-  const radius=priority>=4?3.6:priority>=2?1.94:1.56;
+  const radius=kind==='warhorn'||kind==='alarm'?6:priority>=4?3.6:priority>=2?1.94:1.56;
   if(!Number.isFinite(d)||d>=radius)return;
   const fade=Math.min(1,(radius-d)*1.67)/(1+d*d*(priority>=4?.37:.98));
   if(voices.size>=24){
@@ -404,25 +543,32 @@ const fieldSound=(()=>{
    oldest.gain.gain.setTargetAtTime(0,now,.003);oldest.source.stop(now+.014);voices.delete(oldest)
   }
   last.set(kind,now);
-  const source=audio.createBufferSource(),panner=audio.createStereoPanner(),g=audio.createGain();
-  const take=priority>=4?0:1-(variation.get(kind)??1);
+  const source=audio.createBufferSource(),panner=typeof audio.createStereoPanner==='function'?audio.createStereoPanner():null,g=audio.createGain();
+  let take=((variation.get(kind)??Math.floor(Math.random()*takesFor(kind)))+1)%takesFor(kind);
+  if(takesFor(kind)>2&&Math.random()>.55)take=(take+1)%takesFor(kind);
   variation.set(kind,take);source.buffer=buffer(kind,take);
-  const pitch=kind==='peal'?1:.935+Math.random()*.13;
+  const pitch=priority>=4?1:kind==='grunt'||kind==='hurt'?.98+Math.random()*.04:.935+Math.random()*.13;
   source.playbackRate.value=pitch;
   g.gain.value=gain*fade*level*(.9+.12*Math.random());
-  panner.pan.setValueAtTime(panAt(x,y),now);
-  if(Number.isFinite(tx)&&Number.isFinite(ty))panner.pan.linearRampToValueAtTime(panAt(tx,ty),now+duration/pitch);
+  if(panner){
+   panner.pan.setValueAtTime(panAt(x,y),now);
+   if(Number.isFinite(tx)&&Number.isFinite(ty))panner.pan.linearRampToValueAtTime(panAt(tx,ty),now+duration/pitch);
+   panner.connect(g)
+  }
+  let filter;
   if(d>.65){
-   const f=audio.createBiquadFilter();f.type='lowpass';f.frequency.value=10500/(1+d*d);
-   source.connect(f);f.connect(panner)
-  }else source.connect(panner);
-  panner.connect(g);g.connect(bus);
+   filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=Math.max(350,10500/(1+d*d));
+   source.connect(filter);filter.connect(panner||g)
+  }else source.connect(panner||g);
+  g.connect(bus);
   const voice={priority,gain:g,source};
   voices.add(voice);
-  source.onended=()=>{voices.delete(voice);g.disconnect();source.disconnect();panner.disconnect()};
-  source.start()
+  source.onended=()=>{voices.delete(voice);g.disconnect();source.disconnect();if(panner)panner.disconnect();if(filter)filter.disconnect()};
+  source.start();
+  if(kind==='alarm'||kind==='warhorn'||kind==='victory'||kind==='defeat')soundState.duckUntil=Math.max(soundState.duckUntil,now+duration);
+  return true
  }
- return {prepare,play,master}
+ return {prepare,play,master,renderCue:(kind,take=0)=>render(kind,take),takesFor,keys:()=>Object.keys(cues)}
 })();
 function groundSound(h){
  if(typeof isBridgeLane==='function'&&isBridgeLane(h.x,h.y))return 'boards';
@@ -431,8 +577,13 @@ function groundSound(h){
 function foley(kind,x,y,tx,ty){
  if(kind==='step'){
   const material=groundSound({x,y,ground:roadNear(x,y)?'Road':s.weather==='Snow'?'Snow':s.weather==='Rain'?'Mud':Math.abs(x-river(y))<87?'Sand':'Grass'});
-  fieldSound.play(material,x,y,tx,ty,.42)
- }else fieldSound.play(kind,x,y,tx,ty)
+  return fieldSound.play(material,x,y,tx,ty,.42)
+ }else return fieldSound.play(kind,x,y,tx,ty)
+}
+// Listener-relative outcome cue; the result must be audible even when the
+// strategy camera is looking at a distant region rather than the battlefield.
+function soundEvent(kind){
+ return foley(kind,cam.x,cam.y)
 }
 function footfall(event,h){
  if(!audio||muted||!soundState.ready||!volume)return;

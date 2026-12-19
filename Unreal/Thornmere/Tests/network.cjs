@@ -7,7 +7,7 @@ const n=require('../Content/Valley/multiplayer.js');
  const id='ab'.repeat(12),sdp='v=0\r\n'+('a=fingerprint:sha-256 AB:CD:EF\r\n'+'a=candidate:1 1 udp 123 127.0.0.1 55677 typ host\r\n').repeat(26);
  for(const type of ['offer','answer']){
   const token=await n.netEncode(type,id,sdp);assert(token.length<2000);
-  assert.deepEqual(await n.netDecode('https://example.test/game?v=11#join='+token,type),{v:11,type,id,sdp});
+  assert.deepEqual(await n.netDecode('https://example.test/game?v=12#join='+token,type),{v:12,type,id,sdp});
   await assert.rejects(()=>n.netDecode(token,type==='offer'?'answer':'offer'));
  }
  await assert.rejects(()=>n.netDecode('bad token','offer'));

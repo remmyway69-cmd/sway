@@ -224,25 +224,48 @@ const masonry=(()=>{
   }
  }
  function mill(o,d,t,p){
-  const z=67*stage(p,.205,.61);if(!z)return;
-  rod([0,0,-2],[0,0,z],24,chalk,16,9);
+  const lv=o.lv||1,extra=(lv-1)*9,z=(67+extra)*stage(p,.205,.61);if(!z)return;
+  let metal=lv===3?0x4b5a67:slate;
+  rod([0,0,-2],[0,0,z],24,lv>1?stone:chalk,16,lv>1?12:9);
   pole(0,0,z*.26,3,22.9,oak);
+  if(lv>1){
+   rod([0,0,0],[0,0,Math.min(z,10)],25.5,base,24.5,12);
+   for(let row of [1,2])if(z>row*6)pole(0,0,row*6,1.45,25-row*.85,chalk);
+   if(d)for(let j=0;j<6;j++){
+    const a=j*tau/6,x=20*Math.cos(a),y=20*Math.sin(a);
+    box(x,y,4,7,5,8,base,a);
+   }
+   if(lv===3&&p>.61){
+    pole(0,0,52+extra*.5,3,19.8,chalk);
+    pole(0,0,54+extra*.5,1.4,21.2,base);
+   }
+  }
   if(p<.62)return;
-  pole(0,0,59,6,18.4,pine);
-  spire(0,0,65,22,19,slate,d);
-  port(0,22,1,10,17,d);
-  if(d)for(let side of [-1,1])casement(19*side,0,37,6,10,2*side,d);
+  pole(0,0,59+extra,6,18.4,pine);
+  spire(0,0,65+extra,22+(lv===3?2:0),19,metal,d);
+  port(0,22,1,10+lv,17,d);
+  if(d||lv>1)for(let side of [-1,1]){
+   casement(19*side,0,37+extra*.35,6,10,2*side,d,lv===3);
+   if(lv>1)casement(19*side,0,19,5,8,2*side,d)
+  }
+  if(lv===3&&p>.8){
+   gable(-17,-9,22,21,22,10,metal,d,stone);
+   box(-19,-9,11,21,22,22,chalk);stack(-23,-9,41,t,d,o.staff);
+   pennon(0,0,85+extra,14,t,teal);
+  }
   if(p<.8)return;
-  rod([0,13,53],[0,29,53],3.1,oak);
+  const hub=53+extra;
+  rod([0,13,hub],[0,29,hub],3.1,oak);
   for(let j=0;j<4;j++){
    let a=(o.wind||0)+.41+j*tau/4,co=Math.cos(a),si=Math.sin(a);
-   let point=(r,v)=>[r*co-si*v,28,53+si*r+co*v];
-   rod(point(0,0),point(45,0),1.51,oak,1.05,5);
-   quad(point(10,0),point(44,0),point(44,10),point(10,10),linen);
-   rod(point(10,10),point(44,10),.61,pine,.61,4);
-   if(d)for(let i=10;i<45;i+=d===2?4:8)rod(point(i,0),point(i,10),.41,honey,.41,4)
+   let point=(r,v)=>[r*co-si*v,28,hub+si*r+co*v];
+   let length=45+(lv-1)*3,width=10+(lv-1)*1.35;
+   rod(point(0,0),point(length,0),1.51,oak,1.05,5);
+   quad(point(10,0),point(length-1,0),point(length-1,width),point(10,width),linen);
+   rod(point(10,width),point(length-1,width),.61,pine,.61,4);
+   if(d)for(let i=10;i<length;i+=d===2?4:8)rod(point(i,0),point(i,width),.41,honey,.41,4)
   }
-  M.gem(0,29,53,4,3.6,4,gilt)
+  M.gem(0,29,hub,4+(lv-1)*.6,3.6,4,gilt)
  }
  function stall(x,y,w,k,d,t){
   for(let i of [-1,1])for(let j of [-1,1])box(x+i*(w*.5-2),y+j*8,11,1.67,1.67,23,oak);
@@ -254,10 +277,144 @@ const masonry=(()=>{
    if(d)M.gem((a+b)*.5,y+7,11,w/13,2.6,2,i%2?gilt:0x9dad44,5)
   }
  }
+ // Upgraded civic buildings exchange flimsy structures for stone foundations,
+ // permanent pavilions and vertical silhouettes. Keep their established ground
+ // footprint: path-finding and the shared multiplayer state need no migration.
+ function marketHall(o,d,t,p){
+  let lv=o.lv,h=lv===2?28:42,lift=stage(p,.07,.27);
+  box(0,0,-.7,76,41,3.4,base);
+  if(!lift)return;
+  for(let x of [-31,0,31])for(let y of [-17,17]){
+   box(x,y,4,7,7,8,stone);
+   box(x,y,4+(h-4)*lift/2,4.8,4.8,(h-4)*lift,lv===3?chalk:oak);
+   if(lv===3&&p>.44)box(x,y,h-2,6.4,6.4,4.5,stone)
+  }
+  if(p<.48)return;
+  for(let y of [-18,18])box(0,y,h,76,5,4,oak);
+  for(let x of [-31,0,31])box(x,0,h,5,38,3.7,oak);
+  if(p>.56)for(let i of [-1,1])stall(i*17,0,29,i===1?teal:verm,d,t);
+  if(p<.71)return;
+  gable(0,0,h+2,79,45,lv===3?23:15,lv===3?slate:verm,d,0,stage(p,.71,.96));
+  if(lv===3){
+   box(0,0,6,68,25,10,stone);
+   box(0,0,h+12,21,17,23,chalk);
+   gable(0,0,h+22,26,22,10,slate,d,chalk);
+   if(d)for(let x of [-6,6])casement(x,8.5,h+16,4.2,7.3,1,d,true);
+   pennon(-30,0,h+24,12,t,teal);pennon(30,0,h+24,12,t,verm)
+  }
+  if(d&&lv===2){pennon(-31,-15,h+8,9,t,teal);barrel(33,13,d)}
+  for(let y of [-22,22])box(0,y,1.2,73,2.4,2.4,stone)
+ }
+ function stoneWatchtower(o,d,t,p){
+  const lv=o.lv,height=lv===2?72:87,rise=stage(p,.17,.66);
+  box(0,0,2.2,39,37,4.4,base);if(!rise)return;
+  let h=height*rise;
+  box(0,0,h*.5,29,27,h,stone);
+  for(let i=0;i<Math.ceil(h/12);i++){
+   let z=Math.min(h,12*i),amount=Math.min(2,h-z);
+   if(amount>0)box(0,0,z+amount*.5,29.6,27.8,amount,lv===3?chalk:base)
+  }
+  for(let x of [-14.5,14.5])for(let y of [-13.5,13.5])box(x,y,h*.5,3.7,3.7,h,chalk);
+  if(d||lv===3)for(let side of [-1,1])for(let z of [26,45,63]){
+   if(z+5>h)continue;
+   casement(0,13.65*side,z,3.3,11.5,side,Math.max(1,d),lv===3);
+   casement(14.7*side,0,z,3.3,11.5,side*2,Math.max(1,d))
+  }
+  if(h>21)port(0,13.7,4,9.7,16,d);
+  if(p<.67)return;
+  box(0,0,height,39,36,6,base);
+  box(0,0,height+3.6,42,39,2.45,chalk);
+  for(let side of [-1,1]){
+   box(0,side*18.3,height+8,40,3.2,7,stone);
+   box(side*19,0,height+8,3.2,37,7,stone);
+  }
+  if(lv===2){
+   for(let side of [-1,1])for(let i of [-1,1])pole(side*16,i*15,height+10,22,1.6,pine);
+   if(p>.82){spire(0,0,height+33,26,22,slate,d);pennon(0,0,height+55,15,t,teal)}
+  }else if(p>.8){
+   // Open fighting deck ringed by battlements and two recognisable turrets.
+   for(let side of [-1,1])for(let i=-1;i<2;i++){
+    box(i*14,side*18.5,height+15.2,7.8,4.8,8.5,stone);
+    box(side*19,i*13,height+15.2,4.8,7.8,8.5,stone)
+   }
+   for(let side of [-1,1]){
+    pole(16*side,14*side,height+5,30,7.2,stone);
+    pole(16*side,14*side,height+29,4,8.2,chalk);
+    spire(16*side,14*side,height+35,9.2,18,slate,d)
+   }
+   box(0,0,height+7,17,13,7,oak);
+   pennon(0,0,height+11,19,t,teal)
+  }
+ }
+ function regionalSeat(o,d,t,p){
+  // With clear room for the parade ground, this is a crenellated regional
+  // guildhall rather than a copy of the capital's High Hall.
+  let f=stage(p,.03,.22);
+  if(!f)return;
+  box(0,0,-.9,131*f,91*f,3.6,base);
+  box(0,0,1.6,127*f,87*f,1.4,0xaaa08a);
+  if(p>.21)cottage(90,44,43,24,0x36516a,chalk,p,d,'barracks');
+  const rise=stage(p,.23,.71);
+  if(rise){
+   for(let sign of [-1,1]){
+    let x=sign*47,z=55*rise;
+    box(x,-16,z*.5,24,25,z,stone);
+    box(x,-16,2.4,27,28,4.8,base);
+    if(d)for(let j=0;j<Math.floor(z/8);j++){
+     box(x,-29,j*8+3.5,25,.8,1.1,base);
+     for(let exit of [-1,1])box(x+exit*12.4,-16,j*8+3.5,.8,20,1.2,base)
+    }
+    if(p>.61)casement(x,-28,z*.66,5,11,-1,d,true);
+    if(p>.72){
+     box(x,-16,55,28,29,4,chalk);
+     for(let pos of [-9,0,9])for(let side of [-1,1]){
+      box(x+pos,-16+side*13.5,59,5.3,3.1,7,stone);
+      if(pos)box(x+side*13.1,-16+pos,59,3.1,5.3,7,stone)
+     }
+     if(p>.89){spire(x,-16,60,13,22,slate,d);pennon(x,-16,82,15,t,sign===1?teal:verm)}
+    }
+   }
+  }
+  if(p<.7)return;
+  // Oriel chamber over the front entrance and real stone steps.
+  box(0,22,32,25,15,25,stone);
+  for(let x of [-12,12])box(x,29,31.5,3.1,6,27,chalk);
+  if(d)for(let x of [-7,0,7])casement(x,29.6,34,4,9,1,d,true);
+  gable(0,22,44,31,20,16,slate,d,stone);
+  port(0,29,0,17,22,d,oak);
+  for(let i=0;i<3;i++)box(0,30+i*2.3,1.6-i*.53,21+i*2,3.7,2,stone);
+  if(p<.83)return;
+  // Parade yard with flagstones, armory racks and visible practice shields.
+  for(let sign of [-1,1]){
+   for(let j=0;j<3;j++){
+    box(sign*(35+j*9),33,2,7.8,14,2,0x8a7b66);
+    box(sign*(36+j*9),41,4.4,7.6,1.8,6,base)
+   }
+   box(sign*57,19,5,8,15,10,stone);
+   pole(sign*56,35,0,33,1.5,oak);pennon(sign*56,35,30,11,t,sign===1?teal:verm)
+  }
+  if(p<.92)return;
+  const shield=d?5:3;
+  for(let j=0;j<shield;j++){
+   let x=22+j*7,z=11+(j%2)*2;
+   rod([x,25,3],[x,25,18],.69,oak);
+   rod([x-2.8,26,z],[x+2.8,26,z],.74,oak);
+   rod([x,26,z],[x,27,z],4.1,base,3.35,9);
+   rod([x,27,z],[x,27.7,z],2.95,j%2?verm:teal,2.2,9);
+   M.gem(x,28,z,.95,.6,.95,gilt,5)
+  }
+  if(d){
+   for(let j=0;j<3;j++)barrel(-26-j*9,34,d);
+   for(let j=0;j<2;j++){box(-40+j*10,22,4,7,8,8,pine);box(-40+j*10,22,8,7.6,8.6,1.3,oak)}
+   for(let side of [-1,1])for(let j=0;j<4;j++)box(side*(8+j*10),17,44,1.5,1.5,1.8,gilt);
+   for(let side of [-1,1])M.gem(side*13,32,20,1.2,1.2,2.5+.35*Math.sin(10*t+side),0xffaa37,5)
+  }
+ }
  function finishSite(o,d,t,p){
   const k=o.k,work=o.open!==false&&o.staff!==0;
   if(k==='mill'){mill(o,d,t,p);return}
   if(k==='hall'){hall(d,t);return}
+  if(k==='towncentre'){regionalSeat(o,d,t,p);return}
   if(k==='pit'){
    if(p<.27)return;
    for(let i=0;i<7;i++)M.gem((i%3)*12-33,Math.floor(i/3)*11-10,2,10,9,7+(i*13)%9,i%2?stone:base,5);
@@ -273,6 +430,7 @@ const masonry=(()=>{
    return
   }
   if(k==='market'){
+   if(o.lv>1){marketHall(o,d,t,p);return}
    if(p>.33)stall(-18,-8,35,verm,d,t);
    if(p>.57)stall(20,6,32,teal,d,t);
    if(d&&p>.84){barrel(17,-14,d);barrel(-5,17,d)}
@@ -309,6 +467,7 @@ const masonry=(()=>{
    return
   }
   if(k==='tower'){
+   if(o.lv>1){stoneWatchtower(o,d,t,p);return}
    const h=73*stage(p,.21,.64);if(!h)return;
    for(let x of [-1,1])for(let y of [-1,1]){
     let a=[x*16,y*16,0],b=[x*11,y*11,h];rod(a,b,2.87,pine,2.12,5);
@@ -360,9 +519,34 @@ const masonry=(()=>{
   }[k];
   if(!type)return;
   let [w,l,h,r,col,fill]=type;
-  if(o.lv===2){h+=8;if(k==='home')col=slate}
+  const lv=o.lv||1;
+  // Additional floors use actual distinct wall, timber band and roof geometry
+  // instead of upscaling the early house. Tile roofs darken as the guild grows.
+  if(lv>1){h+=lv===3?25:13;if(k==='home')col=lv===3?0x2e445b:slate;
+   if(['wood','farm','store','workshop'].includes(k))col=lv===3?slate:0x7c5140;
+   if(k==='inn'&&lv===3)col=slate;
+  }
   cottage(w,l,h,r,col,fill,p,d,k);
   if(p<.88)return;
+  if(lv>1){
+   // Stone sill, visible upper storey joists and individual upstairs windows.
+   const floors=lv===3?[.39,.76]:[.56],side=l*.5;
+   box(0,0,3.1,w+1,l+1,5.8,lv===3?stone:base);
+   for(let level of floors){
+    box(0,0,h*level-5,w+2,l+2,2.5,oak);
+    for(let sign of [-1,1])for(let x of [-w*.27,w*.27]){
+     casement(x,side*sign,h*level+1,6,7.1,sign,d,lv===3);
+     if(d)rod([x-2.2,side*sign,h*level-3],[x+3.4,side*sign,h*level+5],.74,honey)
+    }
+   }
+   if(lv===3){
+    // Projected cross-gable over the principal door; roofline differs at a glance.
+    let mid=Math.min(25,w*.43);
+    M.box(0,side-4,h*.85,mid,15,h*.30,fill);
+    gable(0,side-4,h+8,mid+5,20,11,col,d,fill);
+    casement(0,side+4,h-1,7.6,9,1,d,true);
+   }
+  }
   if(k==='home'){
    stack(15,-6,h+r+9,t,d,true);
    if(d&&(o.lv>1||o.id%3===0)){
@@ -442,14 +626,172 @@ const masonry=(()=>{
    barrel(34,-9,d)
   }
  }
+ // Occupation-specific yard equipment makes upgraded industry legible from
+ // the strategy camera: housed saw, deep trough, second kiln and stacked stores.
+ function tierWorks(o,d,t,p){
+  let lv=o.lv||1,k=o.k,top=lv===3,add=lv===3?25:13,work=o.staff!==0&&o.open!==false;
+  if(lv<2||p<.95||['hall','tower','market','mill'].includes(k))return;
+  function pergola(x,y,z,w,l,col){
+   for(let x0 of [-w*.44,w*.44])for(let y0 of [-l*.42,l*.42])box(x+x0,y+y0,z/2,2.8,2.8,z,pine);
+   box(x,y,z,w,l,2.1,col);
+   if(d)for(let i=0;i<Math.ceil(w/7);i++)box(x-w*.5+i*6.5,y,z+1.1,.62,l,1.2,oak)
+  }
+  function crate(x,y,z,w=8){
+   box(x,y,z+w/2,w,w*.78,w,pine);
+   for(let x0 of [-w*.35,w*.35])box(x+x0,y+w*.41,z+w*.5,1.1,.64,w,oak);
+   box(x,y+w*.43,z+w*.48,w,.82,1.2,honey)
+  }
+  if(k==='home'){
+   // A raised balcony with oak rail; master level receives a stone porch and
+   // carved gabled bay, providing a recognisable domestic upgrade at distance.
+   const h=29+add,dy=19,z=top?25:18;
+   box(0,dy+1,z,33,11,2.5,oak);
+   for(let x of [-15,-5,5,15]){
+    box(x,dy+6,z+4,1.35,1.4,7.8,pine);
+    if(d)rod([x,dy+3,z-1],[x,dy,z-7],1,honey)
+   }
+   box(0,dy+6,z+8,34,1.9,1.8,honey);
+   if(top){
+    box(0,dy+2,1,37,15,3,stone);
+    for(let x of [-15,15])box(x,dy+7,7,5.5,5.5,13,chalk);
+    gable(0,dy+3,15,39,18,8,slate,d,0)
+   }
+  }else if(k==='wood'){
+   pergola(18,21,16,30,22,top?slate:honey);
+   for(let i=0;i<(top?9:5);i++){
+    let x=-26+(i%3)*8,y=22,z=3+Math.floor(i/3)*6;
+    rod([x,y-9,z],[x,y+9,z],3.1,oak,3.1,6);
+    if(d)rod([x,y+9,z],[x,y+9.3,z],2.5,honey,2.5,6)
+   }
+   if(top){
+    box(23,24,4,18,11,8,base);box(23,24,9,18,12,2,oak);
+    // Toothed circular saw above the sawing bench.
+    rod([23,24,8],[23,24.8,8],6.4,iron,6.4,12);
+    for(let j=0;j<10;j++){
+     let angle=j*tau/10+(work?t*5:0);
+     M.gem(23+6.4*Math.cos(angle),24.5,8+6.4*Math.sin(angle),1.1,.55,1.1,0xabb4b6,3)
+    }
+   }
+  }else if(k==='farm'){
+   pergola(-19,22,17,33,21,top?slate:straw);
+   for(let i=0;i<(top?8:4);i++){
+    const x=-30+(i%4)*8.4,z=Math.floor(i/4)*6;
+    box(x,25,z+3,8,9.4,6,0xdba649);if(d)box(x,25,z+3,.85,9.8,6.3,oak)
+   }
+   if(top){
+    // Threshing drum and gear linkage at the side of the harvest shed.
+    rod([25,17,7],[25,34,7],5.7,pine,5.7,9);
+    for(let j=0;j<8;j++){
+     const a=j*tau/8+(work?t*1.45:0),x=25+Math.cos(a)*6,z=7+Math.sin(a)*6;
+     rod([x,17,z],[x,34,z],.75,iron,.75,4)
+    }
+    for(let y of [15,36])box(25,y,3.6,8,2.7,7.2,oak);
+   }
+  }else if(k==='pit'){
+   // Masons pick up dressed ashlar under roof while the crane lifts blocks.
+   pergola(-20,18,21,27,18,top?slate:pine);
+   for(let i=0;i<(top?10:5);i++){
+    let x=-33+(i%4)*7,y=24-Math.floor(i/4)*8,z=2+(i%3===0?3:0);
+    box(x,y,z,6.7,6.5,3.9,[stone,chalk,base][i%3])
+   }
+   if(top){
+    for(let side of [-1,1])pole(27+side*4,-6,0,55,2.75,oak);
+    rod([27,-6,55],[-12,-6,40],3,honey,2.4,6);
+    let z=work?15+11*Math.sin(t*.72):20;
+    rod([-12,-6,40],[-12,-6,z],.48,ash);
+    box(-12,-6,z-4,10,9,7.3,stone)
+   }
+  }else if(k==='forge'){
+   pergola(22,21,24,29,22,top?slate:iron);
+   box(24,25,8,16,17,16,stone);box(24,25,17,19,19,3,chalk);
+   box(24,34,8,9,1.1,8.7,work?0xd66d20:ash);
+   stack(24,25,35+(top?12:0),t,d,work,true);
+   if(top){
+    for(let j=0;j<3;j++)box(-31+j*6,25,4,5,12,8,iron);
+    box(-21,30,8,10,6,3,iron);pole(-21,30,0,7,3.2,pine)
+   }
+  }else if(k==='store'){
+   let h=42+add;
+   if(top){
+    box(0,0,h+rWhere(k),22,18,17,chalk);
+    gable(0,0,h+rWhere(k)+8,27,23,11,slate,d,chalk)
+   }
+   pergola(-13,22,18,40,20,top?slate:verm);
+   for(let i=0;i<(top?8:4);i++)crate(-29+i%4*9,26,Math.floor(i/4)*8,8)
+  }else if(k==='barracks'){
+   // Arm racks and a stone guard turret, plus distinct royal standards.
+   pergola(-17,23,17,30,20,top?slate:pine);
+   for(let j=0;j<(top?8:4);j++){
+    const x=-31+j*4,dy=27;
+    rod([x,dy,0],[x,dy,20],.43,oak,.34,4);
+    rod([x,dy,20],[x,dy,24],1.1,iron,.06,4);
+   }
+   if(top){
+    pole(31,-12,0,65,9.5,stone);pole(31,-12,65,3,11.2,chalk);
+    spire(31,-12,68,13.2,20,slate,d);
+    pennon(-24,0,38+add+22,19,t,verm)
+   }
+  }else if(k==='shrine'){
+   // Enlarged abbey gains buttresses, a cloister porch and a taller second tower.
+   for(let x of [-33,0,33])for(let side of [-1,1]){
+    box(x,side*22,9,6,8,18,stone);box(x,side*22,19,8,10,3,chalk);
+   }
+   for(let x of [-14,14])pole(x,28,0,23,2,chalk);
+   gable(0,28,23,35,15,10,slate,d,0);
+   if(top){
+    box(31,5,44,20,21,89,chalk);box(31,5,89,24,25,3.5,stone);
+    casement(31,16.5,72,8.4,17.5,1,d,true);
+    spire(31,5,91,17,34,slate,d);pole(31,5,125,11,1,gilt);
+    tracery(0,-21,29,8,d)
+   }
+  }else if(k==='well'){
+   // A public water court surrounds the old well with dressed stone and
+   // extra troughs; the master cistern uses an ornate tiled lantern roof.
+   for(let sign of [-1,1]){
+    box(sign*27,15,3.4,12,19,6.8,stone);
+    box(sign*27,15,6.8,9,15,.9,0x326d80);
+    for(let y of [6,24])box(sign*27,y,7.15,13,2.6,2.1,chalk)
+   }
+   if(top){
+    for(let x of [-24,24])for(let y of [-12,12])pole(x,y,0,39,2.35,chalk);
+    box(0,0,38.7,52,31,4,stone);
+    gable(0,0,41,56,33,22,slate,d,0);M.gem(0,0,64,2.1,2.1,3.8,gilt,5);
+   }else{
+    for(let sign of [-1,1])for(let y of [-10,10])box(sign*18,y,3,5.2,5.2,6,chalk)
+   }
+  }else if(k==='inn'){
+   pergola(18,23,20,28,16,top?slate:verm);
+   for(let j=0;j<(top?5:3);j++)barrel(6+j*6,26,d);
+   box(19,25,8,20,9,2.5,honey);
+   if(top){
+    gable(17,-12,37+add,22,21,19,slate,d,chalk);
+    box(17,-12,37+add-5,19,18,10,chalk);
+    casement(17,-22,37+add-3,6.3,8,-1,d,true);
+    pennon(30,0,37+add+24,15,t,teal)
+   }
+  }else if(k==='workshop'){
+   pergola(-19,24,22,29,18,top?slate:teal);
+   for(let j=0;j<(top?6:3);j++){
+    let x=-30+j*5,z=7+(j%2)*6;
+    rod([x,28,z-6],[x,28,z+6],.55,oak,.55,4);
+    rod([x-2,29,z],[x-2,29.8,z],3.3,base,3.3,7);
+    rod([x-2,29.8,z],[x-2,30.2,z],2.8,teal,2.8,7)
+   }
+   if(top){
+    box(24,-11,13,21,20,26,stone);gable(24,-11,27,25,24,17,slate,d,stone);
+    box(24,-11,33,7,7,12,iron);M.gem(24,-11,39,3,3,1.7,iron,5)
+   }
+  }
+ }
+ function rWhere(k){return k==='store'?23:20}
  function site(o,z,p,d,t){
   let k=o.k;
   M.base(o.x,o.y,z,0,o.lv>1?1.12:1);
   if(p<.955&&k!=='well'){
-   const wide=k==='shrine'||k==='hall'||k==='inn',high=k==='mill'||k==='tower';
+   const wide=k==='shrine'||k==='hall'||k==='inn'||k==='towncentre',high=k==='mill'||k==='tower';
    skeleton(wide?92:high?34:57,wide?40:32,high?57:31,high?17:21,p,d)
   }
-  finishSite(o,d,t,p)
+  finishSite(o,d,t,p);tierWorks(o,d,t,p)
  }
  function fort(o,z,p,d,t){
   M.base(o.x,o.y,z,o.kind==='ballista'&&Number.isFinite(o.angle)?o.angle:o.cross?tau*.25:0,1);

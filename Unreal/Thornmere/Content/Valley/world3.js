@@ -124,8 +124,8 @@ function bannerAt(o){
 function pickPlot3(o){
  let [x,y]=project(o.x,o.y),result,nearest=1;
  for(const b of s.sites){
-  let [X,Y]=project(b.x,b.y,groundZ(b.x,b.y)+(b.k==='hall'?47:b.k==='tower'?42:25));
-  let size=b.k==='hall'?80:b.k==='shrine'?64:45;
+  let [X,Y]=project(b.x,b.y,groundZ(b.x,b.y)+(b.k==='hall'||b.k==='towncentre'?47:b.k==='tower'?42:25));
+  let size=b.k==='hall'||b.k==='towncentre'?80:b.k==='shrine'?64:45;
   let score=Math.min(dist(o,b)/size,Math.hypot((x-X)/(size*zoom),(y-Y)/(size*zoom)));
   if(score<nearest){nearest=score;result=b}
  }
@@ -154,7 +154,7 @@ function drawSoldiers3(){
    M.face(a,b,d,u.red?0xb22520:0x075680);M.face(d,e,b,u.red?0xdc3921:0x177597)
   }
  }
- const level=zoom<(view3.software?1.6:1.2)?0:zoom<2.8?1:2;
+ const level=zoom<.65||all.length>550&&zoom<.95?-1:zoom<(view3.software?1.6:1.2)?0:zoom<2.8?1:2;
  for(let f of all){
   if(!onScene(f.x,f.y,60))continue;
   let elapsed=animClock-f.strike,stun=animClock-f.hit,fallen=animClock-f.fall;
@@ -165,7 +165,7 @@ function drawSoldiers3(){
   let z=groundZ(f.x,f.y);
   if(fallen>4)z-=(fallen-4)*14;
   if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
-  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,f===follow?2:level,f.index+f.unit.id);
+  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,f===follow?2:level===2&&all.length>300&&Math.hypot(f.x-cam.x,f.y-cam.y)>160?1:level,f.index+f.unit.id);
   if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
   f.lastPhase=f.phase
  }
@@ -186,20 +186,23 @@ function hero3(){
  let h=s.hero;if(!onScene(h.x,h.y))return;
  let m=h.mounted,clip='idle',phase=(animClock*.56)%1;
  if(heroAct){clip=heroAct.kind;phase=heroAct.time/heroAct.duration}
+ else if(typeof wildPose12==='function'&&h.wildAction){const a=wildPose12(h);if(a){clip=a.clip;phase=a.phase}}
+ else if(h.hurtTime>.95){clip='stun';phase=clamp((1.25-h.hurtTime)/.29,0,1)}
  else if(h.z>0){clip='jump';phase=clamp(.5-.5*h.vz/(m?71:58),0,1)}
  else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase}
  let z=groundZ(h.x,h.y);
- actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0,'',h.weapon||'sword')
+ actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword');
+ if(typeof drawWildAction12==='function'&&h.wildAction)drawWildAction12(h,2);
 }
 function works3D(detail){
  for(let b of s.sites){
   if(!onScene(b.x,b.y,177))continue;
-  let z=groundZ(b.x,b.y),p=b.build?1-b.build/(b.k==='home'?3.2:5.5):b.breaking?clamp((b.breaking-.19)/1.02,0,1):1;
+  let z=groundZ(b.x,b.y),p=b.build?1-b.build/(b.k==='home'?3.2:b.k==='towncentre'?10:5.5):b.breaking?clamp((b.breaking-.19)/1.02,0,1):1;
   if(b.k!=='hall'||s.hall)building3D(b,z,p,detail,animClock);
   if(b.build||b.breaking){
    if(b.staff||b.breaking)for(let side of [-1,1]){
     let x=b.x+side*45,y=b.y+22;
-    let time=b.breaking?2.4-b.breaking:(b.k==='home'?3.2:5.5)-b.build;
+    let time=b.breaking?2.4-b.breaking:(b.k==='home'?3.2:b.k==='towncentre'?10:5.5)-b.build;
     if(b.breaking&&time>1.55)continue;
     actor3D(side<0?'wright':'porter',x,y,groundZ(x,y),side<0?0:Math.PI,14,'hammer',(time/.716+(side<0?.45:0))%1,Math.max(1,detail))
    }
@@ -234,15 +237,17 @@ function works3D(detail){
  if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
 }
 function scene3(dt){
- M.begin();landMesh();flora3D();if(typeof points3D==='function')points3D();
+ M.begin();landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
  works3D(detail);
  for(let o of walkers){
   if(!onScene(o.x,o.y,40))continue;
   let z=groundZ(o.x,o.y),d=closeUp(o)?2:detail;
-  actor3D(o.kind,o.x,o.y,z,o.heading,o.size,o.clip,o.phase,d,o.i,o.trade);
-  workProps(o,z,d,animClock)
+  const pose=typeof wildPose12==='function'&&o.wildAction?wildPose12(o):null;
+  actor3D(o.kind,o.x,o.y,z,o.heading,o.size,pose?.clip||o.clip,pose?.phase??o.phase,d,o.i,o.trade,pose?.weapon||'sword');
+  if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
  }
+ if(typeof drawWildlife12==='function')drawWildlife12(s);
  drawSoldiers3();hero3();if(typeof netDraw==='function')netDraw();
  for(let e of effects)if(e.kind==='arrow'&&animClock>=e.t){
   let u=clamp((animClock-e.t)/e.duration,0,1);
@@ -252,7 +257,8 @@ function scene3(dt){
  }
  debris3D(dt);
  if(buildKey&&cursor&&!exploring){
-  if(works[buildKey]){
+  if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey))roadPreview12(s,buildKey,drag?.lay||cursor,cursor,crossWall);
+  else if(works[buildKey]){
    for(let f of chainPlan(cursor))fort3D({...f,build:0,hp:works[f.kind].hp},groundZ(f.x,f.y),1,1,animClock)
   }else building3D({...cursor,k:buildKey,id:s.serial+1,lv:1,wind:0},groundZ(cursor.x,cursor.y),1,1,animClock)
  }
@@ -285,13 +291,15 @@ function worldHUD(){
    ring3(u,41,'#f7dd99');
    c.setLineDash([4,5]);ring3(u,u.type==='Bows'?(s.weather==='Mist'?164:248):76,'#f7dda4bb');c.setLineDash([]);
   }
+  if(typeof isEscort12==='function'&&isEscort12(u)){
+   const h=escortLord12(s,u);if(h){let p=project(u.x,u.y),q=project(h.x,h.y);if(u.id===unitID){c.setLineDash([3,6]);line(c,...p,...q,'#98cfb2',1.6);c.setLineDash([])}ring3(u,42,u.stance==='Protect'?'#83c5aeb0':'#a9c6e7aa')}}
   if(u.to){
    let p=project(u.x,u.y),q=project(u.to.x,u.to.y);
    c.setLineDash([7,5]);line(c,...p,...q,'#f6ce83',2);c.setLineDash([]);ring3(u.to,10,'#f6ce83')
   }
   if(follow||exploring&&zoom>3)continue;
   while(badges.some(b=>Math.abs(b.x-x)<43&&Math.abs(b.y-y)<23))y-=23;
-  badges.push({u,x,y});badge3(x,y,u.type.charAt(0)+'  '+u.n,u.red?'#702c23ed':u.id===unitID?'#93692a':'#103543e8');
+  badges.push({u,x,y});badge3(x,y,(typeof isEscort12==='function'&&isEscort12(u)?'✦ ': '')+u.type.charAt(0)+'  '+u.n,u.red?'#702c23ed':u.id===unitID?'#93692a':'#103543e8');
   c.fillStyle=u.red?'#f5876f':'#76dac8';c.fillRect(x-18,y+8,36*u.n/u.max,2)
  }
  if(follow){ring3(follow,works[follow.kind]?25:10,'#ffe0a5');if(follow.kind==='ballista'){c.setLineDash([6,5]);ring3(follow,s.weather==='Mist'?290:430,'#b7e1b3a0');c.setLineDash([])}}
@@ -301,9 +309,9 @@ function worldHUD(){
   path(c,[[x,y-7],[x-5,y],[x,y+7],[x+5,y]],'#552e1e');path(c,[[x,y-5],[x-3,y],[x,y+5],[x+3,y]],'#ffd36a')
  }
  for(let o of s.sites){
-  if(o.id===plotID||o.id===hover&&!buildKey)ring3(o,o.k==='hall'?83:51,'#ffe4a0d4');
+  if(o.id===plotID||o.id===hover&&!buildKey)ring3(o,o.k==='hall'||o.k==='towncentre'?83:51,'#ffe4a0d4');
   if(o.breaking||o.build){
-   let p=o.breaking?1-o.breaking/2.4:1-o.build/(o.k==='home'?3.2:5.5);
+   let p=o.breaking?1-o.breaking/2.4:1-o.build/(o.k==='home'?3.2:o.k==='towncentre'?10:5.5);
    let label=o.breaking?'Dismantling':!o.staff?'Waiting for workers':['Foundation','Framing','Walls','Roofing'][Math.floor(p*4)];
    badge3(...project(o.x,o.y,groundZ(o.x,o.y)+76),label+'  '+Math.floor(100*p)+'%')
   }
@@ -328,7 +336,8 @@ function worldHUD(){
   badge3(...project(e.x,e.y,groundZ(e.x,e.y)+28+t*31),e.text,'#301b11c5');c.globalAlpha=1
  }
  if(buildKey&&cursor&&!exploring){
-  let plan=works[buildKey]?chainPlan(cursor):null,why=plan?quoteWorks(s,plan):blocked(s,buildKey,cursor.x,cursor.y);
+  const road=typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)?quoteRoad12(s,buildKey,drag?.lay||cursor,cursor,crossWall):null;
+  let plan=works[buildKey]?chainPlan(cursor):null,why=road?road.reason:plan?quoteWorks(s,plan):blocked(s,buildKey,cursor.x,cursor.y);
   let pos=project(cursor.x,cursor.y),col=why?'#ff9775':'#ffda84';
   if(plan){
    for(let f of plan){
@@ -337,7 +346,7 @@ function worldHUD(){
    }
    if(buildKey==='keg')ring3(cursor,128,'#ff9a57aa');if(buildKey==='ballista')ring3(cursor,s.weather==='Mist'?290:430,'#b7e1b3a0')
   }else ring3(cursor,56,col);
-  badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(plan?plan.length+' × '+works[buildKey].name:'Build '+plans[buildKey][0]),'#14221ef2',col,14)
+  badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(road?roadPlans12[buildKey].name+' · '+costs(road.price)+' · '+road.seconds.toFixed(1)+'s':plan?plan.length+' × '+works[buildKey].name:'Build '+plans[buildKey][0]),'#14221ef2',col,14)
  }
 }
 function paint(dt,elapsed){

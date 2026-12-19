@@ -94,7 +94,7 @@ function banner(c,x,y,red,sz=1){
 }
 const sprout=off(128,64),spot=sprout.getContext('2d');let glow=spot.createRadialGradient(64,32,1,64,32,32);glow.addColorStop(0,'#151e0cdc');glow.addColorStop(.63,'#19231399');glow.addColorStop(1,'#19231300');spot.translate(-64,0);spot.scale(2,1);spot.fillStyle=glow;spot.fillRect(32,0,64,64);
 function shade(x,y,w,h,a=.8){ctx.globalAlpha=a;ctx.drawImage(sprout,x-w/2,y-h/2,w,h);ctx.globalAlpha=1}
-function bxSize(b){return (b.k==='hall'?313:b.k==='shrine'?240:b.k==='tower'?208:b.k==='mill'?225:b.k==='market'?196:b.k==='home'?174:191)*(b.lv>1?1.14:1)}
+function bxSize(b){return (b.k==='hall'||b.k==='towncentre'?313:b.k==='shrine'?240:b.k==='tower'?208:b.k==='mill'?225:b.k==='market'?196:b.k==='home'?174:191)*(b.lv>1?1.14:1)}
 function makeLayer(){
  let q=season(s);if(q!==terrain)groundLayer(q);
  if(dirty)indexWilds();
