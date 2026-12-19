@@ -1,0 +1,110 @@
+[
+  {
+    "asset": "Human_Villager",
+    "vertices": 4925,
+    "height_m": 1.824,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Archer",
+    "vertices": 7309,
+    "height_m": 1.814,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Guard",
+    "vertices": 6729,
+    "height_m": 1.878,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Lord",
+    "vertices": 7483,
+    "height_m": 1.866,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Villager_B",
+    "vertices": 5263,
+    "height_m": 1.834,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Archer_B",
+    "vertices": 7134,
+    "height_m": 1.851,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Guard_B",
+    "vertices": 7569,
+    "height_m": 1.876,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Lord_B",
+    "vertices": 8197,
+    "height_m": 1.849,
+    "skin_normalized": true
+  },
+  {
+    "asset": "Human_Idle",
+    "frames": 61,
+    "loop": true,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Walk",
+    "frames": 34,
+    "loop": true,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Run",
+    "frames": 23,
+    "loop": true,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Attack",
+    "frames": 28,
+    "loop": false,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Work",
+    "frames": 43,
+    "loop": true,
+    "inplace": true
+  },
+  {
+    "asset": "Human_GuardPose",
+    "frames": 49,
+    "loop": true,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Fall",
+    "frames": 34,
+    "loop": false,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Bow",
+    "frames": 43,
+    "loop": false,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Harvest",
+    "frames": 41,
+    "loop": false,
+    "inplace": true
+  },
+  {
+    "asset": "Human_Parry",
+    "frames": 21,
+    "loop": false,
+    "inplace": true
+  }
+]

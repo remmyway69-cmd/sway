@@ -2,7 +2,30 @@
   "FileVersion": 3,
   "EngineAssociation": "5.9",
   "Category": "Games",
-  "Description": "Thornmere - a valley under your rule",
-  "Modules": [{"Name":"Thornmere","Type":"Runtime","LoadingPhase":"Default"}],
-  "Plugins": [{"Name":"WebBrowserWidget","Enabled":true}]
+  "Description": "Thornmere Native Realm \u2014 Unreal 5.9 alpha",
+  "Modules": [
+    {
+      "Name": "Thornmere",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "WebBrowserWidget",
+      "Enabled": true
+    },
+    {
+      "Name": "ProceduralMeshComponent",
+      "Enabled": true
+    },
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "Enabled": true
+    }
+  ]
 }

@@ -1,4 +1,33 @@
-# Thornmere · The Bell Siege
+# Thornmere · Native Realm (V24 alpha)
+
+**Native Unreal Engine 5.9 migration — Windows desktop.** This is a new local-play prototype of our original medieval strategy game. It no longer renders the HTML game in a WebBrowser widget. The 480 × 480 m seeded native valley, terrain collision, daylight, native skeletal characters and animals, building construction, economy, militia and frontier raids are implemented in C++.
+
+## First launch (Windows)
+
+1. Extract the full GitHub repository ZIP. Open `Unreal/Thornmere`.
+2. Close Unreal Editor and Live Coding. Install Visual Studio 2022 with Desktop/Game Development with C++, MSVC and a Windows SDK if not already installed. Your UE 5.9 folder can be `C:\Users\PCS\Epic Games\UE_5.9` — the launcher detects this path.
+3. **Art:** either put the separately distributed `ThornmereNativeAssets.zip` directly into `Art/Native/` (do not unzip it), or install free Blender 4.3+ and let the launcher generate all art locally from the included original generators. No paid asset downloads are required.
+4. Double-click `Build-and-Play.cmd`. It builds the C++ editor module, imports FBX art to `Content/Native`, generates materials and launches the native standalone game. The initial build, import and shader compilation take time. Subsequent launches reuse the prepared assets.
+5. For Editor editing, run `Build-and-Play.cmd --editor` in a command prompt, then press **Play**. The starter map is an empty Engine Entry map prior to Play: the native mode generates the actual world at runtime. For a fresh asset import remove `Saved/NativeAssets.ready` and rerun the launcher.
+6. If compilation or import fails, send `Thornmere-build.log` or `Thornmere-import.log`. The project has not yet been compiled or run on Unreal 5.9 here; the build and import must be verified on your PC.
+
+### Controls
+- **WASD**, **Q/E**, middle-mouse drag, mouse wheel: pan/rotate/zoom strategy camera. **H**: focus lord. **F**: toggle third-person, WASD/Shift move, left-click or **X** attack, **K** gather or harvest nearby tree.
+- Left-click select, Shift-click multiple, right-click command. **M** muster guard / **Shift+M** archer, **T** army escort.
+- **1–6** select house, farm, wood site, store, tower or hall; **B** build mode, **R** rotate footprint, left-click place, right-click cancel. Build a farm promptly and protect the hall.
+- **Space** pause/resume, **- / =** simulation speed, **F1/F2/F3** performance/balanced/high graphics settings.
+
+### Native art and performance
+- Eight visually distinct human meshes (two per role), shared 27-bone rig, 10 original authored clips; nine articulated species with 20-bone rigs, 45 animal animation clips, alternative material coats.
+- Controller-owned translation, distance-driven human gait, authored foot-contact motion, pose transitions, visibility-based pose updates and animation LOD. These are not recorded motion capture or final photoreal assets.
+- Three detailed tree species with authored LODs, original materials, trunk collision, seeded instancing, tree harvesting and regrowth. Nine native architecture/prop meshes with original textures and staged construction.
+- `Art/Native/*` contains the reproducible Blender generator source, manifests and validations. `Editor/ImportNativeAssets.py` turns source FBX/PNG into native assets; `Editor/PackNativeAssets.py` creates an offline art ZIP.
+- The settings target scalable 60 FPS on Windows, not a measured guarantee. Native profiling, full mocap/retargeting, art refinement and Steam/mobile packaging still require engine testing.
+- **Migration scope:** the browser V23 game remains unchanged. The native alpha has local gameplay only; full V23 road routing, inventories, campaign saves, building interiors, PvP and co-op are not yet migrated. This is the foundation for the future Unreal version, not a claim of a completed commercial game.
+
+---
+
+## Browser V23 · The Bell Siege
 
 [**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=23) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=23) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=23) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=23)
 

@@ -1,0 +1,509 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "source": "FBX/Animal_Deer.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Deer",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Deer_Skeleton",
+      "triangles": 3628,
+      "bones": 20,
+      "walk_speed_cm": 94,
+      "run_speed_cm": 203
+    },
+    {
+      "source": "FBX/Animal_Deer_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Deer_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Deer_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Deer_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Deer_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Deer_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Deer_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Deer_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Deer_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Deer_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Deer_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Deer_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Deer_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Deer_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Deer_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Boar.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Boar",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Boar_Skeleton",
+      "triangles": 3608,
+      "bones": 20,
+      "walk_speed_cm": 55,
+      "run_speed_cm": 120
+    },
+    {
+      "source": "FBX/Animal_Boar_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Boar_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Boar_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Boar_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Boar_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Boar_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Boar_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Boar_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Boar_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Boar_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Boar_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Boar_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Boar_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Boar_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Boar_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Wolf.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Wolf",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Wolf_Skeleton",
+      "triangles": 3776,
+      "bones": 20,
+      "walk_speed_cm": 63,
+      "run_speed_cm": 138
+    },
+    {
+      "source": "FBX/Animal_Wolf_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Wolf_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Wolf_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Wolf_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Wolf_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Wolf_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Wolf_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Wolf_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Wolf_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Wolf_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Wolf_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Wolf_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Wolf_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Wolf_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Wolf_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Hare.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Hare",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Hare_Skeleton",
+      "triangles": 2888,
+      "bones": 20,
+      "walk_speed_cm": 25,
+      "run_speed_cm": 54
+    },
+    {
+      "source": "FBX/Animal_Hare_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Hare_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Hare_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Hare_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Hare_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Hare_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Hare_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Hare_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Hare_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Hare_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Hare_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Hare_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Hare_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Hare_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Hare_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Cow.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Cow",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Cow_Skeleton",
+      "triangles": 3684,
+      "bones": 20,
+      "walk_speed_cm": 85,
+      "run_speed_cm": 180
+    },
+    {
+      "source": "FBX/Animal_Cow_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Cow_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Cow_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Cow_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Cow_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Cow_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Cow_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Cow_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Cow_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Cow_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Cow_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Cow_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Cow_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Cow_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Cow_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Sheep.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Sheep",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Sheep_Skeleton",
+      "triangles": 3256,
+      "bones": 20,
+      "walk_speed_cm": 59,
+      "run_speed_cm": 129
+    },
+    {
+      "source": "FBX/Animal_Sheep_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Sheep_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Sheep_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Sheep_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Sheep_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Sheep_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Sheep_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Sheep_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Sheep_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Sheep_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Sheep_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Sheep_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Sheep_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Sheep_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Sheep_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Pig.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Pig",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Pig_Skeleton",
+      "triangles": 3352,
+      "bones": 20,
+      "walk_speed_cm": 50,
+      "run_speed_cm": 108
+    },
+    {
+      "source": "FBX/Animal_Pig_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Pig_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Pig_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Pig_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Pig_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Pig_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Pig_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Pig_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Pig_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Pig_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Pig_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Pig_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Pig_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Pig_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Pig_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Goat.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Goat",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Goat_Skeleton",
+      "triangles": 3496,
+      "bones": 20,
+      "walk_speed_cm": 70,
+      "run_speed_cm": 151
+    },
+    {
+      "source": "FBX/Animal_Goat_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Goat_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Goat_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Goat_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Goat_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Goat_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Goat_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Goat_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Goat_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Goat_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Goat_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Goat_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Goat_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Goat_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Goat_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    },
+    {
+      "source": "FBX/Animal_Horse.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Horse",
+      "kind": "skeletal_mesh",
+      "skeleton": "/Game/Native/Fauna/Animal_Horse_Skeleton",
+      "triangles": 3028,
+      "bones": 20,
+      "walk_speed_cm": 115,
+      "run_speed_cm": 250
+    },
+    {
+      "source": "FBX/Animal_Horse_Idle.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Horse_Idle",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Horse_Skeleton",
+      "duration": 2.0,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Horse_Walk.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Horse_Walk",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Horse_Skeleton",
+      "duration": 1.16,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Horse_Run.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Horse_Run",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Horse_Skeleton",
+      "duration": 0.79,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Horse_Graze.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Horse_Graze",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Horse_Skeleton",
+      "duration": 3.2,
+      "loop": true
+    },
+    {
+      "source": "FBX/Animal_Horse_Fall.fbx",
+      "destination": "/Game/Native/Fauna",
+      "asset_name": "Animal_Horse_Fall",
+      "kind": "animation",
+      "skeleton": "/Game/Native/Fauna/Animal_Horse_Skeleton",
+      "duration": 1.07,
+      "loop": false
+    }
+  ]
+}

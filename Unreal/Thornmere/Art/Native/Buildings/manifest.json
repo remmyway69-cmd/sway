@@ -1,0 +1,215 @@
+{
+  "assets": [
+    {
+      "source": "Textures/TM_Ash.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Ash",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Bark.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Bark",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Canvas.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Canvas",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Dark_Oak.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Dark_Oak",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Endgrain.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Endgrain",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Limewash.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Limewash",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Oak.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Oak",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Oxide_Red_Linen.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Oxide_Red_Linen",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Rubble.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Rubble",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Sackcloth.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Sackcloth",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Thatch.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Thatch",
+      "kind": "texture"
+    },
+    {
+      "source": "Textures/TM_Weathered_Shingle.png",
+      "destination": "/Game/Native/Buildings/Textures",
+      "asset_name": "TM_Weathered_Shingle",
+      "kind": "texture"
+    },
+    {
+      "source": "Building_House.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_House",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Limewash",
+        "TM_Oak",
+        "TM_Dark_Recess",
+        "TM_Ash",
+        "TM_Dark_Oak",
+        "TM_Forged_Iron",
+        "TM_Polished_Iron",
+        "TM_Weathered_Shingle"
+      ]
+    },
+    {
+      "source": "Building_Farm.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Farm",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Ash",
+        "TM_Oak",
+        "TM_Dark_Recess",
+        "TM_Dark_Oak",
+        "TM_Forged_Iron",
+        "TM_Polished_Iron",
+        "TM_Thatch",
+        "TM_Sackcloth",
+        "TM_Hemp"
+      ]
+    },
+    {
+      "source": "Building_Store.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Store",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Ash",
+        "TM_Oak",
+        "TM_Dark_Recess",
+        "TM_Dark_Oak",
+        "TM_Forged_Iron",
+        "TM_Polished_Iron",
+        "TM_Weathered_Shingle"
+      ]
+    },
+    {
+      "source": "Building_Wood.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Wood",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Ash",
+        "TM_Oak",
+        "TM_Dark_Recess",
+        "TM_Dark_Oak",
+        "TM_Forged_Iron",
+        "TM_Polished_Iron",
+        "TM_Weathered_Shingle",
+        "TM_Bark",
+        "TM_Endgrain"
+      ]
+    },
+    {
+      "source": "Building_Hall.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Hall",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Limewash",
+        "TM_Oak",
+        "TM_Dark_Recess",
+        "TM_Ash",
+        "TM_Dark_Oak",
+        "TM_Forged_Iron",
+        "TM_Polished_Iron",
+        "TM_Weathered_Shingle",
+        "TM_Oxide_Red_Linen"
+      ]
+    },
+    {
+      "source": "Building_Tower.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Tower",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Oak",
+        "TM_Dark_Oak",
+        "TM_Ash",
+        "TM_Weathered_Shingle"
+      ]
+    },
+    {
+      "source": "Building_Wall.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Wall",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Bark",
+        "TM_Endgrain",
+        "TM_Oak"
+      ]
+    },
+    {
+      "source": "Building_Gate.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Gate",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Rubble",
+        "TM_Oak",
+        "TM_Endgrain",
+        "TM_Forged_Iron",
+        "TM_Polished_Iron",
+        "TM_Dark_Oak"
+      ]
+    },
+    {
+      "source": "Building_Wagon.fbx",
+      "destination": "/Game/Native/Buildings",
+      "asset_name": "Building_Wagon",
+      "kind": "static_mesh",
+      "materials": [
+        "TM_Forged_Iron",
+        "TM_Oak",
+        "TM_Ash",
+        "TM_Dark_Oak",
+        "TM_Sackcloth",
+        "TM_Hemp"
+      ]
+    }
+  ]
+}

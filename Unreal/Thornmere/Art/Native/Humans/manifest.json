@@ -1,0 +1,171 @@
+[
+  {
+    "source": "Human_Villager.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Villager",
+    "kind": "skeletal_mesh",
+    "vertices": 4925,
+    "faces": 4107,
+    "bone_count": 27
+  },
+  {
+    "source": "Human_Archer.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Archer",
+    "kind": "skeletal_mesh",
+    "vertices": 7309,
+    "faces": 6010,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Guard.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Guard",
+    "kind": "skeletal_mesh",
+    "vertices": 6729,
+    "faces": 5373,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Lord.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Lord",
+    "kind": "skeletal_mesh",
+    "vertices": 7483,
+    "faces": 6023,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Villager_B.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Villager_B",
+    "kind": "skeletal_mesh",
+    "vertices": 5263,
+    "faces": 4371,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Archer_B.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Archer_B",
+    "kind": "skeletal_mesh",
+    "vertices": 7134,
+    "faces": 5835,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Guard_B.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Guard_B",
+    "kind": "skeletal_mesh",
+    "vertices": 7569,
+    "faces": 6098,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Lord_B.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Lord_B",
+    "kind": "skeletal_mesh",
+    "vertices": 8197,
+    "faces": 6625,
+    "bone_count": 27,
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton"
+  },
+  {
+    "source": "Human_Idle.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Idle",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 2.0,
+    "loop": true
+  },
+  {
+    "source": "Human_Walk.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Walk",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 1.1,
+    "loop": true
+  },
+  {
+    "source": "Human_Run.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Run",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 0.74,
+    "loop": true
+  },
+  {
+    "source": "Human_Attack.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Attack",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 0.9,
+    "loop": false
+  },
+  {
+    "source": "Human_Work.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Work",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 1.4,
+    "loop": true
+  },
+  {
+    "source": "Human_GuardPose.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_GuardPose",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 1.6,
+    "loop": true
+  },
+  {
+    "source": "Human_Fall.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Fall",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 1.1,
+    "loop": false
+  },
+  {
+    "source": "Human_Bow.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Bow",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 1.4,
+    "loop": false
+  },
+  {
+    "source": "Human_Harvest.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Harvest",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 1.35,
+    "loop": false
+  },
+  {
+    "source": "Human_Parry.fbx",
+    "destination": "/Game/Native/Humans",
+    "asset_name": "Human_Parry",
+    "kind": "animation",
+    "skeleton": "/Game/Native/Humans/Human_Villager_Skeleton",
+    "seconds": 0.65,
+    "loop": false
+  }
+]
