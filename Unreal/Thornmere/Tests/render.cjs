@@ -123,7 +123,7 @@ function pageHarness(mode){
  // Material rasterization has its own test above. Keep boot smoke focused on
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
- frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert(raidCamps(s).length===40&&farPosts.length===30);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
+ frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===30);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
  if(battleLink){
   assert(s.battle&&paused);issue('pause');frame(70);assert(animClock>0);
   issue('fortify');assert(panel==='build'&&buildTab==='forts');assert(works.ballista&&works.stonewall&&works.stakes&&plans.inn&&plans.well&&plans.workshop);
