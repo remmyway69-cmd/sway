@@ -72,6 +72,7 @@ function selectUnit(u,focus){
 }
 function issue(key){
  if(typeof netIssue==='function'&&netIssue(key))return;
+ if(typeof combatIssue17==='function'&&combatIssue17(key))return;
  if(typeof roadIssue12==='function'&&roadIssue12(key))return;
  if(typeof progressIssue12==='function'&&progressIssue12(key))return;
  if(typeof relicIssue15==='function'&&relicIssue15(key))return;
@@ -187,7 +188,7 @@ function interact(o,right,repeat,individual=false){
  if(buildKey){
   if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)){const why=placeRoad12(s,buildKey,drag?.lay||o,o,crossWall);if(why){note(why);return}dirty=true;landStamp='';foley('build',o.x,o.y);note('Road queued · spare workers build it');if(!repeat){buildKey='';openPanel('')}else refresh(true);return}
   if(works[buildKey]){layDefences(o,repeat);return}
-  const batch=plotPlan13(buildKey,drag?.lay||o,o,plotRot13,multiPlot13),why=buildBatch13(s,buildKey,batch);
+  const batch=plotPlan17(s,buildKey,drag?.lay||o,o,plotRot13,multiPlot13),why=buildBatch13(s,buildKey,batch);
   if(why){note(why);return}
   for(const p of batch)clearTrees(p.x,p.y,90);
   dirty=true;foley('hammer',o.x,o.y);note(batch.length+' building'+(batch.length===1?'':'s')+' queued'+(paused?' · Space to resume':''));
@@ -251,7 +252,7 @@ document.addEventListener('keydown',e=>{
  if(k==='escape'&&exploring&&!modal){endWalk();return}
  if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
- if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',u:'vista13',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',l:'multiPlot13',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+ if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',u:'vista13',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',l:'multiPlot13',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',o:'guard17',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
  let dt=Math.max(0,Math.min(.12,(ms-lastStamp)/1000)),activeSeconds15=lastStamp&&!document.hidden?Math.max(0,Math.min(1,(ms-lastStamp)/1000)):0;lastStamp=ms;now=ms/1000;

@@ -131,7 +131,7 @@ function assign(s){
  let a=workers(s);for(let b of s.sites)if(b.build){b.staff=0;if(a>0){b.staff=1;a--}}
  for(let b of s.sites)if(!b.build){const need=plans[b.k][2];b.staff=(b.open&&need<=a)?need:0;a-=b.staff}
 }
-function blocked(s,k,x,y){
+function blocked(s,k,x,y,rot=0){
  if(x<borderland.left+90||x>borderland.right-90||y<borderland.top+95||y>borderland.bottom-80)return 'Outside the fief';
  if(Math.abs(x-river(y))<116)return 'Keep the riverbank clear';
  if(rocks.some(p=>dist(p,{x,y})<62))return 'Place beside the outcrop';
@@ -141,7 +141,7 @@ function blocked(s,k,x,y){
  const camps=s.camps||[];
  if(camps.some(p=>dist(p,{x,y})<(p.state==='captured'?105:210)))return 'Keep the encampment clear';
  if(s.forts?.some(f=>wallGap({x,y},f)<46))return 'Keep fortifications clear';
- if(typeof roadClear12==='function'&&roadClear12(s,x,y,49))return 'Keep the built road clear';
+ if(typeof roadPlotOverlap17==='function'?roadPlotOverlap17(s,{k,x,y,rot,lv:1}):typeof roadClear12==='function'&&roadClear12(s,x,y,49))return 'Keep the built road clear';
  if(s.hero&&dist(s.hero,{x,y})<77)return 'Move your lord off this plot';
  if(!s.sites.some(p=>!p.build&&dist(p,{x,y})<445)&&!farPosts.some(p=>s.hero?.visited.includes(p.id)&&dist(p,{x,y})<445)&&!camps.some(p=>p.state==='captured'&&dist(p,{x,y})<520))return 'Build near a settlement, claimed camp or waystation';
  if(!can(s,plans[k][3]))return 'Need '+costs(plans[k][3]);
@@ -195,7 +195,7 @@ function buildBatch13(s,k,points){
 }
 function build(s,k,x,y,rot=0){
  if(!Number.isInteger(rot)||rot<0||rot>3)return 'Invalid building rotation';
- let why=blocked(s,k,x,y);if(why)return why;
+ let why=blocked(s,k,x,y,rot);if(why)return why;
  if(rotationConflict13(s,k,x,y,rot))return 'Rotated footprint overlaps another building';
  change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:k==='towncentre'?10:5.5);if(rot)b.rot=rot;s.sites.push(b);if(s.remains)s.remains=s.remains.filter(o=>dist(o,b)>75);assign(s);return ''
 }
@@ -506,11 +506,11 @@ function raid(s){
    if(kind===0)unit.shape='Square';
    s.foes.push(unit)
   }
-  log(s,p.rival+' · '+placeRaid(s,s.foes.slice(before))+' · '+n+' banners');return
+  log(s,p.rival+' · '+placeRaid(s,s.foes.slice(before))+' · '+n+' banners');if(typeof tactics17!=='undefined')tactics17.stage(s,s.foes.slice(before));return
  }
  const count=Math.min(8,1+Math.floor(s.raid*.72)+(s.level===2?1:0));
  for(let j=0;j<count;j++)s.foes.push(company(s,j%3===2?'Bows':'Axes',0,0,Math.min(32,12+s.raid*2+(s.level===2?3:0)),true));
- log(s,'Raid '+s.raid+' · '+placeRaid(s,s.foes.slice(before)))
+ log(s,'Raid '+s.raid+' · '+placeRaid(s,s.foes.slice(before)));if(typeof tactics17!=='undefined')tactics17.stage(s,s.foes.slice(before))
 }
 function walk(a,b,step,query){
  let tgt=b;const east=a.x>river(a.y),other=b.x>river(b.y);
@@ -544,7 +544,8 @@ function salvage(s,b){
 }
 function combat(s,dt,fx){
  let prior=s.camps?s.foes.filter(a=>a.campRaid===undefined).length:s.foes.length;const hit=(a,b,damage,meta)=>{
- if(typeof relicDamage15==='function')damage=relicDamage15(s,a,b,damage,meta);
+ if(typeof relicDamage15==='function'&&!meta?.status17)damage=relicDamage15(s,a,b,damage,meta);
+ if(typeof tactics17!=='undefined')damage=tactics17.resolve(s,a,b,damage,meta||{},()=>rand(s));if(damage<=0)return;
  b.hp+=damage;b.flash=.21;b.grit=Math.max(0,b.grit-damage*.21);
  let n=Math.min(b.n,Math.floor(b.hp/12));b.n-=n;b.hp-=n*12;
  if(!b.red)s.loss+=n;
@@ -555,7 +556,8 @@ function combat(s,dt,fx){
  fx(a,b,n,meta);
  };
  const phys=typeof physics14!=='undefined'?physics14:null,query=phys?phys.statics(s):null;
- const shoot=(a,b,damage)=>phys?phys.launch(s,a,b,damage,fx):hit(a,b,damage);
+ const shoot=(a,b,damage)=>{if(typeof tactics17!=='undefined'&&!tactics17.ammo(s,a))return;return phys?phys.launch(s,a,b,damage,fx):hit(a,b,damage)};
+ if(typeof tactics17!=='undefined')tactics17.update(s,dt,hit,log);
  if(phys)phys.tick(s,dt,hit,fx);
  if(s.forts?.length)siegeStep(s,dt,(a,b,damage)=>a.kind==='ballista'?shoot(a,b,damage):hit(a,b,damage),fx);
  if(s.swordTarget){
@@ -608,9 +610,13 @@ function combat(s,dt,fx){
   a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
  }
  let move=a.to||(escort&&a.grit>=21?(foe&&dist(a,foe)<=range?null:escort.move):null)||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
- if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1)*(typeof relicPace15==='function'?relicPace15(s,a):1),query);
+ if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1)*(typeof relicPace15==='function'?relicPace15(s,a):1)*(typeof tactics17!=='undefined'?tactics17.pace(a):1),query);
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
+ if(ranged&&typeof tactics17!=='undefined'&&!tactics17.line(s,a,foe,query,phys)){
+  tactics17.record(s,a,foe,'Cover',0,'steel','Line of sight obstructed');a.cool=1.4;
+  if(a.stance!=='Hold')a.to={x:(a.x+foe.x)*.5,y:(a.y+foe.y)*.5};continue
+ }
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
  const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:(.82+s.mood/285)*(1+.08*(s.realm?.ranks[2]||0)+.1*(a.veteran||0)));
  (ranged?shoot:hit)(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
@@ -630,7 +636,7 @@ function combat(s,dt,fx){
  }
  s.army=s.army.filter(u=>u.n);s.foes=s.foes.filter(u=>u.n);
  if(s.battle&&prior&&!s.foes.length&&!s.over){s.victory=true;s.seen=false;s.awards.push('The Bell Siege')}
- if(prior&&!s.foes.some(a=>a.campRaid===undefined)){s.won++;if(typeof relicAward15==='function')relicAward15(s,'raid',s.won,Math.min(3,1+Math.floor(s.won/3)));change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
+ if(prior&&!s.foes.some(a=>a.campRaid===undefined)&&!s.combat17?.waves?.length){s.won++;if(typeof relicAward15==='function')relicAward15(s,'raid',s.won,Math.min(3,1+Math.floor(s.won/3)));change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
 }
 function step(s,dt,fx=()=>{}){
  if(s.over||s.realm?.ready||s.battle&&s.victory)return;
@@ -644,13 +650,14 @@ function step(s,dt,fx=()=>{}){
  for(let b of s.sites)if(b.build&&b.staff){b.build=Math.max(0,b.build-dt);if(!b.build){log(s,plans[b.k][0]+' completed.');assign(s);check(s)}}
  if(s.realm?.field)fieldStep(s,dt);
  if(s.camps)campStep(s,dt,false,fx);
+ if(typeof tactics17!=='undefined')tactics17.tickWaves(s,placeRaid,log);
  const inBattle=s.foes.length>0;
  combat(s,dt,fx);
  if(typeof heroVitals12==='function')heroVitals12(s,dt,(h,n,covered)=>{if(typeof lordHit12==='function')lordHit12(h,n,covered)});
  if(typeof wildlifeStep==='function')wildlifeStep(s,dt,typeof netVisiblePeers==='function'?netVisiblePeers().map(p=>p.h):[]);
  if(typeof roadTick12==='function')roadTick12(s,dt);
  if(s.camps)campStep(s,dt,true,fx);
- if(s.realm&&inBattle&&!s.foes.length)assize(s);
+ if(s.realm&&inBattle&&!s.foes.length&&!s.combat17?.waves?.length)assize(s);
  if(s.realm?.ready||s.over)return;
  if(s.time>=10-1e-9){s.time-=10;s.day++;daily(s)}
 }

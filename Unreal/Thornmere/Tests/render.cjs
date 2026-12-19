@@ -124,7 +124,7 @@ async function pageHarness(mode){
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
  frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
- issue('main13');assert.equal(location.href,'menu.html?v=16');
+ issue('main13');assert.equal(location.href,'menu.html?v=17');
  issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
  assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
  issue('resume');assert(!modal);

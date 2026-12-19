@@ -1,7 +1,7 @@
 'use strict';
 // Orthographic camera, one metre-based model space, one Z-buffer. The software
 // path consumes the same world triangles as WebGL, including on embedded hosts.
-const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
+const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,gpuInstances17:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
 function orient(){
  let v=view3;v.sin=Math.sin(v.yaw);v.cos=Math.cos(v.yaw);v.up=Math.sin(v.pitch);v.back=Math.cos(v.pitch);
  v.z=groundZ(cam.x,cam.y);if(v.street)streetCamera13();else if(v.vista)vistaCamera13()
@@ -178,7 +178,16 @@ const M=(()=>{
   if(need>buf.length){const bigger=new Float32Array(Math.max(need*2,buf.length*2));bigger.set(buf.subarray(0,len));buf=bigger;colors=new Uint32Array(buf.buffer)}
   buf.set(src,len);len=need
  }
+ const batches17=new Map();let pendingTriangles17=0,groups17=[];
  function instance15(src,x,y,z,yaw,scale){
+  if(view3.gpuInstances17){
+   let batch=batches17.get(src);if(!batch)batches17.set(src,batch=[]);
+   batch.push(x,y,z,scale,Math.cos(yaw)*scale,Math.sin(yaw)*scale);
+   pendingTriangles17+=src.length/12;return
+  }
+  expand17(src,x,y,z,yaw,scale)
+ }
+ function expand17(src,x,y,z,yaw,scale){
   const need=len+src.length;
   if(need>buf.length){const bigger=new Float32Array(Math.max(need*2,buf.length*2));bigger.set(buf.subarray(0,len));buf=bigger;colors=new Uint32Array(buf.buffer)}
   const C=Math.cos(yaw)*scale,S=Math.sin(yaw)*scale,ink=new Uint32Array(src.buffer,src.byteOffset,src.length);
@@ -186,7 +195,20 @@ const M=(()=>{
    const a=src[i],b=src[i+1];buf[len++]=x+a*C-b*S;buf[len++]=y+a*S+b*C;buf[len++]=z+src[i+2]*scale;colors[len++]=ink[i+3]
   }
  }
- return {base,box,rod,gem,face,tri,template15,instance15,append15,begin(){base();len=0},data:()=>buf.subarray(0,len),count:()=>len/12}
+ function finish17(){
+  if(!batches17.size)return;
+  // Reserve instancing for groups with at least 6 copies; all others go
+  // down the ordinary fast streamed geometry path.
+  for(const [mesh,v] of batches17){
+   if(v.length>=36)groups17.push({mesh,transforms:new Float32Array(v)});
+   else for(let i=0;i<v.length;i+=6)expand17(mesh,v[i],v[i+1],v[i+2],Math.atan2(v[i+5],v[i+4]),v[i+3])
+  }
+  batches17.clear();pendingTriangles17=0
+ }
+ return {base,box,rod,gem,face,tri,template15,instance15,append15,begin(){base();len=0;batches17.clear();groups17=[];pendingTriangles17=0},
+ data(){finish17();return buf.subarray(0,len)},groups17:()=>groups17,
+ count:()=>len/12+pendingTriangles17+groups17.reduce((n,b)=>n+b.mesh.length/12*b.transforms.length/6,0)}
+
 })();
 
 // Material byte: 0 mesh, 1 terrain, 2 emissive, 3 water, 4 foliage, 5 bark, 6 grass,
@@ -204,11 +226,18 @@ function gpuRenderer(surface){
   gl.attachShader(target,sh);gl.deleteShader(sh)
  }
  shader(gl.VERTEX_SHADER,`
- layout(location=0) in vec3 p;layout(location=1) in vec4 col;
+ layout(location=0) in vec3 vertex;layout(location=1) in vec4 col;
+ layout(location=2) in vec4 instancePose;layout(location=3) in vec2 instanceTurn;
+ uniform bool grouped17;
+ vec3 instancePosition17(){
+  if(!grouped17)return vertex;
+  return vec3(instancePose.x+vertex.x*instanceTurn.x-vertex.y*instanceTurn.y,
+    instancePose.y+vertex.x*instanceTurn.y+vertex.y*instanceTurn.x,instancePose.z+vertex.z*instancePose.w);
+ }
  uniform vec3 center;uniform vec4 camera;uniform vec2 scale;uniform float extent;uniform vec2 sunLean;uniform vec4 street;uniform vec2 lens;
  flat out vec4 tint;out vec3 sun;out vec3 pos;out float distanceY;
  void main(){
-  vec3 d=p-center;
+  vec3 p=instancePosition17();vec3 d=p-center;
   float fx=dot(d.xy,camera.xy),fy=dot(d.xy,vec2(-camera.y,camera.x));
   gl_Position=vec4(fx*scale.x,(d.z*camera.w-fy*camera.z)*scale.y,-(fy*camera.w+d.z*camera.z)/16384.,1.);
   if(street.w>.5){
@@ -322,9 +351,12 @@ function gpuRenderer(surface){
    float leafmask=1.-smoothstep(.7,2.4,span);
    float fleck=smoothstep(.46,.80,leaves)*leafmask;
    float broad=noise2(uv*.071);
-   rgb*=.73+.31*cluster+.29*fleck+.24*broad;
+   // Broad, dark cavities between clusters plus sunlit leaves. Keep
+   // the canopy texture readable as mip-scale detail fades.
+   rgb*=.51+.51*cluster+.25*fleck+.26*broad;
+   rgb=mix(rgb,rgb*vec3(.64,.77,.71),(1.-smoothstep(.15,.42,cluster))*.60);
    rgb=mix(rgb,rgb*vec3(1.12,1.01,.82),smoothstep(.46,.86,broad)*.3);
-   rgb+=vec3(.045,.056,.013)*fleck*(1.+wetness*.45);
+   rgb+=vec3(.034,.052,.012)*fleck*(1.+wetness*.45);
    rgb*=1.-.12*wetness;
    rough=.72-wetness*.31;specular=.035+.055*wetness;
    translucent=.075+.07*leafmask;
@@ -388,7 +420,7 @@ function gpuRenderer(surface){
    }else if(material==12.){
     float pits=smoothstep(.62,.86,f)*microMask;
     float stucco=noise2(uv*.46);
-    rgb*=.86+.18*n+.09*stucco-.13*pits;
+    rgb*=.76+.25*n+.13*stucco-.16*pits;
     rgb=mix(rgb,rgb*vec3(.72,.76,.67),smoothstep(.73,.92,noise2(uv*.065))*.45);
     rough=.98;
    }else if(material==13.){
@@ -402,12 +434,14 @@ function gpuRenderer(surface){
     rgb*=mix(1.,mix(.65,.82+.30*key,edge),visible)*(.91+.14*n+(f-.5)*.16*microMask);
     rough=.94;
    }else{
-    vec2 roof=vec2(pos.x/3.8,(pos.z+.16*pos.y)/2.65);
+    vec2 slope=length(normal.xy)>.01?normalize(normal.xy):vec2(0.,1.);
+    vec2 ridge=vec2(slope.y,-slope.x);
+    vec2 roof=vec2(dot(pos.xy,ridge)/3.8,(pos.z+.16*dot(pos.xy,slope))/2.65);
     float row=floor(roof.y),u=fract(roof.x+mod(row,2.)*.5),v=fract(roof.y);
     float edge= smoothstep(.0,.08,min(u,1.-u))*smoothstep(.0,.17,v);
     float key=hash2(vec2(floor(roof.x+mod(row,2.)*.5),row));
     float show=1.-smoothstep(1.,2.9,footprint);
-    rgb*=mix(1.,(.68+.36*key)*(.72+.28*edge),show)*(.88+.22*n+(f-.5)*.09*microMask);
+    rgb*=mix(1.,(.63+.38*key)*(.62+.38*edge),show)*(.71+.38*n+(f-.5)*.09*microMask);
     rough=.82-.25*wetness;
    }
    // Bump perturbation for exposed micro-relief at near camera distances.
@@ -434,8 +468,8 @@ function gpuRenderer(surface){
    // Evaluate illumination in approximate linear light, then convert back
    // to display RGB. Cool hemispherical bounce plus warm directional sun
    // gives exposed masonry depth rather than multiplying a baked grey tint.
-   vec3 ambient=vec3(.255,.325,.43)*skyAccess;
-   vec3 direct=vec3(1.,.925,.785)*(.28+diffuse*.55)*mix(1.,lit,shadowPower);
+   vec3 ambient=vec3(.20,.275,.36)*skyAccess;
+   vec3 direct=vec3(1.04,.955,.82)*(.22+diffuse*.75)*mix(1.,lit,shadowPower);
    vec3 lightEnergy=ambient+direct*shadowPower;
    // Preserve ambient night readability while keeping specular energy low.
    lightEnergy+=vec3(.16)*(1.-shadowPower);
@@ -450,7 +484,7 @@ function gpuRenderer(surface){
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
   rgb=rgb*vec3(1.02,1.,.96)+.010*(grain-.5);
-  float haze=street.w>.5?clamp(1.-exp(-length(pos-street.xyz)*(.000095+.00029*mist)),0.,.78):clamp((.14-.12*distanceY)*mist,0.,.62);
+  float haze=street.w>.5?clamp(1.-exp(-length(pos-street.xyz)*(.000068+.00027*mist)),0.,.78):clamp((.14-.12*distanceY)*mist,0.,.62);
   rgb=mix(rgb,vec3(.73,.80,.83)*(.75+.25*daylight),haze);
   result=vec4(clamp(rgb,0.,1.),1.);
  }`);
@@ -459,10 +493,17 @@ function gpuRenderer(surface){
  // shadow framebuffer. This also avoids expensive color shader work.
  const shadowProgram=gl.createProgram();
  shader(gl.VERTEX_SHADER,`
- layout(location=0) in vec3 p;layout(location=1) in vec4 col;
+ layout(location=0) in vec3 vertex;layout(location=1) in vec4 col;
+ layout(location=2) in vec4 instancePose;layout(location=3) in vec2 instanceTurn;
+ uniform bool grouped17;
+ vec3 instancePosition17(){
+  if(!grouped17)return vertex;
+  return vec3(instancePose.x+vertex.x*instanceTurn.x-vertex.y*instanceTurn.y,
+    instancePose.y+vertex.x*instanceTurn.y+vertex.y*instanceTurn.x,instancePose.z+vertex.z*instancePose.w);
+ }
  uniform vec3 center;uniform float extent;uniform vec2 sunLean;flat out float material;
  void main(){
-  vec3 d=p-center;
+  vec3 p=instancePosition17();vec3 d=p-center;
   gl_Position=vec4((d.xy+sunLean*d.z)/extent,-d.z/2048.,1.);
   material=floor(col.a*255.+.5);
  }`,shadowProgram);
@@ -496,12 +537,39 @@ function gpuRenderer(surface){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  gl.uniform1i(uniform('depthMap'),1);gl.uniform1i(uniform('earth'),0);
  tex(map,gl.LINEAR);
+ // Geometry templates are stored in GPU buffers once; only six floats per
+ // visible soldier/tree update each frame. A memory/entry cap bounds residency.
+ const instanceVbo17=gl.createBuffer(),resident17=new Map();let residentBytes17=0;
+ const groupLit17=uniform('grouped17'),groupShadow17=gl.getUniformLocation(shadowProgram,'grouped17');
+ function meshBuffer17(mesh){
+  let item=resident17.get(mesh);if(item){resident17.delete(mesh);resident17.set(mesh,item);return item}
+  while(resident17.size&&(resident17.size>=384||residentBytes17+mesh.byteLength>32*1024*1024)){
+   const old=resident17.keys().next().value,b=resident17.get(old);gl.deleteBuffer(b.buffer);residentBytes17-=old.byteLength;resident17.delete(old)
+  }
+  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
+  item={buffer};resident17.set(mesh,item);residentBytes17+=mesh.byteLength;return item
+ }
+ function basePointers17(buffer){
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
+ }
+ function drawGroups17(groups,target){
+  if(!groups.length)return;
+  gl.uniform1i(target,1);gl.enableVertexAttribArray(2);gl.enableVertexAttribArray(3);
+  gl.vertexAttribDivisor(2,1);gl.vertexAttribDivisor(3,1);
+  for(const b of groups){
+   basePointers17(meshBuffer17(b.mesh).buffer);
+   gl.bindBuffer(gl.ARRAY_BUFFER,instanceVbo17);gl.bufferData(gl.ARRAY_BUFFER,b.transforms,gl.STREAM_DRAW);
+   gl.vertexAttribPointer(2,4,gl.FLOAT,false,24,0);gl.vertexAttribPointer(3,2,gl.FLOAT,false,24,16);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,b.mesh.length/4,b.transforms.length/6)
+  }
+  gl.vertexAttribDivisor(2,0);gl.vertexAttribDivisor(3,0);gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(3);gl.uniform1i(target,0)
+ }
  const mobile=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;
  const profile=typeof location!=='undefined'?new URLSearchParams(location.search).get('quality'):null;
  const fullQuality=profile==='high',lowQuality=profile==='performance',limitQuality=lowQuality?.76:mobile?.86:1;
  let last=-1,fit=null,quality=fullQuality?1:lowQuality?.70:mobile?.72:1,lastFrame=0,slow=0,fast=0,bufferIndex=0;
  const slots=[{vbo,allocated:0},{vbo:gl.createBuffer(),allocated:0}];
- view3.directLighting15=true;
+ view3.directLighting15=true;view3.gpuInstances17=true;
  return function render(data,land,version){
   const stamp=performance.now(),interval=lastFrame?stamp-lastFrame:16.7;lastFrame=stamp;
   // Native HD is preferred; sustained slow frame delivery chooses a stable
@@ -560,10 +628,13 @@ function gpuRenderer(surface){
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(shadowProgram);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
   const first=Math.min(data.length/4,view3.shadowFirst15||0);
-  gl.drawArrays(gl.TRIANGLES,first,data.length/4-first);
+  const groups17=M.groups17();
+  gl.uniform1i(groupShadow17,0);gl.drawArrays(gl.TRIANGLES,first,data.length/4-first);
+  drawGroups17(groups17,groupShadow17);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,depth);
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(.52,.62,.61,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(program);gl.drawArrays(gl.TRIANGLES,0,data.length/4)
+  gl.useProgram(program);gl.uniform1i(groupLit17,0);basePointers17(slot.vbo);
+  gl.drawArrays(gl.TRIANGLES,0,data.length/4);drawGroups17(groups17,groupLit17)
  }
 }
 function shadowExtent(){
@@ -752,6 +823,6 @@ function initRenderer(){
  let make=()=>{const node=document.createElement('canvas');node.id='landscape3D';node.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';canvas.before(node);return node};
  let surface=make();
  try{render3=gpuRenderer(surface)}catch(e){console.warn('Graphics fallback',e)}
- if(!render3){surface.remove();surface=make();render3=softRenderer(surface);view3.software=true;view3.directLighting15=false}
- else surface.addEventListener('webglcontextlost',e=>{e.preventDefault();surface.remove();render3=softRenderer(make());view3.software=true;view3.directLighting15=false})
+ if(!render3){surface.remove();surface=make();render3=softRenderer(surface);view3.software=true;view3.directLighting15=false;view3.gpuInstances17=false}
+ else surface.addEventListener('webglcontextlost',e=>{e.preventDefault();surface.remove();render3=softRenderer(make());view3.software=true;view3.directLighting15=false;view3.gpuInstances17=false})
 }

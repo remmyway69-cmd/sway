@@ -48,8 +48,8 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
      const col=shade(k,.75);
      quad([side,eave,z-1.8],[side,eave,z],[side,y+q*sign*(1-f),z+h*f],[side,y+q*sign*(1-f),z+h*f-1.8],col);
     }
-    if(d){
-     let rows=d===2?Math.max(7,Math.floor(h/2.8)):4;
+    {
+     let rows=d===2?Math.max(7,Math.floor(h/2.8)):d===1?7:3;
      for(let j=0;j<rows;j++){
       let u=j/rows;if(u>=f)break;
       panel(u,Math.min(f,u+.018),a,b,shade(k,.82),.19);
@@ -62,7 +62,7 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    }
    if(d&&fill){
     box(end+sign*.25,y,z+h*.43,1.2,1.9,h*.86,oak);
-    if(d===2&&h>12)for(let dy of [-1,1]){
+    if(d>=1&&h>12)for(let dy of [-1,1]){
      rod([end+sign*.45,y+dy*(q-2),z],[end+sign*.45,y,z+h-1],1.2,oak,1.2,4);
      box(end+sign*.45,y+dy*q*.3,z+h*.22,1,3.4,h*.25,voids)
     }
@@ -78,7 +78,7 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
   }
   bar(0,0,.44,w,h,voids);
   bar(0,0,.92,w*.74,h*.81,lit?0x88663a:0x272c2a);
-  if(d){bar(0,h*.47,1.22,w+1.1,1.1,oak);bar(w*.49,0,1.23,1.12,h,oak);bar(-w*.49,0,1.23,1.12,h,oak)}
+  if(d){bar(0,h*.47,1.22,w+1.1,1.1,oak);bar(w*.49,0,1.23,1.12,h,oak);bar(-w*.49,0,1.23,1.12,h,oak);bar(0,-h*.53,1.22,w+1.8,1.17,oak)}
   if(d===2){
    bar(0,-h*.53,1.22,w+1.8,1.17,oak);
    bar(0,0,1.37,w*.98,.59,oak);bar(0,0,1.45,.66,h,oak);
@@ -641,6 +641,26 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
   }
   cottage(w,l,h,r,col,fill,p,d,k);
   if(p<.88)return;
+  // Authentic eaves, exposed rafter ends, stone foundation keys and
+  // weathered shutters are readable from the overhead camera too.
+  if(d>=1){
+   const roofSpan=w*.5,edge=l*.5;
+   for(let side of [-1,1]){
+    for(let i=0;i<Math.floor(w/7);i++){
+     const x=-roofSpan+3.5+i*7;
+     box(x,side*(edge+1.9),h-.4,1.95,5.2,2.5,i%2?oak:pine)
+    }
+    for(let j=0;j<Math.floor(w/8);j++){
+     const x=-roofSpan+4+j*8;
+     box(x,side*(edge+.46),2.1+(j%2)*.44,7.55,1.8,3.4+(j%3)*.46,j%3===0?stone:base)
+    }
+   }
+   for(const side of [-1,1])for(let q of [-1,1]){
+    const x=q*w*.27;
+    box(x-4.8,side*(edge+1.24),h*.64,2.7,1.25,8.1,ash);
+    box(x+4.8,side*(edge+1.24),h*.64,2.7,1.25,8.1,pine)
+   }
+  }
   if(lv>1){
    // Stone sill, visible upper storey joists and individual upstairs windows.
    const floors=lv===3?[.39,.76]:[.56],side=l*.5;
@@ -1031,5 +1051,21 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
  }
  return {site,fort}
 })();
-function building3D(o,z,progress,detail,t){masonry.site(o,z,progress,detail,t)}
+const houseMeshes17=new Map();let houseBytes17=0;
+function building3D(o,z,progress,detail,t){
+ if(typeof view3==='undefined'||!view3.directLighting15||typeof M.template15!=='function'||progress<.999||detail===2)return masonry.site(o,z,progress,detail,t);
+ // Static/slow moving assets reuse their complete mesh. Windmill rotation
+ // and chimney/flag animation still refresh at a staggered cadence.
+ const phase=Math.floor(t*(detail===1?6:3)+(o.id%13)/13);
+ const key=[o.k,o.id,o.x,o.y,z,o.rot,o.lv,o.skin,o.staff,o.open,phase,detail].join('/');
+ let mesh=houseMeshes17.get(key);
+ if(!mesh){
+  mesh=M.template15(()=>masonry.site(o,z,progress,detail,t));
+  while(houseMeshes17.size&&(houseMeshes17.size>=320||houseBytes17+mesh.byteLength>24*1024*1024)){
+   const victim=houseMeshes17.keys().next().value;houseBytes17-=houseMeshes17.get(victim).byteLength;houseMeshes17.delete(victim)
+  }
+  houseMeshes17.set(key,mesh);houseBytes17+=mesh.byteLength
+ }
+ M.append15(mesh)
+}
 function fort3D(o,z,progress,detail,t){masonry.fort(o,z,progress,detail,t)}

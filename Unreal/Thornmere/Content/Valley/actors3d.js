@@ -20,14 +20,20 @@ function fieldActor15(kind,x,y,z,angle,size,clip,t,seed){
  const gem=(a,b,h,r,s,u,col,mat)=>{const P=pt(a,b,h);M.gem(...P,r,s,u,col,3,mat)};
  // Armoured torso, head and a tapering helmet. These coarse surfaces stay
  // shaded by the same material shader as the near rig.
- rod([0,0,.81],[0,0,1.54],.25,dye,.22);gem(0,0,1.73,.15,.15,.20,skin,10);
- rod([0,0,1.8],[0,0,2.02],.19,metal,.105,7);
+ rod([0,0,.82],[0,0,1.25],.21,dye,.235);rod([0,0,1.25],[0,0,1.52],.235,metal,.18,7);
+ // A fitted steel breastplate, leather waist belt, visor and nasal guard
+ // read clearly in silhouette without a full portrait rig.
+ gem(0,0,1.72,.13,.125,.165,skin,10);
+ rod([0,0,1.79],[0,0,1.99],.166,metal,.099,7);
+ face([.135,-.13,1.77],[.16,.13,1.77],[.19,0,1.86],metal,7);
+ face([.18,-.03,1.77],[.18,.03,1.77],[.20,0,1.64],metal,7);
+ face([.19,-.17,.94],[.19,.17,.94],[.23,0,.85],hide,9);
  for(const side of [-1,1]){
   const phase=t*2*Math.PI+(side===1?0:Math.PI),f=stride?Math.cos(phase)*.32:0,lift=stride?.14*Math.max(0,Math.sin(phase)):0;
   const hip=[0,side*.115,.82],knee=[f*.48,side*.135,.45+lift*.4],foot=[f,side*.14,.095+lift];
-  rod(hip,knee,.09,hide,.069,9);rod(knee,foot,.069,metal,.05,7);
+  rod(hip,knee,.09,hide,.069,9);rod(knee,foot,.069,metal,.05,7);rod(foot,[foot[0]+.125,foot[1],foot[2]-.041],.057,hide,.045,9);
   const shoulder=[0,side*.24,1.44],hand=[.24+swing*(side===1?.47:.19)-f*.42,side*.28,1.08+swing*.31];
-  rod(shoulder,hand,.079,side===1?metal:dye,.059,side===1?7:8);
+  rod(shoulder,hand,.079,side===1?metal:dye,.059,side===1?7:8);face([-.09,side*.20,1.53],[.10,side*.20,1.53],[0,side*.35,1.37],metal,7);face([-.09,side*.20,1.53],[0,side*.35,1.37],[-.11,side*.27,1.37],metal,7);
   if(side>0){
    if(pike)rod([hand[0]-.54,hand[1],hand[2]-.43],[hand[0]+.74+swing*.51,hand[1],hand[2]+.88-swing*.51],.031,hide,.019,9);
    else if(bow){rod([hand[0]-.08,hand[1],hand[2]-.49],hand,.037,hide,.03,9);rod(hand,[hand[0]-.08,hand[1],hand[2]+.49],.03,hide,.025,9)}
@@ -47,11 +53,11 @@ function renderFieldActor15(kind,x,y,z,angle,size,clip,t,seed){
  if(!view3.directLighting15)return fieldActor15(kind,x,y,z,angle,size,clip,t,seed);
  const code=(Math.imul(0x9e3779b9,(seed|0)+1)^Math.imul(0x7feb352d,(seed|0)+177))>>>0;
  const tone=code%4+4*((code>>>4)%4),dye=typeof identityColor13==='function'?identityColor13('primary',0):-1;
- const phase=clip==='idle'?0:Math.round(Math.max(0,Math.min(1,t||0))*16);
- const key=kind+'/'+clip+'/'+phase+'/'+tone+'/'+dye;
+ const steps=view3.gpuInstances17?10:16,phase=clip==='idle'?0:Math.round(Math.max(0,Math.min(1,t||0))*steps);
+ const key=kind+'/'+clip+'/'+steps+'/'+phase+'/'+tone+'/'+dye;
  let mesh=fieldCache15.get(key);
  if(!mesh){
-  mesh=M.template15(()=>fieldActor15(kind,0,0,0,0,1,clip,phase/16,seed));
+  mesh=M.template15(()=>fieldActor15(kind,0,0,0,0,1,clip,phase/steps,seed));
   if(fieldCache15.size>=1536)fieldCache15.delete(fieldCache15.keys().next().value);
   fieldCache15.set(key,mesh)
  }
@@ -349,6 +355,15 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   bone(add(waist,0,0,-.047),add(waist,0,0,.032),.244*breadth,leather);
   bone(add(hip,0,0,-.138),add(hip,0,0,-.096),.245*breadth,worker?darken(dye,.78):trim);
  }
+ if(near&&worker&&!close){
+  // A tailored garment, belt pouch and contrasting shoulder seams remain
+  // legible when the camera pulls back from the full portrait model.
+  bone(add(waist,-.06,.21*breadth,-.07),add(waist,-.06,.24*breadth,-.17),.071,leather,.061,4);
+  for(const side of [-1,1]){
+   seam(add(neck,.09,side*.17*breadth,-.07),add(chest,.169,side*.18*breadth,.025),.018,clothShade,8);
+   seam(add(hip,.175,side*.12*breadth,-.135),add(waist,.17,side*.09*breadth,-.055),.015,clothShade,8)
+  }
+ }
  if(near&&!worker){
   // The chest rim is readable even below portrait LOD because it occupies
   // the silhouette, while small rivets and buckles remain close only.
@@ -631,7 +646,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  headMesh15=null;
  // Grip positions lead each stroke. The elbows bend away from the torso.
  let grip,off;
- const pitch=pike?(royal?1.19-.74*wind-1.20*strike:1.29-.943*wind-1.287*strike):heavy?1.02+1.72*wind-1.93*strike:working?1.245+1.034*wind-1.68*strike:1.049+1.394*wind-1.392*strike;
+ const pitch=clip==='guard'?.78:pike?(royal?1.19-.74*wind-1.20*strike:1.29-.943*wind-1.287*strike):heavy?1.02+1.72*wind-1.93*strike:working?1.245+1.034*wind-1.68*strike:1.049+1.394*wind-1.392*strike;
  function reach(side){
   const arm=walk?-cos(tau*(t+(run?.07:-.037)))*side:0;
   const shoulder=add(neck,arm*.064+side*(strike-wind)*.091,.236*side*breadth,-.055);
@@ -657,6 +672,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    add(neck,.056+.341*strike,-.066,.054),focus);
   if(loot)fist=add(mix(fist,add(hip,.691,.133*side,-.27),bend),-.085*recovery,0,.46*recovery);
   if(clip==='wave'&&side>0)fist=mix(fist,add(neck,.133,.365+.168*wave(2*t),.453),arc(0,.22,1));
+  if(clip==='guard')fist=add(neck,.31,.17*side,side<0?-.12:.02);
   if(carry)fist=add(chest,.342,.186*side,-.238);
   if(fishing&&typeof fishPose12==='function')fist=fishPose12(t,side);
   if(recoil||dead)fist=add(fist,.22*recoil,(.254*recoil+.191*crash)*side,(.19+.236*side)*recoil);

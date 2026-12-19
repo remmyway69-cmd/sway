@@ -265,6 +265,7 @@ function hero3(){
  else if(typeof wildPose12==='function'&&h.wildAction){const a=wildPose12(h);if(a){clip=a.clip;phase=a.phase}}
  else if(h.hurtTime>.95){clip='stun';phase=clamp((1.25-h.hurtTime)/.29,0,1)}
  else if(h.z>0){clip='jump';phase=clamp(.5-.5*h.vz/(m?71:58),0,1)}
+ else if(h.guardUntil17>s.clock&&!h.stepping){clip='guard';phase=clamp((s.clock-h.guardStart17)/1.6,0,1)}
  else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase}
  let z=groundZ(h.x,h.y);
  actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword');
@@ -327,11 +328,23 @@ function scene3(dt){
  for(let o of walkers){
   if(!onScene(o.x,o.y,40))continue;
   let z=groundZ(o.x,o.y),d=closeUp(o)?2:nearDetail13(o,detail);
+  const px=o.size*1.7*(perspective13()?view3.focal/Math.max(20,Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2])):zoom);
+  if(!view3.software&&px>35)d=Math.max(1,d);
   const pose=typeof wildPose12==='function'&&o.wildAction?wildPose12(o):null;
   actor3D(o.kind,o.x,o.y,z,o.heading,o.size,pose?.clip||o.clip,pose?.phase??o.phase,d,o.i,o.trade,pose?.weapon||'sword');
   if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
  }
  if(typeof drawWildlife12==='function')drawWildlife12(s);
+ if(s.combat17?.hazards)for(const hazard of s.combat17.hazards){
+  if(hazard.until<=s.clock||!onScene(hazard.x,hazard.y,hazard.r+20))continue;
+  const hot=hazard.kind==='fire';
+  for(let j=0;j<16;j++){
+   const a=j*Math.PI/8,r=hazard.r*.7,x=hazard.x+Math.cos(a)*r,y=hazard.y+Math.sin(a)*r,z=groundZ(x,y);
+   M.base(x,y,z);
+   if(hot){M.gem(0,0,5,4,3,9+3*Math.sin(animClock*5+j),0xaf4c19,4,2);M.gem(0,0,3,2,2,4,0xffc179,4,2)}
+   else{M.rod([-6,0,.7],[6,0,.7],.8,0x749ea2,.8,3,3)}
+  }
+ }
  drawSoldiers3();hero3();if(typeof netDraw==='function')netDraw();
  for(let e of effects)if(e.kind==='flight14'&&animClock>=e.t){
   const u=clamp((animClock-e.t)/e.flight,0,1),shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,e.z+(e.ez-e.z)*m+e.arc*4*m*(1-m)];
@@ -352,7 +365,7 @@ function scene3(dt){
   else if(works[buildKey]){
    for(let f of chainPlan(cursor))fort3D({...f,build:0,hp:works[f.kind].hp},groundZ(f.x,f.y),1,1,animClock)
   }else{
-   for(const p of plotPlan13(buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13))
+   for(const p of plotPlan17(s,buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13))
     building3D({...p,k:buildKey,id:s.serial+1,lv:1,wind:0},groundZ(p.x,p.y),1,0,animClock)
   }
  }
@@ -444,7 +457,7 @@ function worldHUD(){
   }
   if(typeof layoutDraft14!=='undefined'&&layoutDraft14){ring3(layoutDraft14.a,7,'#f7dc90');if(layoutDraft14.b){ring3(layoutDraft14.b,7,'#f7dc90');path(c,[project(layoutDraft14.a.x,layoutDraft14.a.y),project(cursor.x,cursor.y),project(layoutDraft14.b.x,layoutDraft14.b.y)],'#cebd77a0',1)}}
   const road=typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)?(typeof layoutRoadQuote14==='function'?layoutRoadQuote14(cursor):quoteRoad12(s,buildKey,drag?.lay||cursor,cursor,crossWall)):null;
-  let plan=works[buildKey]?chainPlan(cursor):null,plots=!plan&&!road?plotPlan13(buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13):null,quote=plots?quotePlots13(s,buildKey,plots):null,
+  let plan=works[buildKey]?chainPlan(cursor):null,plots=!plan&&!road?plotPlan17(s,buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13):null,quote=plots?quotePlots13(s,buildKey,plots):null,
       why=road?road.reason:plan?quoteWorks(s,plan):quote.error;
   let pos=project(cursor.x,cursor.y),col=why?'#ff9775':'#ffda84';
   if(plan){
@@ -457,7 +470,7 @@ function worldHUD(){
    for(const b of plots){
     const [w,h]=plotBounds13({...b,k:buildKey});
     path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(b.x+x,b.y+y)),col,2);
-    const front=plotOffset13(b,0,h+8);ring3(front,4,col)
+    for(const port of plotRoadPorts17({...b,k:buildKey}))ring3(port,4,col)
    }
   }else ring3(cursor,56,col);
   badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(road?roadPlans12[buildKey].name+' · '+costs(road.price)+' · '+road.seconds.toFixed(1)+'s':plan?plan.length+' × '+works[buildKey].name:plots.length+' × '+plans[buildKey][0]+' · '+costs(quote.price||{})),'#14221ef2',col,14)

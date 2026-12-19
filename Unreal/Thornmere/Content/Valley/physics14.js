@@ -199,7 +199,7 @@ const physics14=(()=>{
      const at=t<=1?a.map((n,i)=>n+(b[i]-n)*t):b;
      stats.impacts++;if(body)stats.blocked++;
      fx({event:'impact14',shot:q.shot,x:at[0],y:at[1],z:at[2],material:enemy?'unit':body?.material||'earth',bolt:q.bolt},null,0);
-     if(enemy)hit(q.source,enemy,q.damage,{projectile14:true,hero:q.hero,bolt:q.bolt,point:at});
+     if(enemy)hit(q.source,enemy,q.damage,{projectile14:true,hero:q.hero,bolt:q.bolt,point:at});else if(typeof tactics17!=='undefined')tactics17.record(g,q.source,null,body?'Cover':'Miss',0,'steel',body?.material||'Projectile missed');
     }else w.shots[count++]=q
    }
    w.shots.length=count;if(!count){w.residue=0;break}

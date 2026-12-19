@@ -200,6 +200,7 @@ function drawPanel(){
  html+=(typeof armyBatchPanel15==='function'?armyBatchPanel15(s,musterSeat12):'<div class="actions">'+['Pikes','Bows','Axes'].map(t=>btn('+ '+t,'raise:'+t+(musterSeat12?'@'+musterSeat12:''))).join('')+'</div>');
  if(!s.battle)html+=btn('War reliquary · equipment','reliquary15',false,'primary');
  html+=section('Companies · '+s.army.reduce((n,a)=>n+a.n,0)+' soldiers')+banners;
+ if(typeof combatPanel17==='function')html+=combatPanel17(s,s.army.find(a=>a.id===unitID));
  html+=btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';
  if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call');
  if(s.realm)html+=fieldPanel();

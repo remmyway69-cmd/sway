@@ -87,6 +87,7 @@ function unpack(data){
  }else if(g.campWins!==undefined||g.army.some(a=>a.raidCamp!==undefined)||g.foes.some(a=>a.campRaid!==undefined))reject();
  for(let a of g.army)if(a.raidCamp!==undefined&&(!valid(a.raidCamp,0,g.camps.length-1)||g.camps[a.raidCamp].state==='captured'))reject();
  for(let a of g.foes)if(a.campRaid!==undefined&&(!valid(a.campRaid,0,g.camps.length-1)||g.camps[a.campRaid].state!=='siege'||!pos(a.sentry)))reject();
+ if(typeof tactics17!=='undefined'&&!tactics17.valid(g))reject();
  if(typeof validateWildlife12==='function'&&!validateWildlife12(g))reject();
  if(typeof validateRoads12==='function'&&!validateRoads12(g,ids))reject();
  if(g.progress12!==undefined&&typeof progressValid12==='function'&&!progressValid12(g,g.progress12))reject();

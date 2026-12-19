@@ -16,7 +16,7 @@ const woodland3=(()=>{
  ];
  const rings=Array.from({length:11},(_,n)=>Array.from({length:n},(_,i)=>[Math.cos(tau*i/n),Math.sin(tau*i/n)]));
  function tree(o,z,detail,t,fall,dir){
-  const pine=o.tree===14,seed=Math.imul(Math.round(o.x*31+o.y*131),2654435761)>>>0;
+  const pine=o.tree===14,seed=o.seed17===undefined?Math.imul(Math.round(o.x*31+o.y*131),2654435761)>>>0:o.seed17>>>0;
   const u=(seed&255)/255,v=((seed>>>8)&255)/255,w=((seed>>>16)&255)/255;
   const q=season(s),winter=q===3;
   // Species variation is deterministic, so a tree retains its identity
@@ -55,13 +55,13 @@ const woodland3=(()=>{
   // A fluted skirt beneath each crown catches light along the treeline.
   function tier(x,y,h,r,top,bottom,shade,sides,spin,cap){
    const ring=rings[sides],c=Math.cos(spin),d=Math.sin(spin);
-   const peak=pt(x+wind*h,y,h+top,true),under=pt(x,y,h-bottom,true);
+   const peak=pt(x+wind*h+(u-.5)*r*.17,y+(w-.5)*r*.16,h+top,true),under=pt(x,y,h-bottom,true);
    const snow=winter&&(pine||cap),highlight=snow?0xe1ecea:colors[shade],side=snow?0xb7d0d3:colors[Math.max(0,shade-1)];
    let prev,prevMid;
    for(let i=0;i<=sides;i++){
     const j=i%sides,cs=ring[j][0],sn=ring[j][1];
-    const radial=r*(.67+.43*((j*43+seed)%31)/30);
-    const lobe=(fir?.08:.19)*r*Math.sin(j*2.391+spin);
+    const radial=r*(.69+.52*((j*43+seed)%31)/30);
+    const lobe=(fir?.13:.29)*r*Math.sin(j*2.391+spin);
     const dx=radial*(cs*c-sn*d),dy=radial*(cs*d+sn*c);
     let p=pt(x+dx,y+dy,h+(j%2?.126:-.17)*r+lobe,true);
     let mid=pt(x+dx*.57,y+dy*.57,h+top*.45+(j%2?.12:-.05)*r,true);
@@ -165,9 +165,12 @@ const woodland3=(()=>{
       tier(0,0,.36,spread,.42,.09,1,5,phase,false);
       tier(0,0,.66,spread*.65,.34,.065,2,4,phase+.31,true)
      }else{
-      tier(0,0,.29,spread,.32,.084,1,7,phase,false);
-      tier(0,0,.49,spread*.87,.34,.082,1,6,phase+.6,false);
-      tier(0,0,.69,spread*.58,.31,.067,2,5,phase+.2,true)
+      // Long, drooping boughs with irregular gaps, not a stack of cones.
+      for(let j=0;j<4;j++){
+       const f=j/3,ang=phase+j*.92,k=spread*(1-f*.63);
+       tier(Math.cos(ang)*spread*.105,Math.sin(ang)*spread*.105,.25+f*.54,k,.29-f*.09,.073,1+(j>1),j===0?8:6,ang,j===3);
+       if(j<3)barkRod(pt(0,0,.29+f*.46),pt(Math.cos(ang)*k*.74,Math.sin(ang)*k*.74,.25+f*.54),.012,bark,.004,3)
+      }
      }
     }else for(let i=0;i<4;i++){
      const f=i/3;
@@ -177,10 +180,11 @@ const woodland3=(()=>{
     if(ultra){
      shell(0,0,.69,spread,spread*.92,.31,4,phase,1)
     }else{
-     shell(0,0,.74,spread*.83,spread*.85,.30,6,phase,2);
-     for(let i=0;i<2;i++){
-      const a=phase+i*2.45;
-      shell(Math.cos(a)*spread*.54,Math.sin(a)*spread*.54,.61,spread*.67,spread*.65,.224,4,a,1)
+     shell(0,0,.79,spread*.75,spread*.72,.26,6,phase,2);
+     for(let i=0;i<4;i++){
+      const a=phase+i*tau/4,rr=spread*(.52+.13*((seed+i)%3)),px=Math.cos(a)*rr,py=Math.sin(a)*rr,h=.55+.085*((seed+i*7)%3);
+      barkRod(fork,pt(px*.91,py*.91,h),.017,bark,.005,3);
+      shell(px,py,h,spread*.63,spread*.58,.19+.038*(i%3),5,a,i%2?1:2)
      }
     }
    }else{
@@ -245,8 +249,24 @@ const woodland3=(()=>{
 // wind at a staggered four Hz is less costly than rebuilding each branch
 // every display frame. Near foliage and all falling trees stay continuous.
 const treeMeshes15=new Map();let treeMeshBytes15=0;
+// Shared distant species models: real solid meshes, independent heights and
+// rotation, seasonal colors. Near and falling trees retain their unique rig.
+const speciesMeshes17=new Map();
+function speciesTree17(o,z,detail,t){
+ const hash=Math.imul(Math.round(o.x*31+o.y*131),2654435761)>>>0,variant=hash%12,q=season(s);
+ const key=[q,o.tree,variant,detail].join('/');
+ let mesh=speciesMeshes17.get(key);
+ if(!mesh){
+  const seed=(Math.imul(variant+31,0x9e3779b9)^Math.imul(o.tree,0x7feb352d))>>>0;
+  mesh=M.template15(()=>woodland3({x:0,y:0,s:1/.67,tree:o.tree,seed17:seed},0,detail,0,0,0));
+  if(speciesMeshes17.size>=216)speciesMeshes17.delete(speciesMeshes17.keys().next().value);
+  speciesMeshes17.set(key,mesh)
+ }
+ M.instance15(mesh,o.x,o.y,z,((hash>>>12)%360)*Math.PI/180,o.s*.67)
+}
 function tree3D(o,z,detail,t,fall=0,dir=0){
  if(detail>1||fall||typeof view3==='undefined'||!view3.directLighting15)return woodland3(o,z,detail,t,fall,dir);
+ if(detail<0&&view3.gpuInstances17)return speciesTree17(o,z,detail,t);
  const clock=typeof sky!=='undefined'?sky.t:t,rate=detail===-2?.65:detail<0?2:detail===0?8:12,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
  let entry=treeMeshes15.get(o);
  if(!entry||entry.q!==season(s)||entry.clock!==phase||entry.z!==z||entry.detail!==detail){

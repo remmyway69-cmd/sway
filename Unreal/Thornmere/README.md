@@ -1,6 +1,12 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=16) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=16) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=16) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=16)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=17) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=17) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=17) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=17)
+
+## V17 · The Iron Roads
+- No automatic roads: only roads you plan and complete become visible travel routes. Villagers choose faster connected roads using weighted pathfinding; without roads they walk off-road at 73% base speed. Road ends and plots snap to four access points, including quarter-turn rotation. Construction, upgrades and removal refresh routes.
+- Repeated woodland and distant animated soldier meshes use GPU instancing; nearby characters retain individual articulated rigs. Timber framing, roof tiles, stone foundations and clothing retain detail farther out. Graphics remain original procedural assets, not photogrammetry.
+- In Co-op or PvP choose **Quick host** and share the private room code or link in Discord. Friends open the matching mode and join with the code. Quick join uses PeerJS public signaling; both peers must be on V17. Manual WebRTC invites and optional TURN configuration remain available. The two modes are separate, with host-controlled co-op and a separate duel ruleset.
+- **Campaign and co-op combat:** select a company in Muster, choose a role and elemental coating (fire, frost, poison or shock), supply arrows and repair equipment. On foot press **O** to guard; face the enemy and time the guard to parry. Proficiency, fatigue, morale, terrain line-of-sight, environmental hazards, reinforcement waves and a rolling combat report now affect tactical decisions.
 
 ## V16 · The Living Landscape
 - Aerial view distance extended to 4,800 world units on GPU; actual 3D camera-frustum tests preserve visible terrain and geometry when tilting.
@@ -20,7 +26,7 @@
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=16&online=coop) · [**PvP V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=16&online=pvp)
+[**Co-op V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=17&online=coop) · [**PvP V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=17&online=pvp)
 
 ## V14 · Foundations and Frontiers
 
@@ -110,7 +116,7 @@ The map contains 38 waystations and landmarks (including eight cave sites), plus
 
 New building options include a **stone well**, **wayfarer inn**, and **fletcher workshop**. New defenses include **stone ramparts**, **cheval-de-frise stakes**, and an automatic **siege ballista**. All have separate usable 3D structures, construction phases, costs and effects.
 
-In a campaign, press **B**, choose **Town** and place a cottage near a finished site. Watch the trees clear and the ground level. A work yard appears and nearby plots on the same bank gain access roads. Follow a carpenter or forester to see the work. Dismantling returns half the base timber cost, then the ground recovers over 120 simulation seconds. Explosions leave separate scorch marks.
+In a campaign, press **B**, choose **Town** and place a cottage near a finished site. Watch the trees clear and the ground level. A work yard appears; draw your own dirt or paved roads between its four access points. Follow a carpenter or forester to see the work. Dismantling returns half the base timber cost, then the ground recovers over 120 simulation seconds. Explosions leave separate scorch marks.
 
 The short charter has six goals. The [dynasty guide](HUNDRED-SHIRES.md) covers 100 shires, nine yearly writs per shire and persistent traditions. The [rules and controls](DESIGN.md) explain production, combat and the simulation limits.
 

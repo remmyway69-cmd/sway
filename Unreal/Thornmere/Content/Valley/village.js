@@ -7,6 +7,7 @@ const villageLife=(()=>{
  const point=k=>({x:(k%nx+.5)*step+borderland.left,y:(Math.floor(k/nx)+.5)*step+borderland.top});
  const blocked=new Uint8Array(n),closed=new Int32Array(n),seen=new Int32Array(n),
    previous=new Int32Array(n),cost=new Float32Array(n);
+ const roadMask17=new Uint8Array(n);let hasRoads17=false;
  let generation=0,version='',layoutVersion='',terrainIndex=null,owner=null,town=null,hours=0,routeBudget15=12;
  const directions=[1,-1,nx,-nx,nx+1,nx-1,1-nx,-nx-1];
  const family=['Weaver','Fletcher','Nash','Reeve','Mason','Ward','Wells','Baker','Marsh','Ford','Pike','Hill'];
@@ -17,7 +18,18 @@ const villageLife=(()=>{
   for(let r=lo;r<=hi;r++)blocked.fill(1,r*nx+i,r*nx+j)
  }
  function survey(){
-  blocked.fill(0);
+  blocked.fill(0);roadMask17.fill(0);hasRoads17=false;
+  if(typeof roadArray12==='function')for(const road of roadArray12(s)){
+   if(!roadUsable12(road))continue;hasRoads17=true;
+   const half=roadPlans12[road.kind].width*.55;
+   for(const q of roadSamples14(road).points){
+    const base=cell(q.x,q.y);
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+     const k=base+dy*nx+dx;if(k<0||k>=n)continue;const p=point(k);
+     if(roadDistance12(p.x,p.y,road)<half)roadMask17[k]=road.kind==='paved'?2:Math.max(1,roadMask17[k])
+    }
+   }
+  }
   for(let r=0;r<ny;r++){
    const y=(r+.5)*step+borderland.top;
    if(!ford.some(v=>Math.abs(y-v)<14))stamp(river(y),y,67,0);
@@ -62,13 +74,18 @@ const villageLife=(()=>{
   const from=clearCell(a),to=clearCell(dest);
   if(from<0||to<0)return null;
   const goal=point(to),exit=blocked[cell(a.x,a.y)]?[point(from)]:[];
-  if(from===to||!exit.length&&sight(a,goal))return [goal];
+  const direct=!exit.length&&sight(a,goal);
+  function roadCost(p,q){const steps=Math.max(1,Math.ceil(dist(p,q)/step));let total=0;
+   for(let i=1;i<=steps;i++){const t=(i-.5)/steps,k=cell(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t);total+=roadMask17[k]===2?.56:roadMask17[k]===1?.66:1.36}
+   return total/steps*dist(p,q)/step
+  }
+  if(from===to||direct&&(!hasRoads17||roadCost(a,goal)<=dist(a,goal)/step*.72))return [goal];
   ++generation;
   const q=[],tx=to%nx,ty=Math.floor(to/nx);
   function push(k,g,prev){
    previous[k]=prev;seen[k]=generation;cost[k]=g;
    let ax=Math.abs(k%nx-tx),ay=Math.abs(Math.floor(k/nx)-ty);
-   const entry={k,value:g+1.09*(Math.max(ax,ay)+Math.min(ax,ay)*.414)};
+   const entry={k,value:g+(hasRoads17?.56:1)*(Math.max(ax,ay)+Math.min(ax,ay)*.414)};
    let j=q.length;
    while(j>0){
     const i=(j-1)>>1;
@@ -98,7 +115,12 @@ const villageLife=(()=>{
     list.reverse();const path=exit;
     for(let i=0;i<list.length;){
      const base=path[path.length-1]||a;let j=i;
-     while(j+1<list.length&&j<i+16&&sight(base,list[j+1]))j++;
+     let pathCost=roadCost(base,list[i]);
+     while(j+1<list.length&&j<i+16&&sight(base,list[j+1])){
+      const nextCost=pathCost+roadCost(list[j],list[j+1]);
+      if(hasRoads17&&roadCost(base,list[j+1])>nextCost*1.035)break;
+      j++;pathCost=nextCost
+     }
      path.push(list[j]);i=j+1
     }
     return path
@@ -108,11 +130,11 @@ const villageLife=(()=>{
     let delta=directions[j],next=k+delta;
     if(!available(next)||closed[next]===generation)continue;
     if(j>=4){let dy=delta>0?nx:-nx;if(blocked[k+dy]||blocked[next-dy])continue}
-    let g=cost[k]+(j<4?1:1.414);
+    let g=cost[k]+(j<4?1:1.414)*(hasRoads17?(roadMask17[next]===2?.56:roadMask17[next]===1?.66:1.36):1);
     if(seen[next]!==generation||cost[next]>g+.001)push(next,g,k)
    }
   }
-  return null
+  return direct?[goal]:null
  }
  const roles={
   wood:['Forester','chop','Splitting logs','wood'],farm:['Reaper','harvest','Gathering wheat','rustle'],
@@ -190,6 +212,10 @@ const villageLife=(()=>{
   return {site,clip,where,going,sound,prop,loaded}
  }
  function station(o,b){
+  if(typeof plotRoadPorts17==='function'){
+   const attached=plotRoadPorts17(b).filter(p=>roadSurface12(s,p.x,p.y));
+   if(attached.length){attached.sort((a,c)=>dist(a,o)-dist(c,o));return attached[0]}
+  }
   // Different households choose different sides and benches of a work yard.
   let row=(o.i*11+o.trip*7)%15,front=o.stop===0&&o.job||row<9,span=width(b);
   let offset=front&&o.job&&o.stop===0?(o.slot-1)*19:(row%7-3)*span*.245;
@@ -251,7 +277,7 @@ const villageLife=(()=>{
    const next=o.path[0],dx=next.x-o.x,dy=next.y-o.y,d=Math.hypot(dx,dy);
    const angle=turn(o,Math.atan2(dy,dx),dt);
    const scale=s.weather==='Rain'||s.weather==='Snow'?.82:1;
-   const target=(o.flee?56:o.activity.loaded?18:23+o.i%8)*scale;
+   const target=(o.flee?56:o.activity.loaded?18:23+o.i%8)*scale*(typeof npcRoadPace17==='function'?npcRoadPace17(s,o.x,o.y):1);
    o.speed=Math.min(target,o.speed+dt*88);
    let advance=angle>1.22?0:Math.min(d,o.speed*dt*(angle>.46?.65:1));
    if(d>0){o.x+=dx*advance/d;o.y+=dy*advance/d}
@@ -274,7 +300,7 @@ const villageLife=(()=>{
   routeBudget15=walkers.length>180?8:walkers.length>70?12:30;
   if(owner!==s){owner=s;version='';layoutVersion='';hours=0;walkers.length=0}
   const index=typeof allTerrain==='function'?allTerrain:null;
-  const layout=s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+(b.rot||0)+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open+':'+!!f.build+':'+(f.yaw14||0)).join();
+  const layout=(typeof roadStamp12==='function'?roadStamp12(s):'')+'|'+s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+(b.rot||0)+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open+':'+!!f.build+':'+(f.yaw14||0)).join();
   const mapChanged=layoutVersion!==layout||terrainIndex!==index;
   const revision=layout+'|'+s.sites.map(b=>b.staff).join()+'|'+(typeof npcOrderStamp==='function'?npcOrderStamp(s):'');
   if(version!==revision||mapChanged){
@@ -322,6 +348,8 @@ const villageLife=(()=>{
    dt-=h
   }
  }
+ // Route inspector uses the same live weighted solver as villagers.
+ tick.route17=(a,b)=>route(a,b);
  return tick
 })();
 function liveVillage(dt){villageLife(dt)}

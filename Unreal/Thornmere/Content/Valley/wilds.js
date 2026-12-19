@@ -1,8 +1,8 @@
 'use strict';
-// Preserve all historical roads and region names. Frontier roads are generated
-// from immutable coordinates, and always meet a ford on traversals of the river.
-const roads=tracks.concat(greatRoads),segments=buildRoadSegments(roads);
-const oldRoadCount=roads.length;
+// Only player-built roads are surfaced. Ancient bridges remain traversable
+// terrain crossings, but no road network or automatic plot lanes are painted.
+const roads=[],segments=[];
+const oldRoadCount=0;
 let features=[],plantations=[],treeQuery=()=>[],propQuery=()=>[],allTerrain=()=>[],roadIndex=new Map();
 const districts=['Gloaming Ridge','The Pale Fells','Beacon Heights','Hartwood','Thornmere','The Wool Coast','Low Chapel','Willow Vale','Stonebreak',
  'Frostgate','Glacier Watch','King’s Divide','Wolf North','Dawnspine','Windward March','Copper Downs','The Amber Steppe',
@@ -21,83 +21,8 @@ function buildRoadIndex(){
  }
 }
 function roadNear(x,y,d=18){return onPath(x,y,roadIndex.get(Math.floor(x/240)+Math.floor(y/240)*256)||[],d)}
-function buildFrontierRoads(camps){
- roads.length=oldRoadCount;
- const crossings=ford.map(y=>({x:river(y),y}));
- const key=(x,y)=>Math.round(x)+','+Math.round(y),connected=new Set();
- function connect(a,b){
-  if(!a||!b||dist(a,b)<70)return;
-  let k=[key(a.x,a.y),key(b.x,b.y)].sort().join('/');
-  if(connected.has(k))return;connected.add(k);
-  const sideA=Math.sign(a.x-river(a.y))||1,sideB=Math.sign(b.x-river(b.y))||1;
-  let route=[],waypoints=[[a.x,a.y]];
-  if(sideA!==sideB){
-   let c=crossings.slice().sort((o,p)=>dist(a,o)+dist(b,o)-dist(a,p)-dist(b,p))[0];
-   waypoints.push([c.x+sideA*153,c.y],[c.x+sideA*94,c.y],[c.x+sideB*94,c.y],[c.x+sideB*153,c.y])
-  }
-  waypoints.push([b.x,b.y]);
-  for(let j=0;j<waypoints.length-1;j++){
-   let A=waypoints[j],B=waypoints[j+1],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy),side=Math.sign(A[0]-river(A[1]))||sideA;
-   let n=Math.max(1,Math.ceil(l/460));
-   for(let i=0;i<n;i++){
-    let u=i/n,c=Math.sin(u*Math.PI)*Math.sin(j*137+a.x*.031+b.y*.023)*Math.min(125,l*.13);
-    let x=A[0]+dx*u+(l?dy/l*c:0),y=A[1]+dy*u-(l?dx/l*c:0);
-    if(Math.sign(B[0]-river(B[1]))===side&&Math.abs(x-river(y))<120&&i>0)x=river(y)+120*side;
-    route.push([x,y])
-   }
-  }
-  route.push([b.x,b.y]);roads.push(route)
- }
- // The sixteen new frontier cells are connected in a ring, with links to the
- // established nine-region route network. Camp roads branch into this network.
- const frontier=typeof districtBounds!=='undefined'?districtBounds.filter(z=>z.id>=9).map(z=>({x:(z.left+z.right)*.5,y:(z.top+z.bottom)*.5,id:z.id})):[];
- for(let p of frontier)if(Math.abs(p.x-river(p.y))<150)p.x=river(p.y)+165;
- const anchors=roads.flatMap(line=>line.map(([x,y])=>({x,y})));
- if(frontier.length){
-  for(let i=0;i<frontier.length;i++){
-   const p=frontier[i],q=frontier[(i+1)%frontier.length];
-   connect(p,q);
-   if(i%2===0){
-    let n=anchors.slice().sort((a,b)=>dist(a,p)-dist(b,p))[0];connect(p,n)
-   }
-  }
- }
- const nodes=[...anchors,...frontier];
- // Connect every new landmark to the established network by an actual road.
- for(let p of farPosts.slice(12)){
-  let near=nodes.slice().sort((a,b)=>dist(a,p)-dist(b,p)).find(a=>dist(a,p)>50);
-  connect(p,near);nodes.push(p)
- }
- for(let p of camps||[]){
-  let near=nodes.slice().sort((a,b)=>dist(a,p)-dist(b,p)).find(a=>dist(a,p)>50);
-  connect(p,near);nodes.push(p)
- }
- for(let c of crossings){
-  let a={x:c.x-160,y:c.y},b={x:c.x+160,y:c.y};
-  if(c.y< -H||c.y>2*H){
-   const west=nodes.filter(p=>p.x<river(p.y)).sort((p,q)=>dist(p,a)-dist(q,a))[0];
-   const east=nodes.filter(p=>p.x>river(p.y)).sort((p,q)=>dist(p,b)-dist(q,b))[0];
-   connect(a,west);connect(a,b);connect(b,east)
-  }
- }
- segments.length=0;segments.push(...buildRoadSegments(roads));buildRoadIndex()
-}
-function lotLanes(){
- const camps=typeof raidCamps==='function'?raidCamps(s).filter(p=>p.state==='captured'):[];
- const out=[];
- for(let b of s.sites){
-  let closest=Infinity,a;
-  for(let o of [...s.sites,...farPosts,...camps]){
-   if(o===b||(!o.pic&&o.id>=b.id&&!o.state)||Math.sign(o.x-river(o.y))!==Math.sign(b.x-river(b.y)))continue;
-   let d=dist(b,o);if(d<closest){closest=d;a=o}
-  }
-  if(a&&closest<515){
-   const A=plotOffset13(a,0,21),B=plotOffset13(b,0,22);
-   out.push([[A.x,A.y],[(A.x+B.x)/2,(A.y+B.y)/2],[B.x,B.y]])
-  }
- }
- return out
-}
+function buildFrontierRoads(camps){roads.length=0;segments.length=0;buildRoadIndex()}
+function lotLanes(){return []}
 function seedWilds(){
  let R=rng(s.realm?province(s.realm.i).seed+401:8821);
  features=[];plantations=[];

@@ -132,7 +132,62 @@ function roadPrice12(k,len,upgrade=false){
  return price
 }
 function roadWork12(k,len){return Math.max(1,Math.ceil(len/48)*roadPlans12[k].work)}
+// Each plot has four accessible connection sockets beyond its actual
+// rotated footprint. The offset guarantees clearance for the road width.
+function plotRoadPorts17(o,width=22){
+ const defaultW=(o.k==='hall'||o.k==='towncentre'?78:o.k==='shrine'?61:o.k==='tower'?30:o.k==='mill'?34:39)*(o.lv>1?1.14:1);
+ const [w,h]=typeof plotBounds13==='function'?plotBounds13(o):o.rot%2?[defaultW*.46,defaultW]:[defaultW,defaultW*.46];
+ const m=width*.5+8;
+ return [{x:o.x+w+m,y:o.y,side:'east'},{x:o.x-w-m,y:o.y,side:'west'},
+  {x:o.x,y:o.y+h+m,side:'south'},{x:o.x,y:o.y-h-m,side:'north'}]
+}
+function snapRoadPort17(g,p,width){
+ const points=[];
+ for(const o of g.sites||[]){
+  if(o.breaking||Math.hypot(o.x-p.x,o.y-p.y)>140)continue;
+  points.push(...plotRoadPorts17(o,width))
+ }
+ for(const r of roadArray12(g))points.push({x:r.x,y:r.y},{x:r.x2,y:r.y2});
+ let best=p,d=24;
+ for(const q of points){const distance=Math.hypot(q.x-p.x,q.y-p.y);if(distance<d){d=distance;best=q}}
+ return {x:best.x,y:best.y}
+}
+function snapPlotRoad17(g,k,p){
+ if(!roadArray12(g).length)return p;
+ let best=p,score=24;
+ for(const r of roadArray12(g)){
+  if(Math.min(Math.hypot(p.x-r.x,p.y-r.y),Math.hypot(p.x-r.x2,p.y-r.y2))>160)continue;
+  const sockets=plotRoadPorts17({...p,k,lv:1},roadPlans12[r.kind].width);
+  for(const q of sockets)for(const end of [[r.x,r.y],[r.x2,r.y2]]){
+   const d=Math.hypot(q.x-end[0],q.y-end[1]);if(d>=score)continue;
+   const candidate={...p,x:p.x+end[0]-q.x,y:p.y+end[1]-q.y};
+   if(roadPlotOverlap17(g,{...candidate,k,lv:1}))continue;
+   score=d;best=candidate
+  }
+ }
+ return best
+}
+function plotPlan17(g,k,a,b,rot,multi){
+ const points=plotPlan13(k,a,b,rot,multi);
+ return multi?points:points.map(p=>snapPlotRoad17(g,k,p))
+}
+function roadPlotOverlap17(g,o){
+ const def=(o.k==='hall'||o.k==='towncentre'?78:o.k==='shrine'?61:o.k==='tower'?30:o.k==='mill'?34:39)*(o.lv>1?1.14:1);
+ const [w,h]=typeof plotBounds13==='function'?plotBounds13(o):o.rot%2?[def*.46,def]:[def,def*.46];
+ for(const r of nearRoads12(g,o.x,o.y,Math.max(w,h)+20)){
+  const half=roadPlans12[r.upgrade||r.kind].width*.5+3;
+  // Sample bounded road splines every <=8 paces; include a small clearance
+  // so neither straight runs nor curves can cut through a plot.
+  for(const q of roadSamples14(r).points)if(Math.abs(q.x-o.x)<w+half&&Math.abs(q.y-o.y)<h+half)return true
+ }
+ return false
+}
+function npcRoadPace17(g,x,y){const k=roadSurface12(g,x,y);return k?roadPlans12[k].speed:.73}
 function quoteRoad12(g,k,a,b,cross=false,control=null){
+ const rawA=a,rawB=b;
+ if(isRoadPlan12(k)&&roadValidPos12(a)&&roadValidPos12(b)&&Math.hypot(a.x-b.x,a.y-b.y)>=20){
+  a=snapRoadPort17(g,a,roadPlans12[k].width);b=snapRoadPort17(g,b,roadPlans12[k].width)
+ }
  let plan=roadEndpoints12(k,a,b,cross,control),upgrade=null,price={},seconds=0;
  const fail=reason=>({ok:false,reason,plan,upgrade,price,seconds});
  const win=()=>({ok:true,reason:'',plan,upgrade,price,seconds});
@@ -140,7 +195,7 @@ function quoteRoad12(g,k,a,b,cross=false,control=null){
  const list=roadArray12(g),bounds=roadBounds12(),inside=(x,y)=>x>=bounds.left+28&&x<=bounds.right-28&&y>=bounds.top+28&&y<=bounds.bottom-28;
  if(!inside(plan.x,plan.y)||!inside(plan.x2,plan.y2)||roadCurve14(plan)&&!inside(plan.cx,plan.cy))return fail('The road must stay inside the map.');
  if(roadCurve14(plan)){const dx=plan.x2-plan.x,dy=plan.y2-plan.y,t=((plan.cx-plan.x)*dx+(plan.cy-plan.y)*dy)/(dx*dx+dy*dy||1);if(t<0||t>1)return fail('Move the bend handle between the start and end points.');}
- const click=!control&&Math.hypot(a.x-b.x,a.y-b.y)<20;
+ const click=!control&&Math.hypot(rawA.x-rawB.x,rawA.y-rawB.y)<20;
  // Clicking an existing dirt road with the paved plan upgrades that run;
  // dragging its endpoints also works, regardless of drag direction.
  let same=list.find(r=>roadNearEnds12(r,plan)||(click&&k==='paved'&&roadDistance12(a.x,a.y,r)<9));
@@ -174,7 +229,7 @@ function quoteRoad12(g,k,a,b,cross=false,control=null){
   // Match the river collision, permit a crossing only on the existing bridge.
   if(Math.abs(x-getRiver(y))<66+half&&!crossings.some(v=>Math.abs(y-v)<15&&Math.abs(x-getRiver(v))<90))return fail('Roads cross water only at an existing bridge.');
   for(const o of buildings){
-   const size=(o.k==='hall'?78:o.k==='shrine'?61:o.k==='tower'?30:o.k==='mill'?34:39)*(o.lv>1?1.14:1);
+   const size=(o.k==='hall'||o.k==='towncentre'?78:o.k==='shrine'?61:o.k==='tower'?30:o.k==='mill'?34:39)*(o.lv>1?1.14:1);
    const [w,h]=typeof plotBounds13==='function'?plotBounds13(o):[size,size*.41];
    if(Math.abs(x-o.x)<w+half&&Math.abs(y-o.y)<h+half)return fail('The road overlaps a building footprint.')
   }
@@ -359,11 +414,17 @@ function roads3D12(g){
 function roadPreview12(g,k,a,b,cross=false,control=null){
  const q=quoteRoad12(g,k,a,b,cross,control);
  if(q.plan)roadRibbon12({...q.plan,id:0},k,0,1,true,q.ok?0xb4c58b:0xb65f4e);
+ if(roadValidPos12(b)&&typeof M!=='undefined')for(const site of g.sites||[]){
+  if(Math.hypot(site.x-b.x,site.y-b.y)>210)continue;
+  for(const port of plotRoadPorts17(site,roadPlans12[k].width)){
+   M.base(port.x,port.y,groundZ(port.x,port.y));M.gem(0,0,1.3,3.3,3.3,1.4,0xe8cf83,6,2)
+  }
+ }
  return q
 }
 function roadOptions12(g,selected=''){
  const total=roadTotals12(g),label=k=>roadPlans12[k].name;
- let html=(typeof layoutTools14==='function'?layoutTools14('road'):'')+'<p>Drag a road or choose Curve to set start, end and bend handle. Click a dirt track with Paved road selected to upgrade it. Remove restores terrain.</p><p><strong>'+Math.round(total.length)+' paces built</strong> · '+total.building+' queued · '+roadDaily12(g)+' crowns/day from road-linked trade.</p>';
+ let html=(typeof layoutTools14==='function'?layoutTools14('road'):'')+'<p>Drag a road or choose Curve to set start, end and bend handle. Click a dirt track with Paved road selected to upgrade it. Remove restores terrain. Roads attach to four access points on buildings or nearby road endpoints. Villagers prefer completed roads and walk more slowly off-road.</p><p><strong>'+Math.round(total.length)+' paces built</strong> · '+total.building+' queued · '+roadDaily12(g)+' crowns/day from road-linked trade.</p>';
  for(const [k,d] of Object.entries(roadPlans12)){
   const price=k==='track'?'1 timber / 48 paces':'1 timber + 2 stone / 48 paces';
   html+='<button class="row '+(selected===k?'chosen':'')+'" data-cmd="place:'+k+'"><span style="align-self:center;min-width:34px;font-size:22px;color:#caaf79">'+(k==='track'?'╱':'▦')+'</span><span><strong>'+d.name+'</strong><small class="goal">'+price+'</small><br>'+d.desc+(k==='paved'?'<br>Paving a dirt track costs stone only.':'')+'</span></button>'
@@ -386,4 +447,4 @@ function roadIssue12(key){
  if(typeof note==='function')note(reason||'Road removed');if(!reason){dirty=true;landStamp='';refresh(true);if(typeof save==='function')save('auto')}
  return true
 }
-if(typeof module!=='undefined')module.exports={roadAt14,roadCurve14,roadSamples14,roadPlans12,isRoadPlan12,roadLength12,roadDistance12,roadSurface12,roadSpeed12,roadClear12,quoteRoad12,placeRoad12,removeRoad12,roadTick12,roadCrewIds12,roadDaily12,roadTotals12,roadStamp12,roadTerrain12,validateRoads12};
+if(typeof module!=='undefined')module.exports={plotRoadPorts17,snapRoadPort17,snapPlotRoad17,roadPlotOverlap17,npcRoadPace17,roadAt14,roadCurve14,roadSamples14,roadPlans12,isRoadPlan12,roadLength12,roadDistance12,roadSurface12,roadSpeed12,roadClear12,quoteRoad12,placeRoad12,removeRoad12,roadTick12,roadCrewIds12,roadDaily12,roadTotals12,roadStamp12,roadTerrain12,validateRoads12};

@@ -16,7 +16,7 @@ function verify(){
  assert.equal(c[3],0x07efcdab);
  M.begin();M.append15(mesh);assert.deepEqual(Array.from(M.data()),Array.from(mesh));
  for(let clip of ['idle','walk','attack','stun','fall'])for(let kind of ['bows','pikes','redaxes']){
-  M.begin();actor3D(kind,0,0,0,.4,14,clip,.37,-2,3);assert(M.count()>35&&M.count()<160);
+  M.begin();actor3D(kind,0,0,0,.4,14,clip,.37,-2,3);assert(M.count()>35&&M.count()<185);
   const g=M.data();for(let j=0;j<g.length;j+=4)assert(Number.isFinite(g[j]+g[j+1]+g[j+2]));
  }
  for(let i=0;i<68;i++){
@@ -29,5 +29,11 @@ function verify(){
  const total=[...counts.values()].reduce((a,b)=>a+b,0);
  assert.equal(total,2448,'every visible fighter retains a 3D mesh');
  assert((counts.get(-2)||0)>2000,'bounded distant pose budget');assert(M.count()<400000,'army triangle budget');
+ const baseline=M.data().byteLength,triangles=M.count();
+ view3.gpuInstances17=true;M.begin();drawSoldiers3();const streamed=M.data().byteLength;const groups=M.groups17();
+ const transfer=streamed+groups.reduce((sum,g)=>sum+g.transforms.byteLength,0);
+ assert(groups.length>0,'distant soldiers must batch');assert(M.count()<=400000&&M.count()>=triangles*.9);
+ assert(transfer<baseline*.85,'instancing must substantially reduce per-frame upload');
+ console.log('PASS · '+groups.length+' instanced groups; '+(100*(1-transfer/baseline)).toFixed(1)+'% less steady-state dynamic vertex upload');
  console.log('PASS · raw RGB templates, five animated far pose clips, '+total+' actual 3D fighters, '+M.count()+' triangles with full crowd in view')
 }

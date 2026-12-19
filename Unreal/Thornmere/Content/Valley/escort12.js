@@ -62,7 +62,8 @@ function heroVitals12(g,dt,emit=()=>{}){
   // A nearby protector intercepts a strike before it reaches the lord.
   const near=g.army.filter(a=>isEscort12(a)&&a.stance==='Protect'&&escortLord12(g,a)===h&&a.n>0&&dist(a,h)<180);
   const enemy=danger.sort((a,b)=>dist(a,h)-dist(b,h))[0],covered=near.some(a=>dist(a,enemy)<(a.type==='Bows'?245:116));
-  const hit=Math.max(1,Math.round((enemy.type==='Bows'?8:12)*Math.min(1.5,.6+enemy.n/24)*(covered?.22:1)));
+  let hit=Math.max(1,Math.round((enemy.type==='Bows'?8:12)*Math.min(1.5,.6+enemy.n/24)*(covered?.22:1)));
+  if(typeof tactics17!=='undefined')hit=tactics17.defend(g,h,enemy,hit);
   h.vitality=Math.max(0,h.vitality-hit);h.hurtTime=1.25;h.energy=Math.max(0,h.energy-hit*.6);
   emit(h,hit,covered);
   if(h.vitality<=0){

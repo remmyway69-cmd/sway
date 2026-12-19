@@ -14,7 +14,7 @@ function verify(){
   assert(!wet(p.x,p.y));assert(camps.every(c=>dist(p,c)>230));assert(farPosts.every(k=>k===p||dist(p,k)>240))
  });
  buildFrontierRoads(camps);
- assert(farPosts.slice(12).every(p=>roadNear(p.x,p.y,5)),'Every new landmark is connected to a road');
+ assert.equal(roads.length,0,'No pre-built roads');assert(!farPosts.some(p=>roadNear(p.x,p.y,5)),'Landmarks must await player-built roads');
  let g=startShire();g.hero=newTraveller();
  let seen=[];
  for(let p of farPosts){
@@ -38,5 +38,5 @@ function verify(){
   const vertices=M.data();
   for(let i=0;i<vertices.length;i+=4)assert(Number.isFinite(vertices[i])&&Number.isFinite(vertices[i+1])&&Number.isFinite(vertices[i+2]));
  }
- console.log('PASS · 38 claimable landmarks, 25 districts, previous 40 camp positions unchanged, connected roads, single rewards and discovery milestones, save import, remote construction, all 78 real 3D models/detail combinations finite.');
+ console.log('PASS · 38 claimable landmarks, 25 districts, previous 40 camp positions unchanged, no generated roads, single rewards and discovery milestones, save import, remote construction, all 78 real 3D models/detail combinations finite.');
 }
