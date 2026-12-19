@@ -25,7 +25,7 @@ const villageLife=(()=>{
   }
   blocked.fill(1,0,nx);blocked.fill(1,n-nx);
   for(let b of s.sites){const w=width(b),[a,c]=typeof plotBounds13==='function'?plotBounds13(b):[w,w*.41];stamp(b.x,b.y,a+5,c+6)}
-  for(let b of s.forts||[])if(!b.open){
+  for(let b of s.forts||[])if(!b.open&&!b.build){
    const [w,h]=wallSize(b);stamp(b.x,b.y,w+4,h+4)
   }
   for(let p of rocks)stamp(p.x,p.y,47,32);
@@ -259,7 +259,7 @@ const villageLife=(()=>{
  function tick(dt){
   if(owner!==s){owner=s;version='';layoutVersion='';hours=0;walkers.length=0}
   const index=typeof allTerrain==='function'?allTerrain:null;
-  const layout=s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open).join();
+  const layout=s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+(b.rot||0)+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open+':'+!!f.build+':'+(f.yaw14||0)).join();
   const mapChanged=layoutVersion!==layout||terrainIndex!==index;
   const revision=layout+'|'+s.sites.map(b=>b.staff).join()+'|'+(typeof npcOrderStamp==='function'?npcOrderStamp(s):'');
   if(version!==revision||mapChanged){

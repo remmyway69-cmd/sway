@@ -33,6 +33,7 @@ function weaponIssue(key){
 function getWeaponTarget(h,aim){
  const spec=weaponSpec(h),heading=aim&&Number.isFinite(aim.x+aim.y)?Math.atan2(aim.y-h.y,aim.x-h.x):(h.heading||0);
  let chosen=null,best=Infinity;
+ const query=typeof physics14!=='undefined'&&spec.id!=='bow'?physics14.statics(s):null;
  for(let u of s.foes){
   if(u.n<=0||Math.hypot(u.x-h.x,u.y-h.y)>spec.range+18)continue;
   const rig=typeof companyRig==='function'?companyRig(u).fighters:[u];
@@ -40,6 +41,7 @@ function getWeaponTarget(h,aim){
    const dx=f.x-h.x,dy=f.y-h.y,d=Math.hypot(dx,dy);
    // In point blank range the local fighter overlaps the weapon origin.
    if(d>spec.range||d>=best||d>5&&Math.cos(Math.atan2(dy,dx)-heading)<spec.arc)continue;
+   if(query&&physics14.trace(query,[h.x,h.y,physics14.floor(h.x,h.y)+14],[f.x,f.y,physics14.floor(f.x,f.y)+14],.5,q=>!q.low,physics14.floor))continue;
    chosen=u;best=d
   }
  }

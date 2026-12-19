@@ -82,7 +82,7 @@ function begin3(){
 function special3(cmd,arg){
  switch(cmd){
  case 'fortify':endWalk();unpin3();clearPick();buildTab='forts';panel='build';el('panel').scrollTop=0;refresh(true);break;
- case 'buildTab':buildTab=arg;buildKey='';el('panel').scrollTop=0;refresh(true);break;
+ case 'buildTab':if(typeof layoutReset14==='function')layoutReset14();buildTab=arg;buildKey='';el('panel').scrollTop=0;refresh(true);break;
  case 'rotate':if(buildKey&&Object.hasOwn(plans,buildKey)){plotRot13=(plotRot13+1)%4;refresh(true);note('Building angle '+plotRot13*90+'°')}else if(panel==='build'&&buildTab==='town'){plotRot13=(plotRot13+1)%4;refresh(true)}else crossWall=!crossWall;break;
  case 'multiPlot13':multiPlot13=!multiPlot13;if(panel==='build')refresh(true);note(multiPlot13?'Multi-build: drag a rectangle (up to 16 plots)':'Single building placement');break;
  case 'turnL':case 'turnR':turnTo+=(cmd==='turnL'?-1:1)*Math.PI/6;break;
@@ -129,7 +129,7 @@ function special3(cmd,arg){
  return true
 }
 function chainPlan(o){
- return fortLine(buildKey,drag?.lay||o,o,crossWall)
+ return typeof layoutFortPreview14==='function'&&layoutWall14(buildKey)?layoutFortPreview14(o):fortLine(buildKey,drag?.lay||o,o,crossWall)
 }
 function layDefences(o,repeat){
  let plan=chainPlan(o),err=erect(s,plan);
@@ -274,7 +274,7 @@ function works3D(detail){
   let g=rng(Math.floor(r.x*151+r.y));
   let age=s.clock-r.born;M.base(r.x,r.y,groundZ(r.x,r.y));
   for(let j=0;j<24*(1-age/120);j++){
-   let x=(g()-.5)*80,y=(g()-.5)*41;
+   let x=(g()-.5)*(r.kind?(r.cross?17:64):80),y=(g()-.5)*(r.kind?(r.cross?64:17):41);
    if(j%4)M.gem(x,y,1,6,4,4,0x7e7368,4);
    else M.box(x,y,2,31,4,4,0x734529,g()*5)
   }
@@ -300,7 +300,13 @@ function scene3(dt){
  }
  if(typeof drawWildlife12==='function')drawWildlife12(s);
  drawSoldiers3();hero3();if(typeof netDraw==='function')netDraw();
- for(let e of effects)if(e.kind==='arrow'&&animClock>=e.t){
+ for(let e of effects)if(e.kind==='flight14'&&animClock>=e.t){
+  const u=clamp((animClock-e.t)/e.flight,0,1),shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,e.z+(e.ez-e.z)*m+e.arc*4*m*(1-m)];
+  M.base();const p=shot(u),q=shot(Math.max(0,u-(e.bolt?.07:.035)));
+  M.rod(q,p,e.bolt?1.25:.65,0x513321,e.bolt?1.1:.47,4);M.gem(...p,e.bolt?1.6:1,e.bolt?1.6:1,1.4,0xe2ddc5,4)
+ }else if(e.kind==='stuck14'){
+  M.base();const a=[e.x,e.y,e.z],b=[e.x-7*Math.cos(e.angle),e.y-7*Math.sin(e.angle),e.z+2.8];M.rod(b,a,e.bolt?1:.6,0x513321,.45,4);
+ }else if(e.kind==='arrow'&&animClock>=e.t){
   let u=clamp((animClock-e.t)/e.duration,0,1);
   const shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,(groundZ(e.x,e.y)+e.z)*(1-m)+(groundZ(e.tx,e.ty)+12)*m+103*m*(1-m)];
   M.base();let p=shot(u),q=shot(u-.07);
@@ -308,7 +314,8 @@ function scene3(dt){
  }
  debris3D(dt);
  if(buildKey&&cursor&&!exploring){
-  if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey))roadPreview12(s,buildKey,drag?.lay||cursor,cursor,crossWall);
+  if(typeof layoutMode14!=='undefined'&&layoutMode14==='erase'&&layoutCan14(buildKey)){}
+  else if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)){if(typeof layoutRoadQuote14==='function')layoutRoadQuote14(cursor,true);else roadPreview12(s,buildKey,drag?.lay||cursor,cursor,crossWall)}
   else if(works[buildKey]){
    for(let f of chainPlan(cursor))fort3D({...f,build:0,hp:works[f.kind].hp},groundZ(f.x,f.y),1,1,animClock)
   }else{
@@ -399,14 +406,18 @@ function worldHUD(){
   badge3(...project(e.x,e.y,groundZ(e.x,e.y)+28+t*31),e.text,'#301b11c5');c.globalAlpha=1
  }
  if(buildKey&&cursor&&!exploring){
-  const road=typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)?quoteRoad12(s,buildKey,drag?.lay||cursor,cursor,crossWall):null;
+  if(typeof layoutMode14!=='undefined'&&layoutMode14==='erase'&&layoutCan14(buildKey)){
+   const target=layoutEraseTarget14(cursor);ring3(cursor,11,target?'#ff946f':'#e5d6a1');badge3(...project(cursor.x,cursor.y,groundZ(cursor.x,cursor.y)+28),target?'Click to remove':'Choose an existing work');return
+  }
+  if(typeof layoutDraft14!=='undefined'&&layoutDraft14){ring3(layoutDraft14.a,7,'#f7dc90');if(layoutDraft14.b){ring3(layoutDraft14.b,7,'#f7dc90');path(c,[project(layoutDraft14.a.x,layoutDraft14.a.y),project(cursor.x,cursor.y),project(layoutDraft14.b.x,layoutDraft14.b.y)],'#cebd77a0',1)}}
+  const road=typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)?(typeof layoutRoadQuote14==='function'?layoutRoadQuote14(cursor):quoteRoad12(s,buildKey,drag?.lay||cursor,cursor,crossWall)):null;
   let plan=works[buildKey]?chainPlan(cursor):null,plots=!plan&&!road?plotPlan13(buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13):null,quote=plots?quotePlots13(s,buildKey,plots):null,
       why=road?road.reason:plan?quoteWorks(s,plan):quote.error;
   let pos=project(cursor.x,cursor.y),col=why?'#ff9775':'#ffda84';
   if(plan){
    for(let f of plan){
-    let [w,h]=wallSize(f);
-    path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(f.x+x,f.y+y)),col,2)
+    let [w,h]=wallLocal14(f),angle=wallYaw14(f),cs=Math.cos(angle),sn=Math.sin(angle);
+    path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(f.x+x*cs-y*sn,f.y+x*sn+y*cs)),col,2)
    }
    if(buildKey==='keg')ring3(cursor,128,'#ff9a57aa');if(buildKey==='ballista')ring3(cursor,s.weather==='Mist'?290:430,'#b7e1b3a0')
   }else if(plots){
@@ -424,7 +435,7 @@ function paint(dt,elapsed){
  refreshLand();camera3(dt);
  for(let e of treeFalls)if(!e.landed&&animClock-e.t>=.96){e.landed=true;foley('wood',e.o.x,e.o.y);burst(e.o.x,e.o.y,'step')}
  treeFalls=treeFalls.filter(e=>animClock-e.t<3.3);
- let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,view3.street,view3.vista,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,typeof plotRot13==='undefined'?0:plotRot13,typeof multiPlot13==='undefined'?false:multiPlot13,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
+ let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,view3.street,view3.vista,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,typeof plotRot13==='undefined'?0:plotRot13,typeof multiPlot13==='undefined'?false:multiPlot13,typeof layoutMode14==='undefined'?'':layoutMode14,typeof layoutDraft14==='undefined'?'':JSON.stringify(layoutDraft14),typeof fortAngle14==='undefined'?0:fortAngle14,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
  if(signature!==lastDraw||elapsed){scene3(elapsed);lastDraw=signature}
  const c=ctx;
  c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,sx,sy);

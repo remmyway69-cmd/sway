@@ -107,7 +107,7 @@ function pageHarness(mode){
    },
    setAttribute:noop,insertAdjacentHTML:noop,append:noop,appendChild:noop,
    addEventListener:noop,remove:noop,before:noop,matches:()=>false,
-   querySelector:()=>element(),querySelectorAll:()=>[],
+   querySelector:()=>element(),querySelectorAll:()=>[],open:false,showModal(){this.open=true},close(){this.open=false},
    getBoundingClientRect:()=>({left:0,top:0,width:1280,height:720})
   });
   return e
@@ -128,6 +128,8 @@ function pageHarness(mode){
  issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
  assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
  issue('resume');assert(!modal);
+ issue('multiplayer');assert(el('netDialog').innerHTML.includes('Host co-op campaign')&&!el('netDialog').innerHTML.includes('Host PvP match'));netClose();
+ issue('duelLobby12');assert(el('netDialog').innerHTML.includes('Host PvP match')&&!el('netDialog').innerHTML.includes('Host co-op campaign'));netClose();
  if(battleLink){
   assert(s.battle&&paused);issue('pause');frame(70);assert(animClock>0);
   issue('fortify');assert(panel==='build'&&buildTab==='forts');assert(works.ballista&&works.stonewall&&works.stakes&&plans.inn&&plans.well&&plans.workshop);
@@ -137,6 +139,10 @@ function pageHarness(mode){
   assert(dist(cam,c)<10);frame(72);assert(M.count()>1000);
   issue('home');issue('wander');assert(exploring);issue('wander');assert(!exploring);
  }
+ issue('build');if(panel!=='build')issue('build');issue('buildTab:roads');issue('place:track');issue('layoutMode14:curve');const oldRoads=roadArray12(s).length;
+ assert(layoutInput14({x:1000,y:1250},false,false));assert(layoutDraft14.a&&!layoutDraft14.b);
+ assert(layoutInput14({x:1170,y:1410},false,false));assert(layoutDraft14.b);assert.equal(roadArray12(s).length,oldRoads);
+ layoutInput14({x:1000,y:1250},true,false);assert(!layoutDraft14);
  console.log('PASS · '+realmLink+' index.html script-order boot, scene frame and command wiring');
  `,ctx)
 }

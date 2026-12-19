@@ -15,6 +15,7 @@ function soundAt(x,y,kind){
  if(kind!=='step'&&typeof foley==='function')foley(kind,x,y)
 }
 function burst(x,y,kind='steel',delay=0,text=''){
+ if(effects.length>520)effects.splice(0,effects.length-520);
  effects.push({x,y,kind,t:animClock+delay,text,duration:kind==='crash'?3.6:kind==='step'?.34:1.12})
 }
 function companyRig(a,count=a.n){
@@ -44,16 +45,34 @@ function formation(a,j,count,target){
  front=clamp(meet-(a.type==='Pikes'?15:11),0,70)-rank*12;
  return {x:a.x+dx*front-dy*side,y:a.y+dy*front+dx*side}
 }
-function combatFX(a,b,n){
- if(typeof netCombatFX==='function')netCombatFX(a,b,n);
+function flightFX14(a){
+ if(a.event==='launch14'){
+  if(![a.x,a.y,a.tx,a.ty,a.z,a.ez,a.arc,a.duration].every(Number.isFinite)||a.duration<.1||a.duration>1.3||a.arc<0||a.arc>90)return;
+  if(effects.filter(e=>e.kind==='flight14').length>=80)return;
+  effects.push({...a,kind:'flight14',t:animClock,duration:a.duration+.06,flight:a.duration,played:true});
+  const u=[...s.army,...s.foes].find(u=>u.id===a.aid);
+  if(u){const rig=companyRig(u);rig.until=animClock+1.25;rig.target={x:a.tx,y:a.ty};for(const f of rig.fighters){f.strike=animClock-.28+f.stagger;f.aim=headingTo(f,rig.target)}}
+  soundAt(a.x,a.y,'bow');
+  if(typeof foley==='function'&&animClock-lastArrow>.08){foley('arrow',a.x,a.y,a.tx,a.ty);lastArrow=animClock}
+ }else{
+  const i=effects.findIndex(e=>e.kind==='flight14'&&e.shot===a.shot),shot=i>=0?effects.splice(i,1)[0]:null;
+  if(a.material!=='unit'){
+   burst(a.x,a.y,a.material==='stone'?'steel':a.material==='wood'?'wood':'arrowhit');
+   if(shot&&Number.isFinite(a.z)){effects.push({kind:'stuck14',x:a.x,y:a.y,z:a.z,angle:Math.atan2(shot.ty-shot.y,shot.tx-shot.x),bolt:!!shot.bolt,t:animClock,duration:3,played:true})}
+  }
+ }
+}
+function combatFX(a,b,n,meta){
+ if(typeof netCombatFX==='function')netCombatFX(a,b,n,meta);
+ if(a.event==='launch14'||a.event==='impact14'){flightFX14(a);return}
  if(a.event){
   burst(a.x,a.y,a.event);
   if(a.event==='blast'&&typeof clearTrees==='function'){clearTrees(a.x,a.y,79);dirty=true}
   return
  }
  const hero=a===s.hero||a.netHero,heroBow=hero&&a.weapon==='bow',ballista=a.kind==='ballista',ranged=heroBow||ballista||a.type==='Bows'||a.k==='tower'||a.k==='hall',
-  hitAt=animClock+(heroBow?.36:hero?0:ranged?.65:.33),victims=b===keep||b.kind?[]:companyRig(b,b.n+n).fighters;
- const source=hero||a.k||a.kind?null:companyRig(a);
+  hitAt=animClock+(meta?.projectile14?0:heroBow?.36:hero?0:ranged?.65:.33),victims=b===keep||b.kind?[]:companyRig(b,b.n+n).fighters;
+ const source=meta?.projectile14||hero||a.k||a.kind?null:companyRig(a);
  if(source){
   if(!ranged&&typeof foley==='function')foley('grunt',a.x,a.y);
   source.until=animClock+(ranged?1.55:1.03);source.target=b;
@@ -62,7 +81,7 @@ function combatFX(a,b,n){
    f.strike=animClock+f.stagger;f.aim=headingTo(f,victim);
   }
  }
- if(ranged){
+ if(ranged&&!meta?.projectile14){
   soundAt(a.x,a.y,'bow');
   const archers=source?source.fighters:[a];
   for(let j=0;j<Math.min(9,archers.length);j++){
@@ -81,7 +100,7 @@ function combatFX(a,b,n){
  for(let j=0;j<Math.min(victims.length,hero?1:4);j++)victims[j].hit=hitAt+victims[j].stagger;
  // Sorting for damage must not scramble all surviving formation slots.
  victims.sort((p,q)=>p.index-q.index);
- const struck=n?detached[detached.length-n]:victims[0]||b;
+ const struck=meta?.point?{x:meta.point[0],y:meta.point[1]}:n?detached[detached.length-n]:victims[0]||b;
  
  burst(struck.x,struck.y,b===keep||b.kind?'wood':ranged?'arrowhit':a.type==='Axes'||hero&&a.weapon==='axe'?'axe':'steel',hitAt-animClock,b===keep?'−6 hall':b.kind?'Breach':n?'−'+n:'Hit');
  if(victims.length||n){const e=effects[effects.length-1];if(e)e.hurt=true}
@@ -90,6 +109,7 @@ function combatFX(a,b,n){
   burst(victims[j].x,victims[j].y,'steel',hitAt-animClock+victims[j].stagger);
 }
 function march(dt){
+ const query=typeof physics14!=='undefined'?physics14.statics(s):null;
  let active=new Set([...s.army,...s.foes]);
  for(let a of squads.keys())if(!active.has(a))squads.delete(a);
  for(let a of active){
@@ -110,14 +130,24 @@ function march(dt){
    // Ignore subpixel drift after reaching the assigned place.
    const swing=animClock-f.strike;
    if(d<.18||(swing>=0&&swing<.623)||(animClock>=f.hit&&animClock<f.hit+.29)){dx=dy=0}
-   const px=f.x,py=f.y;f.x+=dx;f.y+=dy;
+   const px=f.x,py=f.y;
+   if(query){
+    // Acceleration-limited foot motion, with swept capsule proxies around each fighter.
+    const halted=dx===0&&dy===0,tx=dt>0?dx/dt:0,ty=dt>0?dy/dt:0;
+    if(halted){f.vx=f.vy=0}else{
+     const vx=f.vx||0,vy=f.vy||0,k=Math.min(1,dt*280/(Math.hypot(tx-vx,ty-vy)||1));
+     f.vx=vx+(tx-vx)*k;f.vy=vy+(ty-vy)*k;
+     if(Math.hypot(f.vx,f.vy)*dt>d){const scale=d/(Math.hypot(f.vx,f.vy)*dt||1);f.vx*=scale;f.vy*=scale}
+     physics14.motor(f,f.vx*dt,f.vy*dt,3.3,query,q=>!q.low);
+    }
+   }else{f.x+=dx;f.y+=dy}
    // Compress ranks on bridges. Closed defences stop a melee rank at the stakes.
    if(Math.abs(f.x-river(f.y))<70){
     let fordY=ford.find(y=>Math.abs(y-a.y)<35);
     if(fordY!==undefined)f.y=clamp(f.y,fordY-16,fordY+16);
     else if(wet(f.x,f.y))f.x=river(f.y)+(a.x>river(a.y)?61:-61)
    }
-   if(a.red)for(let o of s.forts||[])if(!o.build&&!o.open&&o.kind!=='keg'&&wallGap(f,o)<6){
+   if(!query&&a.red)for(let o of s.forts||[])if(!o.build&&!o.open&&o.kind!=='keg'&&wallGap(f,o)<6){
     let [w,h]=wallSize(o);
     if(o.cross||w===h&&Math.abs(a.x-o.x)>Math.abs(a.y-o.y))f.x=o.x+Math.sign(a.x-o.x||1)*(w+6);
     else f.y=o.y+Math.sign(a.y-o.y||1)*(h+6)
@@ -157,7 +187,8 @@ function actionTick(dt){
  if(!a.resolved&&a.time>=a.duration*(a.contact??.54)){
   a.resolved=true;
   if(a.kind!=='loot'){
-   if(typeof getWeaponTarget==='function'){
+   if(a.weapon==='bow'&&typeof physics14!=='undefined'){physics14.heroBow(s,h,combatFX)}
+   else if(typeof getWeaponTarget==='function'){
     const target=getWeaponTarget(h);
     if(target)s.swordTarget=target.id;
     else if(a.weapon==='bow'){

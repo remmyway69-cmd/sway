@@ -102,11 +102,14 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  // Force limited traction. Braking and turning take longer in mud, frost or mid-jump.
  let grip=(snow?.48:rain?.67:1)*(mounted?440:535)*(!mag?2.85:h.vx*dx+h.vy*dy<0?2.15:1)*(h.z>0?.14:1);
  let vx=dx*speed-h.vx,vy=dy*speed-h.vy,k=Math.min(1,grip*dt/(Math.hypot(vx,vy)||1));
- h.vx+=vx*k;h.vy+=vy*k;h.x+=dt*h.vx;h.y+=dt*h.vy;
+ h.vx+=vx*k;h.vy+=vy*k;
+ if(typeof physics14!=='undefined')physics14.travel(world,h,h.x+dt*h.vx,h.y+dt*h.vy,rad);
+ else{h.x+=dt*h.vx;h.y+=dt*h.vy}
  h.vz-=GRAVITY*dt;h.z+=dt*h.vz;
  if(h.z<=0){h.z=0;h.vz=0}
- let local=near(h.x,h.y,130,130);
+ let local=typeof physics14==='undefined'?near(h.x,h.y,130,130):[];
  for(let pass=0;pass<2;pass++){
+  if(typeof physics14==='undefined'){
   for(let f of world.forts||[]){
    if(f.open||f.build||f.kind==='keg'||Math.abs(h.x-f.x)>60||Math.abs(h.y-f.y)>60)continue;
    const [w,b]=wallSize(f);resolveContact(h,f.x,f.y,w,b,rad)
@@ -124,6 +127,7 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
   }
   for(let o of farPosts)resolveContact(h,o.x,o.y,o.id>=12?40:34,o.id>=12?29:17,rad);
   for(let o of rocks)resolveContact(h,o.x,o.y,43,28,rad);
+  }
   // Bridges have raised curbs. A jump never bypasses the river.
   let y0=ford.find(y=>Math.abs(h.y-y)<32&&Math.abs(h.x-river(y))<102);
   if(y0!==undefined&&Math.abs(oldY-y0)<=17&&Math.abs(h.x-river(y0))<89){

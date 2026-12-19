@@ -44,7 +44,7 @@ function walkFrame(dt,x,y){
  let h=s.hero;
  if(!paused){
   travelTime+=dt;
-  let env={sites:s.sites,weather:s.weather,near:allTerrain,roads:segments,forts:s.forts,paths:paths3,roads12:s.roads12,roadRevision12:s.roadRevision12};
+  let env={sites:s.sites,hall:s.hall,weather:s.weather,near:allTerrain,roads:segments,forts:s.forts,paths:paths3,roads12:s.roads12,roadRevision12:s.roadRevision12};
   while(travelTime>=PHYSICS_DT){
    if(typeof wildHeroStep==='function'){const busy=!!h.wildAction;wildHeroStep(s,h,PHYSICS_DT);if(busy){travelTime-=PHYSICS_DT;continue}}
    if(heroAct){actionTick(PHYSICS_DT);travelTime-=PHYSICS_DT;continue}

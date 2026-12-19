@@ -19,7 +19,7 @@ function restore(key){
  try{const a=JSON.parse(localStorage.getItem(stored+key));if(a?.schema!==3||!Array.isArray(a.sites)||!a.inv)throw Error();enter(a);note('Restored · Day '+s.day)}catch(_){note('No readable save in this slot.')}
 }
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
-function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
+function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null;if(typeof layoutReset14==='function')layoutReset14()}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
 function enter(game){simTime=0;outcomeCue12='';battleHorn12=false;musterSeat12=0;s=game;stored=prefix(game);prepareJourney();if(typeof identityLoad13==='function'){identityLoad13(s);identityHeader13()}if(typeof wildlife12==='function')wildlife12(s);begin3();raidCamps(s);scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center(keep,1.0);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
 function openModal(k){
@@ -35,8 +35,8 @@ function openModal(k){
  }else if(k==='assize'){html=assizeModal()}
  else if(k==='resetRealm'){
  html='<small>Dynasty campaign</small><h2>The Hundred Shires</h2><p>Earn one hundred charters across nine years per shire. Starting over will replace the dynasty autosave and spring checkpoint. Your manual slot is kept.</p>';
- for(let [i,n] of difficulties.entries())html+=btn(n+' · '+['No raids','Raid every 20 days','Raid every 12 days'][i],'dynasty:'+i,false,'primary');
- html+=btn('Back','new',false,'primary')
+ for(let [i,n] of difficulties.entries())html+=btn(n+' · '+['No raids','Founding grace · raids from day 40','Founding grace · raids from day 24'][i],'dynasty:'+i,false,'primary');
+ html+=btn('Established village (original start)','dynastyEstablished14:1',false,'primary')+btn('Back','new',false,'primary')
  }
  else if(k==='menu'){
   html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'The Bell Siege':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
@@ -46,7 +46,7 @@ function openModal(k){
  }else if(k==='new'){
   html='<small>New campaign</small><h2>Choose your oath</h2><p>Starting a new reign replaces the active campaign and its dawn autosave. Your manual save is kept.</p>';
   html+=btn('Hundred Shires · Choose difficulty','resetRealm',false,'primary');
-  for(let [j,n] of difficulties.entries())html+=btn(n+' · '+['No scheduled raids','Raid every 12 days','Larger raids every 8 days'][j],'start:'+j,false,'primary');
+  for(let [j,n] of difficulties.entries())html+=btn(n+' · '+['No scheduled raids','Early grace · raids from day 24','Hard · raids from day 16'][j],'start:'+j,false,'primary');
   html+=btn('The Bell Siege · 272 soldiers','start:3',false,'primary')+btn('Back','menu',false,'primary')
  }else if(k==='remove'){html='<h2>Dismantle this site?</h2><p>Losing homes or storage can cause overcrowding or spoil goods. Recover half the timber cost.</p>'+btn('Dismantle','confirmremove',false,'primary')+btn('Keep building','resume',false,'primary')}
  else if(k==='call'){html='<h2>Sound the challenge?</h2><p>Summon a new raiding party from an unknown direction. This adds to the scheduled raids and raises the strength of future enemies.</p>'+btn('Sound the horn','summon',false,'primary')+btn('Stand down','resume',false,'primary')}
@@ -79,6 +79,7 @@ function issue(key){
  if(key==='skyToggle'){skyToggle();return}if(key==='skyZone'){skyCycle();return}
  let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
  if(typeof identityIssue13==='function'&&identityIssue13(cmd,arg))return;
+ if(typeof layoutIssue14==='function'&&layoutIssue14(cmd,arg))return;
  if(special3(cmd,arg))return;
  if(travelAction(cmd))return;
  if(exploring&&(cmd in navs||['home','marker','story','alert','find','select'].includes(cmd)))endWalk();
@@ -97,7 +98,8 @@ function issue(key){
  case 'tab':realmView=arg;el('panel').scrollTop=0;break;
  case 'long':restoreRealm();return;
  case 'resetRealm':openModal('resetRealm');return;
- case 'dynasty':beginShire(n);return;
+ case 'dynasty':beginShire(n,true);return;
+ case 'dynastyEstablished14':beginShire(n,false);return;
  case 'milestone':save();return;
  case 'review':paused=true;openModal('');realmView='map';panel='realm';refresh(true);return;
  case 'advance':{
@@ -123,11 +125,11 @@ function issue(key){
  case 'skip':if(oldCam)cam=oldCam;oldCam=null;el('intro').hidden=true;confine();break;
  case 'save':save();openModal('');break;
  case 'load':restore(arg);return;
- case 'start':enter(n===3?pitchedBattle((Math.random()*4294967296)>>>0):newGame(n));if(s.battle){center(keep,1.0);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
+ case 'start':enter(n===3?pitchedBattle((Math.random()*4294967296)>>>0):foundEstate14(newGame(n)));if(s.battle){center(keep,1.0);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
  case 'home':unpin3();center({x:1450,y:934},1);break;
  case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
  case 'alert':unpin3();if(s.foes.length)center(s.foes[0],.82);break;
- case 'place':buildKey=buildKey===arg?'':arg;cursor=null;break;
+ case 'place':buildKey=buildKey===arg?'':arg;cursor=null;if(typeof layoutReset14==='function'){layoutReset14();if(layoutMode14==='erase')layoutMode14='straight'}break;
  case 'upgrade':if(b){fail=upgrade(s,b);if(!fail){dirty=true;burst(b.x,b.y,'wood',0,'Tier '+b.lv);foley('upgrade',b.x,b.y);note(plans[b.k][0]+' · '+(typeof buildingTierName==='function'?buildingTierName(b.k,b.lv):'Tier '+b.lv))}}break;
  case 'charter12':if(typeof progressOrder12==='function')fail=progressOrder12(s,arg);break;
  case 'escortNear':case 'escortDismiss':fail=escortQuick12(s,s.hero,cmd==='escortDismiss','host');if(!fail)note(cmd==='escortDismiss'?'Escort dismissed':'Nearby company ordered to protect your lord');break;
@@ -159,6 +161,7 @@ const hitPlot=pickPlot3;
 const hitUnit=o=>bannerAt(o)||s.army.slice().sort((a,b)=>dist(o,a)-dist(o,b)).find(b=>dist(b,o)<43);
 function interact(o,right,repeat,individual=false){
  if(exploring&&individual&&!right){const person=pickPerson(o,true);if(person&&!person.unit){pin3(person);return}}
+ if(typeof layoutInput14==='function'&&layoutInput14(o,right,repeat))return;
  if(typeof netInteract==='function'&&netInteract(o,right,repeat,individual))return;
  if(exploring){
   const box=nearbyChest(s.hero),post=waypostAt(s.hero);
@@ -212,7 +215,7 @@ canvas.onpointerdown=e=>{
  if(e.button===1)e.preventDefault();
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
-  turn:e.button===1||view3.street&&e.button===0&&e.altKey,angle:turnTo,tilt:tiltTo,lay:(['wall','stonewall','stakes','track','paved'].includes(buildKey)||multiPlot13&&Object.hasOwn(plans,buildKey))&&e.button===0?point(e.clientX,e.clientY):null}
+  turn:e.button===1||view3.street&&e.button===0&&e.altKey,angle:turnTo,tilt:tiltTo,lay:(['wall','stonewall','stakes','gate','track','paved'].includes(buildKey)||multiPlot13&&Object.hasOwn(plans,buildKey))&&e.button===0?point(e.clientX,e.clientY):null}
 };
 canvas.onpointermove=e=>{
  if(drag?.turn&&e.buttons){
@@ -296,7 +299,7 @@ function frame(ms){
 atlas.onload=()=>{layout();initRenderer();initUI();loadPreferences();loadArt();
  if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
  else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
- else {enter(newGame());if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
+ else {enter(foundEstate14(newGame()));if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
  if(!realmLink||new URLSearchParams(location.search).get('menu')==='1')openModal('main13');
  if(typeof netReady==='function')netReady();
  requestAnimationFrame(frame)};
@@ -309,8 +312,8 @@ function restoreRealm(){
  }catch(_){}
  beginShire(1)
 }
-function beginShire(level){
- enter(startShire(0,level));save('auto');save('spring');note('Build a cottage, then sign your writ in Realm.')
+function beginShire(level,founding=true){
+ const g=startShire(0,level);enter(founding?foundEstate14(g):g);save('auto');save('spring');note(founding?'Found a fief · build homes and secure food before the next arrivals.':'Build a cottage, then sign your writ in Realm.')
 }
 function assizeModal(){
  let r=s.realm,p=province(r.i),final=r.finished,depart=r.seals===9;

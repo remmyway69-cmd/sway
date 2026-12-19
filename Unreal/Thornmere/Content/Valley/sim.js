@@ -90,6 +90,32 @@ function newGame(level=1){
  for(let [k,x,y] of village)s.sites.push(site(s,k,x,y,0));
  s.army.push(company(s,'Pikes',1750,1005,18,false));log(s,'The road to Thornmere is open. Build cottages before the first frost.');return s
 }
+// Founding mode is explicit and persists through saves. Existing campaigns
+// and the siege retain their original starts.
+function foundEstate14(g){
+ g.sites=g.sites.filter((b,i)=>i===0||b.k==='wood'||b.k==='home'&&[1,4].includes(i));
+ g.army=[];g.foes=[];g.pop=8;g.inv={wood:38,stone:10,grain:6,food:24,iron:0,gear:0,gold:18};g.mood=78;g.estates=[78,78,78];
+ g.founding14={nextDay:4,arrived:0};g.log=[];g.stage=0;g.awards=[];
+ if(g.realm)openYear(g);
+ log(g,'A new fief · eight settlers, two cottages, a woodcutter and basic supplies. Prepare housing and food for the next family.');assign(g);return g
+}
+function foundingCondition14(g){
+ if(g.pop>=beds(g))return 'Build housing';
+ if(g.mood<60)return 'Raise loyalty to 60%';
+ if(g.foes.length)return 'Secure the fief';
+ if(g.inv.food<Math.max(9,Math.ceil(g.pop*.24*3)))return 'Store three days of food';
+ if(g.inv.wood<4)return 'Stock firewood';
+ return ''
+}
+function foundingArrival14(g){
+ const f=g.founding14;if(!f||g.day<f.nextDay)return;
+ const reason=foundingCondition14(g);
+ if(reason){f.nextDay=g.day+1;if(g.day%3===1)log(g,'Settlers waiting: '+reason+'.');return}
+ const n=Math.min(2,beds(g)-g.pop);if(n<=0)return;
+ g.pop+=n;f.arrived+=n;f.nextDay=g.day+3;log(g,n+' settlers arrived · '+beds(g)+' beds available in the fief.');assign(g)
+}
+function validFounding14(g){const f=g.founding14;return f===undefined||f&&Number.isSafeInteger(f.nextDay)&&f.nextDay>=1&&f.nextDay<=g.day+3&&Number.isSafeInteger(f.arrived)&&f.arrived>=0&&f.arrived<=100000}
+function foundingRaid14(g){return !g.founding14||g.day>=(g.level===2?16:24)}
 function rand(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296}
 function site(s,k,x,y,build){return {id:++s.serial,k,x,y,build,lv:1,open:true,staff:plans[k][2],shot:0,skin:k==='home'?1+s.serial%4:plans[k][1]}}
 const season=s=>Math.floor((s.day-1)/10)%4, year=s=>Math.floor((s.day-1)/40)+1;
@@ -245,9 +271,10 @@ function daily(s){
  
  s.mood=clamp(s.mood-dissent*2+([2,0,-4][s.tax]+[-3,0,2][s.ration]+Math.min(6,active(s,'shrine')*2)+Math.min(3,cleanWater)+Math.min(6,inns*2)+(bad?0:1)-(hungry?13:0)-(cold?8:0)-(crowd?7:0)-(v.gold===0?4:0)),0,100);
  if(bad||s.mood<30){s.pop=Math.max(0,s.pop-2);log(s,(hungry?'Hunger':cold?'Lack of fuel':crowd?'Overcrowding':'Unrest')+' drove two villagers away.')}
+ else if(s.founding14)foundingArrival14(s);
  else if(s.mood>=60&&s.pop<beds(s)&&s.day%2===0){s.pop+=Math.min(3,beds(s)-s.pop);log(s,'New tenants moved into the valley.')}
  if(!s.battle&&s.day%6===1&&s.pet<0)s.pet=s.decree%petitions.length;
- if(s.realm)realmDay(s);else if(s.level>0&&s.day%([0,12,8][s.level])===0)raid(s);
+ if(s.realm)realmDay(s);else if(s.level>0&&foundingRaid14(s)&&s.day%([0,12,8][s.level])===0)raid(s);
  if(s.pop<6||!s.mood)s.over='The last households abandoned Thornmere.';
  if(typeof progressDawn12==='function')progressDawn12(s);
  assign(s);for(let k in v)s.delta[k]=v[k]-before[k];check(s);if(s.realm)assize(s)
@@ -279,13 +306,44 @@ const works={
  ballista:{name:'Siege ballista',hp:114,price:{wood:16,stone:4,gear:4,gold:12},time:5.1,desc:'Heavy repeating bolts strike enemy companies within 430 paces.'}
 };
 function defence(s){return s.forts||(s.forts=[])}
-function wallSize(f){
+function wallLocal14(f){
  const wide=['wall','gate','stonewall','stakes'].includes(f.kind);
- return wide?(f.cross?[6,32]:[32,6]):f.kind==='bell'?[10,10]:f.kind==='ballista'?[14,14]:[6,6]
+ return wide?[32,6]:f.kind==='bell'?[10,10]:f.kind==='ballista'?[14,14]:[6,6]
+}
+function wallYaw14(f){return Number.isFinite(f.yaw14)?f.yaw14:f.cross?Math.PI*.5:0}
+function wallSize(f){
+ const [w,h]=wallLocal14(f),a=wallYaw14(f),c=Math.abs(Math.cos(a)),d=Math.abs(Math.sin(a));
+ return [w*c+h*d,w*d+h*c]
 }
 function wallGap(p,f){
- let [w,h]=wallSize(f);
- return Math.hypot(Math.max(0,Math.abs(p.x-f.x)-w),Math.max(0,Math.abs(p.y-f.y)-h))
+ const [w,h]=wallLocal14(f),a=wallYaw14(f),c=Math.cos(a),d=Math.sin(a),dx=p.x-f.x,dy=p.y-f.y;
+ return Math.hypot(Math.max(0,Math.abs(dx*c+dy*d)-w),Math.max(0,Math.abs(-dx*d+dy*c)-h))
+}
+function wallOverlap14(a,b){
+ const [w,h]=wallLocal14(a),[W,H]=wallLocal14(b),A=wallYaw14(a),B=wallYaw14(b),dx=b.x-a.x,dy=b.y-a.y;
+ // Separating axes for oriented footprints. A shallow joint between the
+ // ends of consecutive sections is legal; stacked/interpenetrating walls are not.
+ for(const t of [A,A+Math.PI*.5,B,B+Math.PI*.5]){
+  const width=w*Math.abs(Math.cos(A-t))+h*Math.abs(Math.sin(A-t))+W*Math.abs(Math.cos(B-t))+H*Math.abs(Math.sin(B-t));
+  if(width-Math.abs(dx*Math.cos(t)+dy*Math.sin(t))<=5.5)return false
+ }
+ return true
+}
+function fortPlan14(kind,a,b,cross=false,control=null,angle=null){
+ const wide=['wall','stonewall','stakes'].includes(kind),gate=kind==='gate',dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+ const yaw=(x,y)=>Math.atan2(y,x),make=(x,y,t)=>({kind,x,y,cross:Math.abs(Math.sin(t))>Math.abs(Math.cos(t)),yaw14:t});
+ if(!wide&&!gate)return fortLine(kind,a,b,cross);
+ if(d<14)return [make(b.x,b.y,Number.isFinite(angle)?angle:cross?Math.PI*.5:0)];
+ if(gate)return [make((a.x+b.x)/2,(a.y+b.y)/2,yaw(dx,dy))];
+ const r={x:a.x,y:a.y,x2:b.x,y2:b.y,...(control?{cx:control.x,cy:control.y}:{})};
+ const roadApi=typeof module!=='undefined'?require('./roads12.js'):null;
+ const at=f=>{if(roadApi)return roadApi.roadAt14(r,f);if(typeof roadAt14==='function')return roadAt14(r,f);const u=1-f;return control?{x:u*u*a.x+2*u*f*control.x+f*f*b.x,y:u*u*a.y+2*u*f*control.y+f*f*b.y,dx:2*(u*(control.x-a.x)+f*(b.x-control.x)),dy:2*(u*(control.y-a.y)+f*(b.y-control.y))}:{x:a.x+f*dx,y:a.y+f*dy,dx,dy}};
+ let len=roadApi?roadApi.roadLength12(r):typeof roadLength12==='function'?roadLength12(r):d;
+ if(control&&!roadApi&&typeof roadLength12!=='function'){len=0;let last=at(0);for(let i=1;i<=32;i++){const q=at(i/32);len+=Math.hypot(q.x-last.x,q.y-last.y);last=q}}
+ if(len>700)return []; // Consistent size/cost/quotas across host and guest.
+ const n=Math.min(12,1+Math.floor(len/62));
+ const parts=[];for(let i=0;i<n;i++){const u=Math.min(1,i*62/(len||1)),q=at(u);parts.push(make(q.x,q.y,yaw(q.dx,q.dy)))}
+ return parts
 }
 function fortLine(kind,a,b,cross=false){
  if(!['wall','stonewall','stakes'].includes(kind))return [{x:a.x,y:a.y,kind,cross}];
@@ -298,17 +356,19 @@ function fortLine(kind,a,b,cross=false){
 }
 function quoteWorks(s,parts){
  const placed=s.forts||[];
- if(!parts.length||parts.length>12||placed.length+parts.length>160)return 'Limit of 160 defences';
+ if(!parts.length)return 'Draw a shorter wall run (maximum 700 paces)';
+ if(parts.length>12||placed.length+parts.length>160)return 'Limit of 160 defences';
  let price={};const pending=[];
  for(let f of parts){
   const {x,y,kind}=f;
+  if(f.yaw14!==undefined&&(!Number.isFinite(f.yaw14)||Math.abs(f.yaw14)>Math.PI))return 'Invalid wall angle';
   if(!Object.prototype.hasOwnProperty.call(works,kind)||!Number.isFinite(x)||!Number.isFinite(y)||x<borderland.left+40||x>borderland.right-40||y<borderland.top+40||y>borderland.bottom-40)return 'Outside the valley';
   let [w,h]=wallSize(f);
   if(Math.abs(x-river(y))<64+w+h*.45)return 'Keep the river crossing clear';
   if(s.sites.some(b=>wallGap(b,f)<(b.k==='hall'?67:37))||rocks.some(b=>wallGap(b,f)<38)||farPosts.some(b=>wallGap(b,f)<40)||(s.camps||[]).some(b=>wallGap(b,f)<(b.state==='captured'?64:140)))return 'A structure or outcrop blocks this spot';
   if(!s.sites.some(b=>!b.build&&dist(b,f)<520)&&!farPosts.some(b=>s.hero?.visited.includes(b.id)&&dist(f,b)<440)&&!(s.camps||[]).some(b=>b.state==='captured'&&dist(f,b)<520))return 'Stay near a settlement';
   if(s.hero&&wallGap(s.hero,f)<11||s.foes.some(u=>wallGap(u,f)<39))return 'Leave space around people';
-  const overlaps=o=>{const [a,b]=wallSize(o);return Math.abs(x-o.x)<a+w-1&&Math.abs(y-o.y)<b+h-1};
+  const overlaps=o=>f.yaw14!==undefined||o.yaw14!==undefined?wallOverlap14(f,o):(()=>{const [a,b]=wallSize(o);return Math.abs(x-o.x)<a+w-1&&Math.abs(y-o.y)<b+h-1})()
   if(placed.some(overlaps)||pending.some(overlaps))return 'Defences overlap';
   pending.push(f);
   for(let [k,v] of Object.entries(works[kind].price))price[k]=(price[k]||0)+v
@@ -320,7 +380,7 @@ function erect(s,parts){
  defence(s);
  for(let p of parts){
   const def=works[p.kind];change(s,def.price,-1);
-  s.forts.push({kind:p.kind,x:p.x,y:p.y,cross:!!p.cross,id:++s.serial,hp:def.hp,build:def.time,open:false,ring:0,cool:0,fuse:0})
+  s.forts.push({kind:p.kind,x:p.x,y:p.y,cross:!!p.cross,...(Number.isFinite(p.yaw14)?{yaw14:p.yaw14}:{}),id:++s.serial,hp:def.hp,build:def.time,open:false,ring:0,cool:0,fuse:0})
  }
  return ''
 }
@@ -386,7 +446,7 @@ function siegeStep(s,dt,hit,fx){
   for(let o of s.forts)if(o!==f&&o.hp>0){
    const gap=wallGap(f,o);if(gap>=110)continue;
    if(o.kind==='keg'){o.build=0;o.fuse=Math.min(o.fuse||1,.235)}
-   else{o.hp-=Math.ceil(96*(1-gap/110));if(o.hp<=0)event(o,'break')}
+   else{o.hp-=Math.ceil(96*(1-gap/110));if(o.hp<=0){event(o,'break');if(typeof physics14!=='undefined')ruinGround(s,o)}}
   }
  }
  if(blasted)s.forts=s.forts.filter(f=>f.hp>0)
@@ -403,7 +463,7 @@ function siegeOrder(s,a,dt,fx){
   obstacle.hp-=6+Math.ceil(a.n*.76);a.cool=1.21;a.angle=Math.atan2(obstacle.y-a.y,obstacle.x-a.x);
   fx(a,obstacle,0);
   if(obstacle.hp<=0){
-   fx({...obstacle,event:'break'},null,0);s.forts.splice(s.forts.indexOf(obstacle),1)
+   fx({...obstacle,event:'break'},null,0);if(typeof physics14!=='undefined')ruinGround(s,obstacle);s.forts.splice(s.forts.indexOf(obstacle),1)
   }
  }
  return {obstacle,decoy}
@@ -450,7 +510,7 @@ function raid(s){
  for(let j=0;j<count;j++)s.foes.push(company(s,j%3===2?'Bows':'Axes',0,0,Math.min(32,12+s.raid*2+(s.level===2?3:0)),true));
  log(s,'Raid '+s.raid+' · '+placeRaid(s,s.foes.slice(before)))
 }
-function walk(a,b,step){
+function walk(a,b,step,query){
  let tgt=b;const east=a.x>river(a.y),other=b.x>river(b.y);
  if(east!==other||wet(a.x,a.y)){
    let y=ford.reduce((p,t)=>Math.abs(a.y-t)<Math.abs(a.y-p)?t:p),x=river(y),dir=other?1:-1;
@@ -460,7 +520,10 @@ function walk(a,b,step){
  const d=dist(tgt,a);if(d<.01)return;
  let k=Math.min(1,step/d),x=a.x+k*(tgt.x-a.x),y=a.y+k*(tgt.y-a.y);
  if(wet(x,y)&&!bridge(y)){x=river(y)+(east?62:-62)}
- a.angle=Math.atan2(y-a.y,x-a.x);a.x=x;a.y=y
+ const px=a.x,py=a.y;
+ if(query&&typeof physics14!=='undefined'){physics14.steer(query,a,tgt,x-px,y-py,6);if(wet(a.x,a.y)&&!bridge(a.y)){a.x=river(a.y)+(east?62:-62)}}
+ else{a.x=x;a.y=y}
+ if(Math.hypot(a.x-px,a.y-py)>.001)a.angle=Math.atan2(a.y-py,a.x-px)
 }
 function dismantle(s,b){
  if(!s.sites.includes(b)||b.k==='hall'||b.build||b.breaking||b.k==='towncentre'&&s.army.some(a=>a.centre===b.id))return false;
@@ -468,7 +531,7 @@ function dismantle(s,b){
 }
 function ruinGround(s,b){
  if(!s.remains)s.remains=[];
- s.remains.push({x:b.x,y:b.y,born:s.clock});if(s.remains.length>60)s.remains.shift()
+ s.remains.push({x:b.x,y:b.y,born:s.clock,...(b.kind?{kind:b.kind,cross:!!b.cross}:{})});if(s.remains.length>60)s.remains.shift()
 }
 function salvage(s,b){
  ruinGround(s,b);
@@ -478,7 +541,7 @@ function salvage(s,b){
  log(s,plans[b.k][0]+' dismantled · '+recovered+' timber')
 }
 function combat(s,dt,fx){
- let prior=s.camps?s.foes.filter(a=>a.campRaid===undefined).length:s.foes.length;const hit=(a,b,damage)=>{
+ let prior=s.camps?s.foes.filter(a=>a.campRaid===undefined).length:s.foes.length;const hit=(a,b,damage,meta)=>{
  b.hp+=damage;b.flash=.21;b.grit=Math.max(0,b.grit-damage*.21);
  let n=Math.min(b.n,Math.floor(b.hp/12));b.n-=n;b.hp-=n*12;
  if(!b.red)s.loss+=n;
@@ -486,9 +549,12 @@ function combat(s,dt,fx){
   s.caches.push({x:b.x,y:b.y,spoils:true});
   if(s.caches.length>40)s.caches.shift()
  }
- fx(a,b,n);
+ fx(a,b,n,meta);
  };
- if(s.forts?.length)siegeStep(s,dt,hit,fx);
+ const phys=typeof physics14!=='undefined'?physics14:null,query=phys?phys.statics(s):null;
+ const shoot=(a,b,damage)=>phys?phys.launch(s,a,b,damage,fx):hit(a,b,damage);
+ if(phys)phys.tick(s,dt,hit,fx);
+ if(s.forts?.length)siegeStep(s,dt,(a,b,damage)=>a.kind==='ballista'?shoot(a,b,damage):hit(a,b,damage),fx);
  if(s.swordTarget){
   let victim=s.foes.find(o=>o.id===s.swordTarget);
   const spec=s.hero&&typeof weaponSpec==='function'?weaponSpec(s.hero):{range:56,damage:13};
@@ -503,26 +569,29 @@ function combat(s,dt,fx){
   const attackers=target(keep,s.foes,267);
   if(attackers&&guard.shot<=0){
    const towers=active(s,'tower');
-   hit(guard,attackers,s.battle?33:9+Math.min(112,towers*8));
+   shoot(guard,attackers,s.battle?33:9+Math.min(112,towers*8));
    guard.shot=1.42
   }
  }
  for(let b of s.sites)if(b.k==='tower'&&!b.build&&b.open&&b.staff){
- b.shot-=dt;let e=target(b,s.foes,typeof towerRange==='function'?towerRange(b):285+35*(b.lv-1));if(e&&b.shot<=0){hit(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=typeof towerReload==='function'?towerReload(b):1.6-.15*(b.lv-1)}}
+ b.shot-=dt;let e=target(b,s.foes,typeof towerRange==='function'?towerRange(b):285+35*(b.lv-1));if(e&&b.shot<=0){shoot(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=typeof towerReload==='function'?towerReload(b):1.6-.15*(b.lv-1)}}
  for(let a of [...s.army,...s.foes]){
  if(!a.n)continue;
  a.cool-=dt;a.flash=Math.max(0,a.flash-dt);
  let ranged=a.type==='Bows',range=ranged?(s.weather==='Mist'?164:248):76,op=a.red?s.army:s.foes;
  if(a.impulse){
   let v=a.impulse,nx=a.x+v.x*dt,ny=a.y+v.y*dt;
-  if(!wet(nx,ny)||bridge(ny)){a.x=clamp(nx,borderland.left+15,borderland.right-15);a.y=clamp(ny,borderland.top+15,borderland.bottom-15)}
+  if(!wet(nx,ny)||bridge(ny)){
+   nx=clamp(nx,borderland.left+15,borderland.right-15);ny=clamp(ny,borderland.top+15,borderland.bottom-15);
+   if(phys)phys.motor(a,nx-a.x,ny-a.y,6,query,o=>!o.low);else{a.x=nx;a.y=ny}
+  }
   v.x*=.81;v.y*=.81;
   if(Math.hypot(v.x,v.y)<5)delete a.impulse;
   continue
  }
  const order=a.red&&s.forts?.length?siegeOrder(s,a,dt,fx):null;
  if(order?.obstacle)continue;
- if(order?.decoy){walk(a,order.decoy,dt*51);continue}
+ if(order?.decoy){walk(a,order.decoy,dt*51,query);continue}
  const escort=typeof escortPlan12==='function'?escortPlan12(s,a,range):null;
  let foe=escort?escort.foe:target(a,op,a.red?365:a.stance==='Advance'?540:a.stance==='Hold'?range:250);
  // Encampment guards protect their own compound rather than marching to the hall.
@@ -536,12 +605,12 @@ function combat(s,dt,fx){
   a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
  }
  let move=a.to||(escort&&a.grit>=21?(foe&&dist(a,foe)<=range?null:escort.move):null)||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
- if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1));
+ if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1),query);
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
  const f=(flank&&foe.shape!=='Square'?1.42:1)*(a.shape==='Line'&&!flank?1.13:1)*(foe.shape==='Line'&&ranged?1.2:1)*(a.shape==='Square'?.87:1)*(foe.stance==='Hold'&&!ranged?.76:1)*(ranged&&dist(a,foe)<86?.43:1)*(a.red?1:(.82+s.mood/285)*(1+.08*(s.realm?.ranks[2]||0)+.1*(a.veteran||0)));
- hit(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
+ (ranged?shoot:hit)(a,foe,Math.ceil((.85+rand(s)*.32)*a.n*(ranged?1.25:.94)*f));a.cool=ranged?1.85:1.13
  }else if(a.red&&!a.sentry&&!foe&&dist(a,keep)<86&&a.cool<=0){
  s.hall=Math.max(0,s.hall-6);a.cool=1.3;fx(a,keep,0);if(!s.hall)s.over='The high hall has fallen.'
  }
@@ -750,7 +819,7 @@ function assize(s){
 }
 function nextYear(s){
  let r=s.realm;if(!r?.ready||r.finished)return s;
- if(r.seals===YEARS)return startShire(r.i+1,s.level,r);
+ if(r.seals===YEARS){const g=startShire(r.i+1,s.level,r);return s.founding14?foundEstate14(g):g}
  openYear(s);return s
 }
 function realmDay(s){
@@ -770,7 +839,7 @@ function realmDay(s){
   log(s,'Border council · '+dilemmas[r.event][0])
  }
  if(p.biome===2&&s.day%10===0)change(s,{stone:6},-1);
- if(s.level&&s.day%raidPeriod(s)===0&&!s.foes.some(a=>!a.sentry)){
+ if(s.level&&foundingRaid14(s)&&s.day%raidPeriod(s)===0&&!s.foes.some(a=>!a.sentry)){
   if(r.truce){r.truce=false;log(s,'The treaty held. The enemy passed by.')}else raid(s)
  }
  if(s.day-r.opened===40&&!r.signed)log(s,'The assize awaits your writ. Open Realm to fulfil it.')
@@ -1028,3 +1097,7 @@ function campDaily(s){
  }
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{farPosts,W,H,borderland,districtBounds,regionId,ford,river,raidCamps,campAt,campRaidCost,campRaidStatus,campRaidStrength,orderCampRaid,recallCampRaid,campStep,campDefinitions});
+
+if(typeof module!=='undefined')Object.assign(module.exports,{fortPlan14,wallYaw14,wallLocal14,wallOverlap14});
+
+if(typeof module!=='undefined')Object.assign(module.exports,{foundEstate14,foundingArrival14,foundingCondition14,validFounding14,foundingRaid14});

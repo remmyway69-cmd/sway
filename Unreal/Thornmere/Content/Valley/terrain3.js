@@ -2,7 +2,7 @@
 // Terrain is a continuous, shaded height field. Roads, cropped ground, new
 // building pads and battle scars repaint the travelled land, not the HUD.
 let earth3,landRevision=0,landStamp='',levelSites=()=>[],paths3=[],treeFalls=[],landTiles=new Map();
-let baseEarth=null,baseKey='',terrainClears=()=>[],fieldQuery=()=>[],lastRuinCount=-1;
+let baseEarth=null,baseKey='',terrainClears=()=>[],fieldQuery=()=>[],lastRuinCount=-1,lastRoad14='';
 const terrainSmooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
 // The five-by-five relief table is blended between district centers to keep
 // terrain seamless at every border and navigable from every direction.
@@ -60,7 +60,7 @@ function groundZ(x,y){
  return z+(target-z)*mix
 }
 function createBaseEarth(){
- const key=[terrain,borderland.width,borderland.height,!!art.meadow,typeof roadStamp12==='function'?roadStamp12(s):''].join('/');
+ const key=[terrain,borderland.width,borderland.height,!!art.meadow].join('/');
  if(baseEarth&&key===baseKey)return;
  baseKey=key;
  let width=Math.round(borderland.width*.30),height=Math.round(borderland.height*.30);
@@ -127,7 +127,7 @@ function refreshLand(){
  if(stamp===landStamp)return;
  landStamp=stamp;landRevision++;landTiles.clear();miniQ=-1;
  const ruins=s.remains?.length||0;
- if(lastRuinCount>ruins)indexWilds();
+ const roadKey=typeof roadStamp12==='function'?roadStamp12(s):'';if(lastRuinCount>ruins||lastRoad14!==roadKey){lastRoad14=roadKey;indexWilds()}
  lastRuinCount=ruins;
  createBaseEarth();
  if(!earth3||earth3.width!==baseEarth.width||earth3.height!==baseEarth.height)earth3=off(baseEarth.width,baseEarth.height);
@@ -150,9 +150,9 @@ function refreshLand(){
  paths3=buildRoadSegments(lanes).concat(typeof roadTerrain12==='function'?roadTerrain12(s):[]);
  // Broad, softly blended dirt shoulders and two worn wheel tracks.
  function paintTrack(track,width){
-  path(c,track,'#50402732',width+17);path(c,track,'#8b7c62a0',width+9);
-  path(c,track,terrain===3?'#b4b0a1':'#99866e',width);
-  path(c,track,terrain===3?'#d0cbbc':'#b4a18a',width*.72);
+  path(c,track,'#514d3020',width+13);path(c,track,'#83755740',width+7);
+  path(c,track,terrain===3?'#b9b9aca0':'#8c7e62a0',width);
+  path(c,track,terrain===3?'#c0c0b358':'#9d92725c',width*.72);
   for(let sign of [-1,1]){
    const wheel=track.map((p,i)=>{
     const A=track[Math.max(0,i-1)],B=track[Math.min(track.length-1,i+1)],dx=B[0]-A[0],dy=B[1]-A[1],d=Math.hypot(dx,dy)||1;
@@ -161,8 +161,8 @@ function refreshLand(){
    path(c,wheel,'#755e4194',width*.12);path(c,wheel,'#b7a18aa2',width*.05)
   }
  }
- for(let track of roads)paintTrack(track,27);
- for(let track of lanes)paintTrack(track,16);
+ for(let track of roads)paintTrack(track,13);
+ for(let track of lanes)paintTrack(track,10);
  if(typeof roadTexture12==='function')roadTexture12(c,s);
  for(let b of s.remains||[]){
   const factor=clamp(1-(s.clock-b.born)/120,0,1);
@@ -190,7 +190,7 @@ function refreshLand(){
   c.fillStyle=grad;c.fillRect(b.x-114,b.y-114,228,228);
   for(let i=0;i<70;i++){let a=r()*6.283,d=Math.sqrt(r())*92;oval(c,b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,r()*3.2+1,r()*1.7+.7,i%2?'#5d594c91':'#c8bea290')}
  }
- for(let f of s.forts||[]){let [w,h]=wallSize(f);c.fillStyle='#806340b8';c.fillRect(f.x-w-4,f.y-h-4,w*2+8,h*2+8)}
+ for(let f of s.forts||[]){let [w,h]=wallLocal14(f);c.save();c.translate(f.x,f.y);c.rotate(wallYaw14(f));c.fillStyle='#80634080';c.fillRect(-w-4,-h-4,w*2+8,h*2+8);c.restore()}
  for(let p of s.scars||[]){
   let g=c.createRadialGradient(p.x,p.y,7,p.x,p.y,84);
   g.addColorStop(0,'#271911');g.addColorStop(.55,'#482b1dd1');g.addColorStop(1,'#603c1a00');c.fillStyle=g;c.fillRect(p.x-85,p.y-85,170,170)

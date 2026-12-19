@@ -8,9 +8,36 @@ const roadPlans12=Object.freeze({
 const ROAD_LIMIT12=240,ROAD_MAX12=480,ROAD_CELL12=120,roadIndexes12=new WeakMap();
 function isRoadPlan12(k){return Object.prototype.hasOwnProperty.call(roadPlans12,k)}
 function roadArray12(g){return Array.isArray(g?.roads12)?g.roads12:[]}
-function roadLength12(r){return Math.hypot(r.x2-r.x,r.y2-r.y)}
+// A single bounded quadratic spline is one road object, with one cost,
+// one construction crew and a complete, removable footprint.
+const roadSplineCache14=new WeakMap();
+function roadCurve14(r){return Number.isFinite(r.cx)&&Number.isFinite(r.cy)}
+function roadXY14(r,t){
+ if(!roadCurve14(r))return {x:r.x+(r.x2-r.x)*t,y:r.y+(r.y2-r.y)*t,dx:r.x2-r.x,dy:r.y2-r.y};
+ const u=1-t;
+ return {x:u*u*r.x+2*u*t*r.cx+t*t*r.x2,y:u*u*r.y+2*u*t*r.cy+t*t*r.y2,dx:2*(u*(r.cx-r.x)+t*(r.x2-r.cx)),dy:2*(u*(r.cy-r.y)+t*(r.y2-r.cy))}
+}
+function roadSamples14(r){
+ const key=[r.x,r.y,r.x2,r.y2,r.cx,r.cy].join(','),old=roadSplineCache14.get(r);if(old?.key===key)return old;
+ const n=roadCurve14(r)?Math.min(96,Math.max(16,Math.ceil((Math.hypot(r.cx-r.x,r.cy-r.y)+Math.hypot(r.x2-r.cx,r.y2-r.cy))/6))):Math.max(1,Math.ceil(Math.hypot(r.x2-r.x,r.y2-r.y)/8));
+ const points=[];let len=0;
+ for(let i=0;i<=n;i++){const q=roadXY14(r,i/n),a=points.at(-1);if(a)len+=Math.hypot(q.x-a.x,q.y-a.y);points.push({...q,t:i/n,len})}
+ const out={key,points,len,xlo:Math.min(...points.map(q=>q.x)),xhi:Math.max(...points.map(q=>q.x)),ylo:Math.min(...points.map(q=>q.y)),yhi:Math.max(...points.map(q=>q.y))};roadSplineCache14.set(r,out);return out
+}
+function roadLength12(r){return roadCurve14(r)?roadSamples14(r).len:Math.hypot(r.x2-r.x,r.y2-r.y)}
+function roadAt14(r,f){
+ if(!roadCurve14(r))return roadXY14(r,f);
+ const {points,len}=roadSamples14(r),d=len*Math.max(0,Math.min(1,f));let lo=0,hi=points.length-1;
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(points[mid].len<d)lo=mid;else hi=mid}
+ const a=points[lo],b=points[hi],t=a.t+(b.t-a.t)*(d-a.len)/(b.len-a.len||1);return roadXY14(r,t)
+}
+function roadDistanceSegment14(x,y,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+ return Math.hypot(x-a.x-dx*t,y-a.y-dy*t)
+}
 function roadUsable12(r){return !r.work||!!r.upgrade}
 function roadDistance12(x,y,r){
+ if(roadCurve14(r)){const p=roadSamples14(r).points;let d=Infinity;for(let i=1;i<p.length;i++)d=Math.min(d,roadDistanceSegment14(x,y,p[i-1],p[i]));return d}
  const dx=r.x2-r.x,dy=r.y2-r.y,l=dx*dx+dy*dy||1;
  const t=Math.max(0,Math.min(1,((x-r.x)*dx+(y-r.y)*dy)/l));
  return Math.hypot(x-r.x-t*dx,y-r.y-t*dy)
@@ -18,7 +45,7 @@ function roadDistance12(x,y,r){
 function roadStamp12(g){
  // Revisions don't depend on fractional construction progress; rebuilding
  // an HD terrain atlas each frame would be unnecessarily expensive.
- return (g?.roadRevision12||0)+':'+roadArray12(g).map(r=>r.id+','+r.kind+','+(r.upgrade||'')+','+(r.work>0?1:0)+','+r.x+','+r.y+','+r.x2+','+r.y2).join(';')
+ return (g?.roadRevision12||0)+':'+roadArray12(g).map(r=>r.id+','+r.kind+','+(r.upgrade||'')+','+(r.work>0?1:0)+','+r.x+','+r.y+','+r.x2+','+r.y2+','+(r.cx??'')+','+(r.cy??'')).join(';')
 }
 function roadBump12(g){g.roadRevision12=(g.roadRevision12||0)+1}
 function roadIndex12(g){
@@ -27,8 +54,7 @@ function roadIndex12(g){
  if(index?.rev===rev&&index.n===list.length)return index.map;
  const map=new Map();
  for(const r of list){
-  let x=Math.floor((Math.min(r.x,r.x2)-45)/ROAD_CELL12),X=Math.floor((Math.max(r.x,r.x2)+45)/ROAD_CELL12),
-      y=Math.floor((Math.min(r.y,r.y2)-45)/ROAD_CELL12),Y=Math.floor((Math.max(r.y,r.y2)+45)/ROAD_CELL12);
+  const a=roadSamples14(r);let x=Math.floor((a.xlo-45)/ROAD_CELL12),X=Math.floor((a.xhi+45)/ROAD_CELL12),y=Math.floor((a.ylo-45)/ROAD_CELL12),Y=Math.floor((a.yhi+45)/ROAD_CELL12);
   for(let i=x;i<=X;i++)for(let j=y;j<=Y;j++){let k=i+512*j;if(!map.has(k))map.set(k,[]);map.get(k).push(r)}
  }
  roadIndexes12.set(list,{rev,n:list.length,map});return map
@@ -55,10 +81,7 @@ function roadClear12(g,x,y,radius=0){
 function roadTerrain12(g){
  // Matches the exact shape produced by buildRoadSegments(), usable by the
  // existing path/traction/distance queries for travelling NPCs.
- return roadArray12(g).filter(roadUsable12).map(r=>{
-  const dx=r.x2-r.x,dy=r.y2-r.y;
-  return {x:r.x,y:r.y,dx,dy,l:dx*dx+dy*dy||1,road12:r.kind}
- })
+ return roadArray12(g).filter(roadUsable12).flatMap(r=>{const p=roadCurve14(r)?roadSamples14(r).points:[r,{x:r.x2,y:r.y2}];return p.slice(1).map((b,i)=>{const a=p[i],dx=b.x-a.x,dy=b.y-a.y;return {x:a.x,y:a.y,dx,dy,l:dx*dx+dy*dy||1,road12:r.kind}})})
 }
 function roadTotals12(g){
  const totals={track:0,paved:0,length:0,completed:0,pavedLength:0,building:0};
@@ -90,14 +113,16 @@ function roadValidPos12(p){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)}
 function roadBounds12(){
  return typeof borderland!=='undefined'?borderland:typeof module!=='undefined'?require('./sim.js').borderland:{left:-6080,top:-3880,right:9120,bottom:5820}
 }
-function roadEndpoints12(k,a,b,cross=false){
+function roadEndpoints12(k,a,b,cross=false,control=null){
  if(!isRoadPlan12(k)||!roadValidPos12(a)||!roadValidPos12(b))return null;
  let x=roadSnap12(a.x),y=roadSnap12(a.y),x2=roadSnap12(b.x),y2=roadSnap12(b.y),l=Math.hypot(x2-x,y2-y);
+ if(control&&(!roadValidPos12(control)||l<24||l>ROAD_MAX12+6))return null;
  if(l<20){x2=x+(cross?0:72);y2=y+(cross?72:0);l=72}
  if(l>ROAD_MAX12){let f=ROAD_MAX12/l;x2=roadSnap12(x+(x2-x)*f);y2=roadSnap12(y+(y2-y)*f)}
- return {kind:k,x,y,x2,y2}
+ return {kind:k,x,y,x2,y2,...(control?{cx:roadSnap12(control.x),cy:roadSnap12(control.y)}:{})}
 }
 function roadNearEnds12(r,p,tolerance=19){
+ if(roadCurve14(r)!==roadCurve14(p)||roadCurve14(r)&&Math.hypot(r.cx-p.cx,r.cy-p.cy)>tolerance)return false;
  return (Math.hypot(r.x-p.x,r.y-p.y)<tolerance&&Math.hypot(r.x2-p.x2,r.y2-p.y2)<tolerance)||
  (Math.hypot(r.x-p.x2,r.y-p.y2)<tolerance&&Math.hypot(r.x2-p.x,r.y2-p.y)<tolerance)
 }
@@ -107,19 +132,20 @@ function roadPrice12(k,len,upgrade=false){
  return price
 }
 function roadWork12(k,len){return Math.max(1,Math.ceil(len/48)*roadPlans12[k].work)}
-function quoteRoad12(g,k,a,b,cross=false){
- let plan=roadEndpoints12(k,a,b,cross),upgrade=null,price={},seconds=0;
+function quoteRoad12(g,k,a,b,cross=false,control=null){
+ let plan=roadEndpoints12(k,a,b,cross,control),upgrade=null,price={},seconds=0;
  const fail=reason=>({ok:false,reason,plan,upgrade,price,seconds});
  const win=()=>({ok:true,reason:'',plan,upgrade,price,seconds});
  if(!plan)return fail('Choose a road plan and finite coordinates.');
  const list=roadArray12(g),bounds=roadBounds12(),inside=(x,y)=>x>=bounds.left+28&&x<=bounds.right-28&&y>=bounds.top+28&&y<=bounds.bottom-28;
- if(!inside(plan.x,plan.y)||!inside(plan.x2,plan.y2))return fail('The road must stay inside the map.');
- const click=Math.hypot(a.x-b.x,a.y-b.y)<20;
+ if(!inside(plan.x,plan.y)||!inside(plan.x2,plan.y2)||roadCurve14(plan)&&!inside(plan.cx,plan.cy))return fail('The road must stay inside the map.');
+ if(roadCurve14(plan)){const dx=plan.x2-plan.x,dy=plan.y2-plan.y,t=((plan.cx-plan.x)*dx+(plan.cy-plan.y)*dy)/(dx*dx+dy*dy||1);if(t<0||t>1)return fail('Move the bend handle between the start and end points.');}
+ const click=!control&&Math.hypot(a.x-b.x,a.y-b.y)<20;
  // Clicking an existing dirt road with the paved plan upgrades that run;
  // dragging its endpoints also works, regardless of drag direction.
  let same=list.find(r=>roadNearEnds12(r,plan)||(click&&k==='paved'&&roadDistance12(a.x,a.y,r)<9));
  if(same){
-  plan={kind:k,x:same.x,y:same.y,x2:same.x2,y2:same.y2};
+  plan={kind:k,x:same.x,y:same.y,x2:same.x2,y2:same.y2,...(roadCurve14(same)?{cx:same.cx,cy:same.cy}:{})};
   if(same.work>0)return fail('This run is already under construction.');
   if(same.kind!=='track'||k!=='paved')return fail('This road already exists.');
   upgrade=same;price=roadPrice12(k,roadLength12(same),true);seconds=roadWork12(k,roadLength12(same));
@@ -135,7 +161,7 @@ function quoteRoad12(g,k,a,b,cross=false){
  const connected=(x,y)=>owned.some(o=>Math.hypot(x-o.x,y-o.y)<440)||list.some(r=>roadDistance12(x,y,r)<48);
  if(!connected(plan.x,plan.y)&&!connected(plan.x2,plan.y2))return fail('Connect the road to a settlement, secured landmark or built road.');
  const half=roadPlans12[k].width*.5;
- const xlo=Math.min(plan.x,plan.x2),xhi=Math.max(plan.x,plan.x2),ylo=Math.min(plan.y,plan.y2),yhi=Math.max(plan.y,plan.y2);
+ const {xlo,xhi,ylo,yhi}=roadSamples14(plan);
  const near=(o,r)=>o.x>=xlo-r&&o.x<=xhi+r&&o.y>=ylo-r&&o.y<=yhi+r;
  const buildings=(g.sites||[]).filter(o=>near(o,120)),forts=(g.forts||[]).filter(o=>near(o,120)&&o.kind!=='gate'&&o.kind!=='keg'),camps=(g.camps||[]).filter(o=>near(o,180)),landmarks=posts.filter(o=>near(o,76));
  const stone=typeof rocks!=='undefined'?rocks.filter(o=>near(o,75)):[];
@@ -143,16 +169,18 @@ function quoteRoad12(g,k,a,b,cross=false){
  const crossings=typeof ford!=='undefined'?ford:(typeof module!=='undefined'?require('./sim.js').ford:[]);
  const segments=Math.ceil(len/8);
  for(let i=0;i<=segments;i++){
-  let f=i/segments,x=plan.x+(plan.x2-plan.x)*f,y=plan.y+(plan.y2-plan.y)*f;
+  let f=i/segments,{x,y}=roadAt14(plan,f);
+  if(!inside(x,y))return fail('The road must stay inside the map.');
   // Match the river collision, permit a crossing only on the existing bridge.
   if(Math.abs(x-getRiver(y))<66+half&&!crossings.some(v=>Math.abs(y-v)<15&&Math.abs(x-getRiver(v))<90))return fail('Roads cross water only at an existing bridge.');
   for(const o of buildings){
    const size=(o.k==='hall'?78:o.k==='shrine'?61:o.k==='tower'?30:o.k==='mill'?34:39)*(o.lv>1?1.14:1);
-   if(Math.abs(x-o.x)<size+half&&Math.abs(y-o.y)<size*.41+half)return fail('The road overlaps a building footprint.')
+   const [w,h]=typeof plotBounds13==='function'?plotBounds13(o):[size,size*.41];
+   if(Math.abs(x-o.x)<w+half&&Math.abs(y-o.y)<h+half)return fail('The road overlaps a building footprint.')
   }
   for(const o of forts){
    const size=typeof wallSize==='function'?wallSize(o):[35,12];
-   if(Math.abs(x-o.x)<size[0]+half&&Math.abs(y-o.y)<size[1]+half)return fail('Route around defences or through a gate.')
+   if(typeof wallGap==='function'?wallGap({x,y},o)<half:Math.abs(x-o.x)<size[0]+half&&Math.abs(y-o.y)<size[1]+half)return fail('Route around defences or through a gate.')
   }
   if(camps.some(o=>Math.hypot(x-o.x,y-o.y)<(o.state==='captured'?75:165)))return fail('Keep the camp clear.');
   if(landmarks.some(o=>Math.abs(x-o.x)<44+half&&Math.abs(y-o.y)<29+half))return fail('Route around the landmark.');
@@ -164,14 +192,14 @@ function quoteRoad12(g,k,a,b,cross=false){
   const dx=plan.x2-plan.x,dy=plan.y2-plan.y,l=roadLength12(r)||1;
   const parallel=Math.abs(dx*(r.x2-r.x)+dy*(r.y2-r.y))/(len*l);
   if(parallel<.91)continue;
-  let overlap=0;for(let i=1;i<9;i++)if(roadDistance12(plan.x+dx*i/9,plan.y+dy*i/9,r)<half+3)overlap++;
+  let overlap=0;for(let i=1;i<9;i++){const q=roadAt14(plan,i/9);if(roadDistance12(q.x,q.y,r)<half+3)overlap++}
   if(overlap>3)return fail('The new run overlaps an existing road. Join its endpoint or pave it instead.')
  }
  if(!Object.entries(price).every(([r,n])=>(g.inv?.[r]||0)>=n))return fail('Not enough resources for this road.');
  return win()
 }
-function placeRoad12(g,k,a,b,cross=false){
- const q=quoteRoad12(g,k,a,b,cross);
+function placeRoad12(g,k,a,b,cross=false,control=null){
+ const q=quoteRoad12(g,k,a,b,cross,control);
  if(!q.ok)return q.reason;
  for(const [key,n] of Object.entries(q.price))g.inv[key]-=n;
  if(q.upgrade){q.upgrade.upgrade='paved';q.upgrade.work=q.seconds;q.upgrade.maxWork=q.seconds}
@@ -200,7 +228,7 @@ function roadTick12(g,dt){
  for(const r of roadArray12(g))if(crew.has(r.id)){
   const prev=r.work;r.work=Math.max(0,r.work-dt);
   if(Math.floor(prev*.84)!==Math.floor(r.work*.84)&&typeof foley==='function'&&typeof cam!=='undefined'){
-   let t=Math.max(0,Math.min(1,1-r.work/r.maxWork)),x=r.x+(r.x2-r.x)*t,y=r.y+(r.y2-r.y)*t;
+   let t=Math.max(0,Math.min(1,1-r.work/r.maxWork)),{x,y}=roadAt14(r,t);
    if(Math.hypot(cam.x-x,cam.y-y)<420)foley('hammer',x,y)
   }
   if(r.work<=1e-7){
@@ -217,6 +245,7 @@ function validateRoads12(g,ids=new Set()){
  const bounds=roadBounds12(),inside=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=bounds.left+28&&x<=bounds.right-28&&y>=bounds.top+28&&y<=bounds.bottom-28;
  for(const r of g.roads12){
   if(!r||!isRoadPlan12(r.kind)||!Number.isSafeInteger(r.id)||r.id<1||r.id>g.serial||ids.has(r.id)||!inside(r.x,r.y)||!inside(r.x2,r.y2))return false;
+  if((r.cx!==undefined||r.cy!==undefined)&&(!roadCurve14(r)||!inside(r.cx,r.cy)))return false;
   const len=roadLength12(r),k=r.upgrade||r.kind;
   if(len<24||len>ROAD_MAX12+6||r.upgrade!==undefined&&(r.kind!=='track'||r.upgrade!=='paved'||!(r.work>0)))return false;
   if(!Number.isFinite(r.work)||!Number.isFinite(r.maxWork)||r.work<0||r.maxWork<=0||r.work>r.maxWork+1e-7||Math.abs(r.maxWork-roadWork12(k,len))>1e-6)return false;
@@ -228,26 +257,26 @@ function validateRoads12(g,ids=new Set()){
 // borders and individual paving courses provides close-up 3D detail.
 function roadTexture12(c,g){
  function stroke(r,width,col,off=0){
-  const len=roadLength12(r)||1,dx=(r.x2-r.x)/len,dy=(r.y2-r.y)/len;
-  c.strokeStyle=col;c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.beginPath();c.moveTo(r.x-dy*off,r.y+dx*off);c.lineTo(r.x2-dy*off,r.y2+dx*off);c.stroke()
+  c.strokeStyle=col;c.lineCap='round';c.lineJoin='round';c.lineWidth=width;c.beginPath();
+  const pts=roadSamples14(r).points;for(let i=0;i<pts.length;i++){const q=pts[i],l=Math.hypot(q.dx,q.dy)||1;const x=q.x-q.dy/l*off,y=q.y+q.dx/l*off;if(i)c.lineTo(x,y);else c.moveTo(x,y)}c.stroke()
  }
  for(const r of roadArray12(g)){
   const type=r.kind,d=roadPlans12[r.upgrade||type],winter=typeof terrain!=='undefined'&&terrain===3;
-  stroke(r,d.width+9,'#65573d77');
+  stroke(r,d.width+13,'#5f54331b');stroke(r,d.width+7,'#85765a42');
   if(type==='paved'&&!r.work){
    stroke(r,d.width,winter?'#b5b6af':'#8d8c7d');
    stroke(r,d.width-4,winter?'#c9cbbe':'#aeb0a2');
    stroke(r,1,'#736f62',-d.width*.4);stroke(r,1,'#736f62',d.width*.4)
   }else{
-   stroke(r,d.width,winter?'#bdb6a4':r.work&&!r.upgrade?'#8d7150':'#ac906c');
-   stroke(r,d.width*.7,winter?'#d2c9b1':'#c0a87d');
+   stroke(r,d.width,winter?'#b9b9a6a5':r.work&&!r.upgrade?'#776549b5':'#8f8264b5');
+   stroke(r,d.width*.78,winter?'#c0bfab80':'#9e917362');
    if(!r.work||r.upgrade)for(const off of [-d.width*.24,d.width*.24])stroke(r,2.1,'#80664c91',off)
   }
  }
 }
 function roadPoint12(r,t,off,zRaise){
- const len=roadLength12(r)||1,dx=(r.x2-r.x)/len,dy=(r.y2-r.y)/len;
- let x=r.x+(r.x2-r.x)*t-dy*off,y=r.y+(r.y2-r.y)*t+dx*off;
+ const q=roadAt14(r,t),len=Math.hypot(q.dx,q.dy)||1,dx=q.dx/len,dy=q.dy/len;
+ let x=q.x-dy*off,y=q.y+dx*off;
  return [x,y,groundZ(x,y)+zRaise]
 }
 function roadQuad12(r,a,b,left,right,color,z=1.2){
@@ -270,18 +299,17 @@ function roadRibbon12(r,k,start,end,preview=false,color=0){
     roadQuad12(r,a+seam,b-seam,mid+.26,w-.65,colors[(j*3+2+r.id)%colors.length],1.4)
    }else roadQuad12(r,a,b,-w+.8,w-.8,colors[(j+r.id)%colors.length],1.14);
    roadQuad12(r,a,b,-w-1.5,-w+.45,0x8e8e80,1.55);roadQuad12(r,a,b,w-.45,w+1.5,0x8e8e80,1.55)
-  }else{
-   roadQuad12(r,a,b,-w,w,0xae906a,.95);
-   roadQuad12(r,a,b,-w*.7,w*.7,0xbea579,1.08);
-   for(const sgn of [-1,1]){const t=w*.47*sgn;roadQuad12(r,a,b,t-1,t+1,0x927653,1.24)}
+  }else if(r.work>0){
+   // Finished earth roads are painted into the actual terrain texture, not floating ribbons.
+   roadQuad12(r,a,b,-w*.8,w*.8,0x918467,.27)
   }
  }
 }
 function roadCrew3D12(r,f,g){
  if(typeof actor3D!=='function')return;
- const len=roadLength12(r)||1,dx=(r.x2-r.x)/len,dy=(r.y2-r.y)/len,a=Math.atan2(dy,dx),workKind=r.upgrade||r.kind;
+ const q=roadAt14(r,f),len=Math.hypot(q.dx,q.dy)||1,dx=q.dx/len,dy=q.dy/len,a=Math.atan2(dy,dx),workKind=r.upgrade||r.kind;
  const t=typeof animClock!=='undefined'?animClock:g.clock||0,detail=typeof zoom==='undefined'?1:zoom>2?2:zoom>1?1:0;
- const x=r.x+(r.x2-r.x)*f,y=r.y+(r.y2-r.y)*f,off=roadPlans12[workKind].width*.5+7;
+ const x=q.x,y=q.y,off=roadPlans12[workKind].width*.5+7;
  // One mason tamping the roadbed, one porter delivering supplies. The
  // working location advances as the actually completed surface grows.
  const mx=x-dy*off,my=y+dx*off;
@@ -306,7 +334,7 @@ function roads3D12(g){
  const list=roadArray12(g);if(!list.length)return;
  const active=roadCrewIds12(g);
  for(const r of list){
-  const len=roadLength12(r),mx=(r.x+r.x2)*.5,my=(r.y+r.y2)*.5;
+  const len=roadLength12(r),{x:mx,y:my}=roadAt14(r,.5);
   if(typeof onScene==='function'&&!onScene(mx,my,len*.55+40))continue;
   if(typeof zoom!=='undefined'&&zoom<.48)continue; // atlas is enough here
   if(r.work>0){
@@ -319,7 +347,7 @@ function roads3D12(g){
    }
    roadRibbon12(r,buildKind,0,start);
    if(typeof zoom==='undefined'||zoom>.7){
-    const x=r.x+(r.x2-r.x)*start,y=r.y+(r.y2-r.y)*start;
+    const {x,y}=roadAt14(r,start);
     M.base(x,y,groundZ(x,y));
     M.rod([-5,-5,0],[-5,-5,8],.65,0x7f5737,.55,4);M.rod([5,5,0],[5,5,8],.65,0x7f5737,.55,4);
     M.rod([-5,-5,4],[5,5,4],.55,0xe1a64d,.55,4)
@@ -328,14 +356,14 @@ function roads3D12(g){
   }else roadRibbon12(r,r.kind,0,1)
  }
 }
-function roadPreview12(g,k,a,b,cross=false){
- const q=quoteRoad12(g,k,a,b,cross);
+function roadPreview12(g,k,a,b,cross=false,control=null){
+ const q=quoteRoad12(g,k,a,b,cross,control);
  if(q.plan)roadRibbon12({...q.plan,id:0},k,0,1,true,q.ok?0xb4c58b:0xb65f4e);
  return q
 }
 function roadOptions12(g,selected=''){
  const total=roadTotals12(g),label=k=>roadPlans12[k].name;
- let html='<p>Drag a road from one point to another. Connect runs into a network. Click a dirt track with Paved road selected to upgrade it.</p><p><strong>'+Math.round(total.length)+' paces built</strong> · '+total.building+' queued · '+roadDaily12(g)+' crowns/day from road-linked trade.</p>';
+ let html=(typeof layoutTools14==='function'?layoutTools14('road'):'')+'<p>Drag a road or choose Curve to set start, end and bend handle. Click a dirt track with Paved road selected to upgrade it. Remove restores terrain.</p><p><strong>'+Math.round(total.length)+' paces built</strong> · '+total.building+' queued · '+roadDaily12(g)+' crowns/day from road-linked trade.</p>';
  for(const [k,d] of Object.entries(roadPlans12)){
   const price=k==='track'?'1 timber / 48 paces':'1 timber + 2 stone / 48 paces';
   html+='<button class="row '+(selected===k?'chosen':'')+'" data-cmd="place:'+k+'"><span style="align-self:center;min-width:34px;font-size:22px;color:#caaf79">'+(k==='track'?'╱':'▦')+'</span><span><strong>'+d.name+'</strong><small class="goal">'+price+'</small><br>'+d.desc+(k==='paved'?'<br>Paving a dirt track costs stone only.':'')+'</span></button>'
@@ -353,9 +381,9 @@ function roadIssue12(key){
  const [cmd,a]=String(key).split(':');if(cmd!=='roadFocus12'&&cmd!=='roadRemove12')return false;
  const id=Number(a),r=roadArray12(s).find(p=>p.id===id);
  if(!r)return true;
- if(cmd==='roadFocus12'){center({x:(r.x+r.x2)/2,y:(r.y+r.y2)/2},1.2);return true}
+ if(cmd==='roadFocus12'){center(roadAt14(r,.5),1.2);return true}
  const reason=removeRoad12(s,id);
  if(typeof note==='function')note(reason||'Road removed');if(!reason){dirty=true;landStamp='';refresh(true);if(typeof save==='function')save('auto')}
  return true
 }
-if(typeof module!=='undefined')module.exports={roadPlans12,isRoadPlan12,roadLength12,roadDistance12,roadSurface12,roadSpeed12,roadClear12,quoteRoad12,placeRoad12,removeRoad12,roadTick12,roadCrewIds12,roadDaily12,roadTotals12,roadStamp12,roadTerrain12,validateRoads12};
+if(typeof module!=='undefined')module.exports={roadAt14,roadCurve14,roadSamples14,roadPlans12,isRoadPlan12,roadLength12,roadDistance12,roadSurface12,roadSpeed12,roadClear12,quoteRoad12,placeRoad12,removeRoad12,roadTick12,roadCrewIds12,roadDaily12,roadTotals12,roadStamp12,roadTerrain12,validateRoads12};

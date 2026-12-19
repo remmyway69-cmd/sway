@@ -302,45 +302,47 @@ function duelHostInit12(room){
 function duelHostOpen12(room,p){
  if(room.mode!=='duel')return false;
  room.pending=null;room.offerCode='';room.status='Rival connected. Waiting for their name…';
- p.h=null;netSend(p,{t:'duel-welcome',v:12});return true
+ p.h=null;netSend(p,{t:'duel-welcome',v:14,mode:'duel'});return true
 }
 function duelReceiveHost12(room,p,m){
  if(room.mode!=='duel')return false;
  if(m.t==='hello'){
-  if(p.named||m.v!==12||!p.open)return true;
+  if(p.named||m.v!==14||m.mode!=='duel'||!p.open)return true;
   p.named=true;p.name=duelName12(m.name);
   room.match.players[1].name=p.name;room.duelConnected=true;room.status='Rival joined the estate match.';
   duelSync12(room,true);return true
  }
  if(!room.duelConnected||!p.open||!p.named)return true;
  if(m.t==='duel-order'){
+  if(!Number.isSafeInteger(m.seq)||m.seq<1||m.seq<=(p.duelSeq14||0))return true;p.duelSeq14=m.seq;
   if(!room.match.outcome&&m.round===room.match.round&&typeof m.action==='string'&&typeof m.key==='string'){
    const why=duelApply12(room.match,1,m.action,m.key);
    if(why)netSend(p,{t:'duel-error',text:why});
    duelSync12(room)
-  }
+  }else{netSend(p,{t:'duel-error',text:'The season has changed or match ended.'});duelSync12(room)}
  }else if(m.t==='duel-rematch'&&room.match.outcome){duelRematch12(room,1);duelSync12(room)}
  return true
 }
 function duelReceiveGuest12(room,p,m){
- if(m.t==='duel-welcome'&&m.v===12){room.mode='duel';room.ready=true;room.status='Connected to the rival match.';paused=true;return true}
+ if(room.mode!=='duel')return false;
+ if(m.t==='duel-welcome'&&m.v===14&&m.mode==='duel'){room.ready=false;room.status='Connected to the rival match.';paused=true;return true}
  if(m.t==='duel-error'){duelStatus12(String(m.text||'').slice(0,180));return true}
  if(m.t!=='duel-state')return false;
  const v=m.view;if(!v||v.v!==12||v.side!==1||!v.mine||!v.rival||!Number.isInteger(v.round)||v.round<1||v.round>DUEL12_ROUNDS||!Array.isArray(v.events))return true;
  room.mode='duel';room.ready=true;room.status='Connected to Rival Estates.';paused=true;
  const first=!duelGuestView12||!room.duelStarted;
- duelGuestView12=v;room.duelStarted=true;
+ duelGuestView12=v;room.duelStarted=true;if(Number.isSafeInteger(m.ack)&&m.ack>=(room.duelPending14||0))room.duelPending14=0;
  if(first)netClose();netSetButton();duelRender12(v,first||!!document.getElementById('duelDialog')?.open);return true
 }
 function duelSync12(room,open=false){
  if(room.mode!=='duel')return;
- for(const p of room.peers.values())if(p.open)netSend(p,{t:'duel-state',view:duelView12(room.match,1,false,room.duelConnected)});
+ for(const p of room.peers.values())if(p.open)netSend(p,{t:'duel-state',ack:p.duelSeq14||0,view:duelView12(room.match,1,false,room.duelConnected)});
  if(open)netClose();duelRender12(duelView12(room.match,0,false,room.duelConnected),open)
 }
 function duelPeerLost12(room,p){
  if(room.mode!=='duel')return false;
- room.duelConnected=false;room.status='Rival disconnected. Match suspended; invite another friend to take this seat.';
- duelClose12();netLobby();return true
+ room.duelConnected=false;room.status='Rival disconnected. Match suspended; invite the original rival to resume this seat.';
+ duelClose12();netLobby('','duel');return true
 }
 function duelLeave12(room){
  if(room?.mode!=='duel')return;
@@ -367,7 +369,7 @@ function duelClose12(){const d=document.getElementById('duelDialog');if(d?.open)
 function duelStatus12(msg){const q=document.getElementById('duelStatus12');if(q)q.textContent=msg}
 function duelCommand12(action,key=''){
  if(action==='tab'){duelTab12=key;duelOpen12();return}
- if(action==='lobby'){duelClose12();netLobby();return}
+ if(action==='lobby'){duelClose12();netLobby('','duel');return}
  if(action==='leave'){
   if(duelLocal12){const q=duelLocal12;duelLocal12=null;duelClose12();paused=q.oldPaused;speed=q.oldSpeed;keys={};if(typeof refresh==='function')refresh(true);return}
   if(typeof netLeave==='function')netLeave();return
@@ -383,7 +385,8 @@ function duelCommand12(action,key=''){
  if(room.role==='guest'){
   if(action==='rematch'){netGuestSend({t:'duel-rematch'});return}
   if(!duelGuestView12?.connected){duelStatus12('Waiting for a rival.');return}
-  if(netGuestSend({t:'duel-order',round:duelGuestView12.round,action,key}))duelStatus12('Order sent to host…');return
+  if(room.duelPending14){duelStatus12('Waiting for the host to confirm the previous order.');return}
+  const seq=room.duelSend14=(room.duelSend14||0)+1;if(netGuestSend({t:'duel-order',seq,round:duelGuestView12.round,action,key})){room.duelPending14=seq;duelStatus12('Order sent to host…');setTimeout(()=>{if(room.duelPending14===seq){room.duelPending14=0;duelStatus12('No confirmation received. Check the connection before retrying.')}},5000)}return
  }
  if(action==='rematch'){duelRematch12(room,0);duelSync12(room);return}
  if(!room.duelConnected){duelStatus12('Invite a rival to start.');return}

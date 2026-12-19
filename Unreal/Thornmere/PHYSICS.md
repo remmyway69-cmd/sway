@@ -1,4 +1,6 @@
-# Thornmere — scalable physics architecture (design, not a benchmark)
+# Thornmere — scalable physics architecture (V14 implementation + roadmap, not a benchmark)
+
+**V14 status:** a bounded 80-projectile pool with fixed 60 Hz swept collision, orientation-aware static geometry and motor sliding, local formation steering, material-specific cosmetic debris collisions, rubble, and separate co-op motion transport are implemented. Campaign/economy remains 20 Hz; hero motor remains at 120 Hz. General-purpose rigid-body joints, cloth/soft-body solvers, volumetric fluids, 1,000 simultaneous fully active dynamic bodies, and dedicated-server hosting remain future milestones. Tests exercise 1,000 spatial proxies and a full siege; they do not establish a 60 FPS GPU benchmark.
 
 ## 1. Scope and performance
 Target current custom browser engine (JavaScript, WebGL2; Canvas/software fallback). Optional native Unreal 5.9/Chaos C++ integration is a separate port, not part of V13. Target 60 FPS at 1920×1080 on a GTX 1050-class desktop with 8 GB RAM, maximum 1,000 active collision proxies: up to 800 soldiers/NPCs, 120 loose rigid bodies, 80 projectiles. Static building/terrain colliders, sleeping objects, distant formation simulation, and visual-only particles are separate. Use measured device tiers; this is an acceptance target, not measured or guaranteed performance.

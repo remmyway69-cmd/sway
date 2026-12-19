@@ -30,6 +30,7 @@ function unpack(data){
  if(g.hero?.weapon!==undefined&&!['sword','spear','bow','axe'].includes(g.hero.weapon))reject();
  if(g.npcOrders!==undefined&&(!g.npcOrders||Array.isArray(g.npcOrders)||typeof g.npcOrders!=='object'||Object.keys(g.npcOrders).length>480||Object.entries(g.npcOrders).some(([k,v])=>!/^\d+$/.test(k)||+k<0||+k>=480||!Number.isInteger(v)||v<1||v>g.serial)))reject();
  if(!r||g.schema!==3||g.battle||g.over||!valid(g.day,1,1e7)||!valid(g.level,0,2)||!valid(g.stage,0,6)||!valid(g.pet,-1,3)||!valid(g.pop,0,100000)||!valid(g.serial,0,1e7))reject();
+ if(typeof validFounding14==='function'&&!validFounding14(g)||typeof module!=='undefined'&&!require('./sim.js').validFounding14(g))reject();
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
  if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8)))reject();
@@ -99,6 +100,7 @@ function unpack(data){
    const def=recipes[f.kind];
    if(!valid(f.hp,1,def.hp)||!bounded(f.build,def.time)||typeof f.cross!=='boolean'||typeof f.open!=='boolean')reject();
    if(!bounded(f.ring,12)||!bounded(f.cool,30)||!bounded(f.fuse,1)||f.ring>f.cool)reject();
+   if(f.yaw14!==undefined&&(!Number.isFinite(f.yaw14)||Math.abs(f.yaw14)>Math.PI))reject();
    if(f.angle!==undefined&&(!Number.isFinite(f.angle)||Math.abs(f.angle)>Math.PI))reject();
    if(f.open&&f.kind!=='gate'||f.cool&&!['bell','ballista','stakes'].includes(f.kind)||f.fuse&&f.kind!=='keg')reject()
   }

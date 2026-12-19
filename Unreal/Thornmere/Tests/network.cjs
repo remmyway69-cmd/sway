@@ -7,9 +7,10 @@ const n=require('../Content/Valley/multiplayer.js');
  const id='ab'.repeat(12),sdp='v=0\r\n'+('a=fingerprint:sha-256 AB:CD:EF\r\n'+'a=candidate:1 1 udp 123 127.0.0.1 55677 typ host\r\n').repeat(26);
  for(const type of ['offer','answer']){
   const token=await n.netEncode(type,id,sdp);assert(token.length<2000);
-  assert.deepEqual(await n.netDecode('https://example.test/game?v=12#join='+token,type),{v:12,type,id,sdp});
+  assert.deepEqual(await n.netDecode('https://example.test/game?v=14#join='+token,type),{v:14,type,id,sdp,mode:'coop'});
   await assert.rejects(()=>n.netDecode(token,type==='offer'?'answer':'offer'));
  }
+ const rival=await n.netEncode('offer',id,sdp,'duel');assert.match(rival,/^TM14P-/);assert.equal((await n.netDecode(rival,'offer','duel')).mode,'duel');await assert.rejects(()=>n.netDecode(rival,'offer','coop'));
  await assert.rejects(()=>n.netDecode('bad token','offer'));
  assert.throws(()=>n.netSafeParse('{"__proto__":{"bad":true}}'));
  assert.throws(()=>n.netSafeParse('{"msg":"<img src=x>"}'));
@@ -34,7 +35,7 @@ function verify(){
  assert(netValidateWorld(s));
  const room={role:'host',name:'Ada',peers:new Map(),pending:null,epoch:1,lastState:0,lastPose:0,fx:[],fxSeq:0,world:s};
  netState=room;
- const peer={id:'ab'.repeat(12),name:'Bryn',open:true,h:netSpawnHero(0),input:{x:1,y:0,fast:false,at:performance.now()},time:0,sequence:0,
+ const peer={id:'ab'.repeat(12),name:'Bryn',open:true,named:true,h:netSpawnHero(0),input:{x:1,y:0,fast:false,at:performance.now()},time:0,sequence:0,
   dc:{readyState:'open',bufferedAmount:0,send:v=>netPeerMessages.push(JSON.parse(v))}};
  room.peers.set(peer.id,peer);
  const wood=s.inv.wood;
@@ -65,6 +66,10 @@ function verify(){
  const parts=netPeerMessages.filter(m=>m.t==='part');
  assert(parts.length>1&&parts.every((p,i)=>p.i===i&&p.data.length<=NET_CHUNK));
  const packet=netSafeParse(parts.map(m=>m.data).join(''));assert.equal(packet.v,NET_VERSION);assert(netValidateWorld(packet.world));assert.equal(packet.avatars.length,2);
+ // Large snapshot pauses without discarding its suffix, then resumes.
+ const slow={sequence:0,dc:{readyState:'open',bufferedAmount:180001,send(v){netPeerMessages.push(JSON.parse(v))}}};
+ netPeerMessages.length=0;assert(netSendParts(slow,'x'.repeat(21000),1));assert(slow.txSnapshot&&netPeerMessages.length===0);
+ slow.dc.bufferedAmount=0;netPump14(slow);assert(!slow.txSnapshot);assert.equal(netPeerMessages.map(x=>x.data).join('').length,21000);
  const before=s;
  netState={role:'guest',id:peer.id,name:'Bryn',ready:true,epoch:1,avatarMap:new Map(),lastFx:0,lastPanel:performance.now(),peer};
  s=JSON.parse(JSON.stringify(before));s.hero.visited=[];const existing=s.army[0];

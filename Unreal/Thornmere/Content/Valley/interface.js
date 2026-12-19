@@ -128,7 +128,7 @@ function updateSiegeHUD(){
  }
 }
 function fortPlans(){
- let html='<p>Drag to connect palisades, ramparts and stakes. Click to place a single defence. Right-click to cancel.</p>';
+ let html=(typeof layoutTools14==='function'?layoutTools14('fort'):'')+'<p>Drag to connect palisades, ramparts and stakes. Gates span the direction you drag; click to place a single defence. Right-click to cancel.</p>';
  if(['wall','gate','stonewall','stakes','ballista'].includes(buildKey))html+=btn('Rotate plan  <kbd>Z</kbd>','rotate',false,'turnPlan');
  for(const [k,d] of Object.entries(works)){
   html+='<button class="row fort '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+icon(k)+
@@ -228,7 +228,8 @@ function realmSummary(){
  if(r.field)help='Field order · '+fieldOrders[r.field.index][0]+' · '+(r.field.ends-s.day)+' days left.';
  else if(r.signed&&s.stage<5&&!s.foes.length)help+=' '+tasks[s.stage][1];
  let goal=!r.signed&&a.done?'Sign your writ →':r.event>=0?'Decide a dispute →':'Open the realm →';
- if(r.i===0&&r.seals===0&&!r.signed&&!a.done)help+=' Build a cottage to reach 48 beds.';
+ if(r.i===0&&r.seals===0&&!r.signed&&!a.done)help+=' Build cottages and produce food to welcome new families.';
+ if(s.founding14){const wait=Math.max(0,s.founding14.nextDay-s.day),reason=foundingCondition14(s);help+=' · Next settlers: '+(reason||('day '+(s.day+wait)))+'.'}
  return '<small>Shire '+(r.i+1)+' / 100 · Year '+Math.min(9,r.seals+1)+' / 9</small><h3>'+p.name+'</h3><p class="goal">'+a.title+'</p><p>'+help+'</p><div class="meter"><div style="width:'+clamp((s.day-r.opened)*2.5,0,100)+'%"></div></div><button data-cmd="writ">'+goal+'</button>'+(r.field?' <button data-cmd="marker">Marker →</button>':a.key==='people'&&!a.done?' <button data-cmd="build">Build →</button>':'')
 }
 function realmPanel(){
@@ -237,6 +238,7 @@ function realmPanel(){
  let p=province(r.i),a=commission(s),left=Math.max(0,40-s.day+r.opened);
  let html='<div class="tabs">'+['writ','pacts','legacy','map'].map(k=>btn(({writ:'Writ',pacts:'Pacts',legacy:'Legacy',map:'Map'})[k],'tab:'+k,realmView===k)).join('')+'</div>';
  if(realmView==='writ'){
+  if(s.founding14)html+='<div class="row">'+txt('Founding settlement · '+s.pop+' / '+beds(s)+' housed',foundingCondition14(s)||('Next family on day '+s.founding14.nextDay))+'</div>';
   html+='<h3>'+a.title+'</h3><p>'+(r.signed?'Signed · Defend your hall.':a.current+' / '+a.target+' '+a.label)+'. '+(left?left+' days left to the assize.':'The year can close when the writ is signed and enemies are gone.')+'</p>';
   if(!r.signed){
    if(a.done)html+=btn('Sign · Earn 50 crowns and 20 food','sign',false,'primary');

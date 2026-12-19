@@ -162,7 +162,7 @@ function seedWilds(){
 function indexWilds(){
  const camps=typeof raidCamps==='function'?raidCamps(s):[],sites=spatial(s.sites),campIndex=spatial(camps),localRoad=buildRoadSegments(lotLanes());
  const hidden=o=>sites(o.x,o.y,150,120).some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'||b.k==='towncentre'?144:b.k==='shrine'?123:b.k==='farm'?124:102))||
- campIndex(o.x,o.y,145,145).some(b=>dist(o,b)<144)||(s.remains||[]).some(b=>dist(o,b)<92)||onPath(o.x,o.y,localRoad,20);
+ campIndex(o.x,o.y,145,145).some(b=>dist(o,b)<144)||(s.remains||[]).some(b=>dist(o,b)<92)||onPath(o.x,o.y,localRoad,20)||typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,5);
  const trees=[],trunks=new Set(),plots=spatial(plantations);
  for(let o of grove){
   if(o.x<borderland.left||o.x>borderland.right||o.y<borderland.top||o.y>borderland.bottom)continue;

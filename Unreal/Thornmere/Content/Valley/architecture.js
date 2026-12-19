@@ -840,7 +840,7 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
   finishSite(o,d,t,p);tierWorks(o,d,t,p)
  }
  function fort(o,z,p,d,t){
-  M.base(o.x,o.y,z,o.kind==='ballista'&&Number.isFinite(o.angle)?o.angle:o.cross?tau*.25:0,1);
+  M.base(o.x,o.y,z,o.kind==='ballista'&&Number.isFinite(o.angle)?o.angle:Number.isFinite(o.yaw14)?o.yaw14:o.cross?tau*.25:0,1);
   if(o.kind==='keg'){
    const h=13*p+.15;pole(0,0,0,h,5.9,verm);
    for(let i of [.15,.8])pole(0,0,i*h,1.45,6.25,iron);

@@ -6,7 +6,7 @@ const fragments3=(()=>{
  const wood=[0x86522c,0xc08a53,0x684126,0xe6b776],stones=[0x72675b,0x9f9078,0xaa9e8b,0x615949],
   sparks=[0xffb236,0xffe79b,0xfff4da,0xffc753],soil=[0x91653d,0xaa8257,0xd4b780],
   leaves=[0x759533,0x9db340,0x476828,0xb8b953],sand=[0xf6d397,0xcc9a56,0xe1b777];
- let serial=0;
+ let serial=0,lastClatter=-10,collisionIndex=null;
  function ripple(x,y,z,color,range,life,ground){
   if(rings.length>=8)rings.shift();
   rings.push({x,y,z,color,range,life,ground,age:0})
@@ -93,6 +93,11 @@ const fragments3=(()=>{
  }
  function physics(p,dt){
   if(p.rest)return;
+  if(p.floating){
+   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=-3.9+.22*Math.sin(p.age*5+p.x);p.vx*=Math.exp(-dt*1.5);p.vy+=dt*(5-p.vy);
+   if(!wet(p.x,p.y)){p.floating=false;p.z=groundZ(p.x,p.y)+p.r;p.rest=true}
+   return
+  }
   const air=p.type==='dust'||p.type==='fire'||p.type==='smoke'||p.type==='flash';
   const drag=Math.exp(-dt*(air?1.44:p.type==='leaf'?3:p.type==='spark'?1.6:.26));
   if(air){
@@ -100,7 +105,15 @@ const fragments3=(()=>{
    p.vz+=dt*(p.type==='smoke'?20:7)
   }else p.vz-=dt*(p.type==='leaf'?.54:1)*gravity;
   p.vx*=drag;p.vy*=drag;p.vz*=drag;
-  p.x+=dt*p.vx;p.y+=dt*p.vy;p.z+=dt*p.vz;
+  const old=[p.x,p.y,p.z],next=[p.x+dt*p.vx,p.y+dt*p.vy,p.z+dt*p.vz];
+  const solid=p.type==='beam'||p.type==='stone'||p.type==='chip';
+  const hit=solid&&collisionIndex?physics14.trace(collisionIndex,old,next,Math.min(p.r*1.1,4),q=>!q.low,groundZ):null;
+  if(hit){
+   const t=Math.max(0,hit.t-.005),n=hit.normal,v=p.vx*n[0]+p.vy*n[1]+p.vz*n[2],e=p.type==='stone'?.42:.25;
+   p.x=old[0]+(next[0]-old[0])*t+n[0]*.035;p.y=old[1]+(next[1]-old[1])*t+n[1]*.035;p.z=old[2]+(next[2]-old[2])*t+n[2]*.035;
+   if(v<0){p.vx=(p.vx-v*n[0]*(1+e))*.78;p.vy=(p.vy-v*n[1]*(1+e))*.78;p.vz=(p.vz-v*n[2]*(1+e))*.83;p.spin*=-.55}
+   if(Math.abs(v)>27&&typeof foley==='function'&&typeof animClock!=='undefined'&&animClock-lastClatter>.10){foley(hit.body.material==='stone'?'stone':'wood',p.x,p.y);lastClatter=animClock}
+  }else{p.x=next[0];p.y=next[1];p.z=next[2]}
   p.yaw+=p.spin*dt;
   p.pitch+=dt*p.spin*.83;
   if(air)return;
@@ -109,7 +122,7 @@ const fragments3=(()=>{
   const radius=beam?p.r+p.length*.5*Math.abs(Math.sin(p.pitch)):p.type==='coin'?p.r*.48:p.r;
   if(wet(p.x,p.y)&&z<0&&p.z-radius< -4.45){
    if(p.r>1)ripple(p.x,p.y,-4.22,0x9fcfca,p.r*4+.8,.5,false);
-   p.age=p.life;return
+   if(p.type==='beam'||p.type==='chip'){p.floating=true;p.z=-3.9;p.vz=0;p.pitch=0;p.spin*=.25;p.vx*=.24;p.vy*=.24}else p.age=p.life;return
   }
   if(p.z-radius>z)return;
   p.z=z+radius;
@@ -168,8 +181,29 @@ const fragments3=(()=>{
    a=A;b=B
   }
  }
+ // Bounded broadphase between large debris chunks. Cosmetic only: chunks
+ // can clatter, transfer momentum and wake each other, but cannot damage units.
+ function contacts(){
+  if(typeof physics14==='undefined')return;
+  const bodies=pieces.filter(p=>p.age>=0&&!p.floating&&(p.type==='beam'||p.type==='stone')).slice(-120);
+  const proxies=bodies.map((p,i)=>({x:p.x,y:p.y,w:p.r*1.3,h:p.r*1.3,p,i})),query=physics14.grid(proxies,16);
+  let budget=600;
+  for(const q of proxies)for(const o of query(q.x,q.y,q.x,q.y,10)){
+   if(o.i<=q.i||--budget<0)continue;
+   const a=q.p,b=o.p;if(a.rest&&b.rest)continue;
+   const d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),r=a.r+b.r;
+   if(d>=r||d<.0001)continue;
+   const nx=(a.x-b.x)/d,ny=(a.y-b.y)/d,nz=(a.z-b.z)/d,rv=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
+   if(rv>=0)continue;
+   const ma=1/Math.max(1,a.r**3),mb=1/Math.max(1,b.r**3),j=-1.22*rv/(ma+mb);
+   a.vx+=nx*j*ma;a.vy+=ny*j*ma;a.vz+=nz*j*ma;b.vx-=nx*j*mb;b.vy-=ny*j*mb;b.vz-=nz*j*mb;
+   a.rest=b.rest=false;a.spin+=ny*j*ma*.2;b.spin-=ny*j*mb*.2;
+   const sep=Math.min(1.5,(r-d)*.48);a.x+=nx*sep;a.y+=ny*sep;b.x-=nx*sep;b.y-=ny*sep;
+  }
+ }
  function frame(dt){
-  if(dt<0){pieces.length=rings.length=serial=0;return}
+  if(dt<0){pieces.length=rings.length=serial=0;collisionIndex=null;lastClatter=-10;return}
+  collisionIndex=typeof physics14!=='undefined'&&typeof s!=='undefined'&&s?.sites&&pieces.length?physics14.statics(s):null;
   dt=Math.min(dt,.66);
   let active=0;
   for(let p of pieces){
@@ -181,11 +215,10 @@ const fragments3=(()=>{
      const step=Math.min(left,1/60);physics(p,step);left-=step
     }
     if(p.age>=p.life)continue;
-    if(onScene(p.x,p.y,39,p.z))draw(p)
    }
    pieces[active++]=p
   }
-  pieces.length=active;active=0;
+  pieces.length=active;if(dt>0)contacts();for(const p of pieces)if(p.age>=0&&onScene(p.x,p.y,39,p.z))draw(p);active=0;
   for(let p of rings){
    p.age+=dt;if(p.age>=p.life)continue;
    if(onScene(p.x,p.y,p.range,p.z))drawRing(p);
@@ -193,7 +226,7 @@ const fragments3=(()=>{
   }
   rings.length=active;M.base()
  }
- return {emit,frame}
+ return {emit,frame,count:()=>pieces.length}
 })();
 function emit3D(kind,x,y,z,energy=1){fragments3.emit(kind,x,y,z,energy)}
 function debris3D(dt){fragments3.frame(dt)}
