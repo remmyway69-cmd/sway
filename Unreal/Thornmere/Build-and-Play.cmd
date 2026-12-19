@@ -20,9 +20,10 @@ if not exist "%~dp0Art\Native\ThornmereNativeAssets.zip" if not exist "%~dp0Art\
     call "%~dp0Build-Native-Art.cmd"
     if errorlevel 1 goto assetfailed
 )
-echo Importing original native assets and creating materials. First launch may take several minutes.
+echo Importing assets in the full Unreal Editor with rendering enabled. First launch may take several minutes.
+echo The editor may open and close automatically while materials and LODs are created.
 if exist "%~dp0Saved\NativeAssets.ready" del "%~dp0Saved\NativeAssets.ready"
-"%UE%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "%~dp0Thornmere.uproject" -run=pythonscript -script="%~dp0Editor\ImportNativeAssets.py" -unattended -nop4 -nosplash -NullRHI -log > "%~dp0Thornmere-import.log" 2>&1
+"%UE%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "%~dp0Thornmere.uproject" -ExecutePythonScript="%~dp0Editor\ImportNativeAssets.py" -unattended -nop4 -nosplash -log > "%~dp0Thornmere-import.log" 2>&1
 if errorlevel 1 goto importfailed
 if not exist "%~dp0Saved\NativeAssets.ready" goto importfailed
 :launch
