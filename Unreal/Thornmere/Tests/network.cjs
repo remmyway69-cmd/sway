@@ -7,10 +7,10 @@ const n=require('../Content/Valley/multiplayer.js');
  const id='ab'.repeat(12),sdp='v=0\r\n'+('a=fingerprint:sha-256 AB:CD:EF\r\n'+'a=candidate:1 1 udp 123 127.0.0.1 55677 typ host\r\n').repeat(26);
  for(const type of ['offer','answer']){
   const token=await n.netEncode(type,id,sdp);assert(token.length<2000);
-  assert.deepEqual(await n.netDecode('https://example.test/game?v=14#join='+token,type),{v:14,type,id,sdp,mode:'coop'});
+  assert.deepEqual(await n.netDecode('https://example.test/game?v=15#join='+token,type),{v:15,type,id,sdp,mode:'coop'});
   await assert.rejects(()=>n.netDecode(token,type==='offer'?'answer':'offer'));
  }
- const rival=await n.netEncode('offer',id,sdp,'duel');assert.match(rival,/^TM14P-/);assert.equal((await n.netDecode(rival,'offer','duel')).mode,'duel');await assert.rejects(()=>n.netDecode(rival,'offer','coop'));
+ const rival=await n.netEncode('offer',id,sdp,'duel');assert.match(rival,/^TM15P-/);assert.equal((await n.netDecode(rival,'offer','duel')).mode,'duel');await assert.rejects(()=>n.netDecode(rival,'offer','coop'));
  await assert.rejects(()=>n.netDecode('bad token','offer'));
  assert.throws(()=>n.netSafeParse('{"__proto__":{"bad":true}}'));
  assert.throws(()=>n.netSafeParse('{"msg":"<img src=x>"}'));

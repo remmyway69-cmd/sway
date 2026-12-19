@@ -11,6 +11,9 @@ function visitPost(g){
  if(h.z>0)return 'Land first.';
  if(h.visited.includes(o.id))return o.name+' is open for construction.';
  h.visited.push(o.id);change(g,o.reward);h.energy=100;
+ // Claims are idempotent across all co-op explorers, not tied to mutable RNG.
+ if(typeof relicAward15==='function')relicAward15(g,'post',o.id,['cave','ruin'].includes(o.kind)?2:1);
+
  let next=farPosts.filter(m=>!h.visited.includes(m.id)).sort((a,b)=>dist(h,a)-dist(h,b))[0];
  h.target=next?.id??-1;
  log(g,o.name+' · '+costs(o.reward));

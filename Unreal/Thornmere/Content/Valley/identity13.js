@@ -76,7 +76,7 @@ function mountCreator13(){
  updateCreator13()
 }
 function mainMenuHTML13(){
- return '<div class="mainMenu13"><small>Thornmere · V14</small><h2>Forge your dynasty</h2><p>Raise a settlement, command your guard and explore the Hundred Shires.</p>'+btn('Continue current game','resume',true,'primary')+btn('Create lord & army','character13',false,'primary')+btn('New campaign / Bell Siege','new',false,'primary')+btn('Play with friends','multiplayer',false,'primary')+btn('Rival Estates · PvP','duelLobby12',false,'primary')+btn('Settings & saves','menu',false,'primary')+'</div>'
+ return '<div class="mainMenu13"><small>Thornmere · V15</small><h2>Forge your dynasty</h2><p>Raise a settlement, command your guard and explore the Hundred Shires.</p>'+btn('Continue current game','resume',true,'primary')+btn('Create lord & army','character13',false,'primary')+btn('New campaign / Bell Siege','new',false,'primary')+btn('Play with friends','multiplayer',false,'primary')+btn('Rival Estates · PvP','duelLobby12',false,'primary')+btn('Settings & saves','menu',false,'primary')+'</div>'
 }
 function identityIssue13(cmd,arg){
  if(cmd==='heraldry'&&!(typeof netGuest==='function'&&netGuest())){openModal('character13');return true}

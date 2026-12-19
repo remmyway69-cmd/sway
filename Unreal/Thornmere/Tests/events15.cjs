@@ -1,0 +1,61 @@
+'use strict';
+const assert=require('node:assert/strict'),m=require('../Content/Valley/sim.js');
+const e=require('../Content/Valley/events15.js'),r=require('../Content/Valley/relics15.js');
+const {pack,unpack}=require('../Content/Valley/archive.js');
+let g=m.foundEstate14(m.startShire(0,1));
+const advance=(g,n)=>{for(let j=0;j<n;j++)e.eventsTick15(g,1)};
+assert(e.eventsValid15(g));
+assert(e.eventsSummary15(g).includes('5:00'));
+assert(e.eventsPanel15(g).includes('A hearth in the wild'));
+assert(e.eventsPanel15(g).includes('The pilgrim’s lost road'));
+assert(e.eventsPanel15(g).includes('Assemble at least')===false); // levy is a growth target; no army prerequisite
+const original=e.eventsData15(g);assert.equal(original.cycle,1);
+assert(e.eventsOrder15(g,'veteran'));assert.equal(g.events15,undefined); // stale / forged offer denied
+assert.equal(e.eventsOrder15(g,'homes'),'');
+assert(e.eventsOrder15(g,'trail'));assert.equal(g.events15.id,'homes');
+const gold=g.inv.gold;
+advance(g,12);assert.equal(g.inv.gold,gold);assert.equal(g.events15.completed,0);
+let built=false;
+outer:for(let y=1150;y<1400;y+=30)for(let x=1000;x<1600;x+=30)if(!m.build(g,'home',x,y)){built=true;break outer}
+assert(built,'writ cottage must be built at a real valid plot');
+const b=g.sites.at(-1);assert.equal(b.k,'home');assert(b.build>0);
+advance(g,1);assert.equal(g.events15.state,'active');assert.equal(g.inv.gold,gold);
+for(let i=0;i<120&&b.build;i++)m.step(g,.05);
+assert.equal(b.build,0,'real sim completed cottage');
+assert.equal(e.eventsTick15(g,1),true);
+assert.equal(g.events15.state,'complete');assert.equal(g.events15.completed,1);
+assert.equal(g.inv.gold-gold,32);assert.equal(r.relicData15(g).claimed.event,1);
+assert.equal(Object.keys(g.relics15.owned).length,1);assert(e.eventsValid15(g));
+const payout=g.inv.gold;
+advance(g,15);assert.equal(g.inv.gold,payout);assert(e.eventsOrder15(g,'homes'));
+assert.deepEqual(unpack(pack(g)),g); // complete state serializes with actual reward
+advance(g,270);assert.equal(g.events15.seconds,299);assert.equal(g.events15.cycle,1);
+assert(e.eventsTick15(g,1));assert.equal(g.events15.cycle,2);assert.equal(g.events15.state,'open');assert.equal(g.events15.seconds,0);assert(e.eventsValid15(g));
+assert(e.eventsOrder15(g,'bounty').includes('12 soldiers'));
+assert.equal(e.eventsOrder15(g,'wild'),'');
+advance(g,299);assert.equal(g.events15.state,'active');
+assert(e.eventsTick15(g,1));assert.equal(g.events15.cycle,3);assert.equal(g.events15.missed,1);assert.equal(g.events15.state,'open');
+assert.equal(r.relicData15(g).claimed.event,1);
+assert.equal(e.eventsOrder15(g,'skip'),'');assert.equal(g.events15.skipped,1);assert(e.eventsValid15(g));
+advance(g,300);
+assert.equal(g.events15.cycle,4);
+assert.equal(e.eventsOrder15(g,'trail'),'');
+g.hero={x:m.farPosts[0].x,y:m.farPosts[0].y,vx:0,vy:0,z:0,vz:0,energy:100,stride:0,visited:[m.farPosts[0].id],target:1}; // traveller has claimed its landmark
+assert(e.eventsTick15(g,1));
+assert.equal(g.events15.completed,2);assert.equal(r.relicData15(g).claimed.event,4);
+assert(e.eventsTick15(g,10000)===false);assert.equal(g.events15.seconds,2,'stalls cannot skip whole cycle');
+let old=JSON.stringify(g.events15);
+g.over='Lost';advance(g,5);assert.equal(JSON.stringify(g.events15),old);g.over='';
+assert.deepEqual(unpack(pack(g)),g);
+assert.equal(e.eventsValid15(g,{...g.events15,seconds:300}),false);
+assert.equal(e.eventsValid15(g,{...g.events15,cycle:-1}),false);
+assert.equal(e.eventsValid15(g,{...g.events15,id:'arbitrary'}),false);
+let next=m.startShire(1,1);e.eventsCarry15(g,next);r.relicCarry15(g,next);
+assert.equal(next.events15.cycle,4);assert.equal(next.events15.state,'complete');assert(e.eventsOrder15(next,'trail'));
+assert.equal(r.relicData15(next).claimed.event,4);
+advance(next,298);assert.equal(next.events15.cycle,5);
+assert.equal(e.eventsOrder15(next,'homes'),'');let next2=m.startShire(2,1);
+e.eventsCarry15(next,next2);
+assert.equal(next2.events15.state,'missed');assert.equal(next2.events15.cycle,5);assert.equal(next2.events15.missed,2);assert(e.eventsValid15(next2));assert(e.eventsOrder15(next2,'homes'));
+assert.equal(e.eventsOrder15(m.pitchedBattle(1),'homes'),'Five-minute writs are for an active settlement campaign.');
+console.log('PASS · active seconds, rotating writs, actual cottage construction, gated choices, deterministic relics, single payout per cycle, expiry, skip, stall safety, save and dynasty carry');

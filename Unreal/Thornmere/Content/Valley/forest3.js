@@ -31,7 +31,8 @@ const woodland3=(()=>{
   }
   const colors=baseColors.map((c,i)=>tone(c,.93+.14*w,birch?7:(u-.5)*10,fir?1:(v-.5)*8,pine?5:(w-.5)*10));
   const hscale=tall?1.14:fir?1.11:.96+.095*w;
-  const height=o.s*.67,spread=(pine?.214:tall?.223:.291)*(.81+.37*v)*(fir?.85:1),high=detail===2,far=typeof zoom==="number"&&(zoom<.74||(typeof view3!=="undefined"&&view3.software&&zoom<1.55));
+  const height=o.s*.67,spread=(pine?.214:tall?.223:.291)*(.81+.37*v)*(fir?.85:1),high=detail===2,far=detail<0||typeof zoom==="number"&&(zoom<.74||(typeof view3!=="undefined"&&view3.software&&zoom<1.55));
+  if(detail<0)detail=0;
   // Local X is aligned with the fall vector only when the tree is cut.
   M.base(o.x,o.y,z,fall?dir:0,height);
   const climate=typeof sky!=='undefined'&&typeof windAt==='function';
@@ -227,7 +228,24 @@ const woodland3=(()=>{
  }
  return tree
 })();
-function tree3D(o,z,detail,t,fall=0,dir=0){woodland3(o,z,detail,t,fall,dir)}
+// Very distant trees keep their real mesh and season palette, but updating
+// wind at a staggered four Hz is less costly than rebuilding each branch
+// every display frame. Near foliage and all falling trees stay continuous.
+const treeMeshes15=new Map();let treeMeshBytes15=0;
+function tree3D(o,z,detail,t,fall=0,dir=0){
+ if(detail>1||fall||typeof view3==='undefined'||!view3.directLighting15)return woodland3(o,z,detail,t,fall,dir);
+ const clock=typeof sky!=='undefined'?sky.t:t,rate=detail<0?4:detail===0?8:12,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
+ let entry=treeMeshes15.get(o);
+ if(!entry||entry.q!==season(s)||entry.clock!==phase||entry.z!==z||entry.detail!==detail){
+  const mesh=M.template15(()=>woodland3(o,z,detail,t,0,dir));
+  if(entry){treeMeshBytes15-=entry.mesh.byteLength;treeMeshes15.delete(o)}
+  while(treeMeshes15.size&&(treeMeshBytes15+mesh.byteLength>24*1024*1024||treeMeshes15.size>=2500)){
+   const victim=treeMeshes15.keys().next().value;treeMeshBytes15-=treeMeshes15.get(victim).mesh.byteLength;treeMeshes15.delete(victim)
+  }
+  entry={q:season(s),z,clock:phase,detail,mesh};treeMeshes15.set(o,entry);treeMeshBytes15+=mesh.byteLength
+ }
+ M.append15(entry.mesh)
+}
 
 // The deck meets the approach roads at Z=2. Four stone vaults below carry
 // the roadway over the water, and leave a clear 36-pace lane for traffic.

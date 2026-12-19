@@ -88,7 +88,7 @@ const physics14=(()=>{
   p.x=x;p.y=y;return blocked
  }
  const floor=(x,y)=>typeof groundZ==='function'?groundZ(x,y):0;
- const height=b=>({hall:92,towncentre:84,shrine:86,tower:86,mill:70,barracks:50,home:48,store:46,forge:37,market:25,wood:19,farm:7,pit:9,well:16,inn:60,workshop:40}[b.k]||42)*(b.lv>1?1.11:1);
+ const height=b=>b.k==='towncentre'?(b.lv===3?135:b.lv===2?94:84):({hall:92,towncentre:84,shrine:86,tower:86,mill:70,barracks:50,home:48,store:46,forge:37,market:25,wood:19,farm:7,pit:9,well:16,inn:60,workshop:40}[b.k]||42)*(b.lv>1?1.11:1);
  function statics(g){
   const sites=g.sites||[],forts=g.forts||[],key=sites.map(b=>[b.id,b.x,b.y,b.k,b.lv,b.rot||0,b.breaking>0&&b.breaking<1,!!b.build]).join(';')+'|'+forts.map(b=>[b.id,b.x,b.y,b.cross,b.yaw14,!!b.open,!!b.build,b.hp>0]).join(';')+'|'+(g.hall===0);
   const old=geometry.get(sites);if(old?.key===key)return old.query;

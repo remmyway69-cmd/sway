@@ -1,7 +1,7 @@
 'use strict';
 // Orthographic camera, one metre-based model space, one Z-buffer. The software
 // path consumes the same world triangles as WebGL, including on embedded hosts.
-const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
+const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,directLighting15:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
 function orient(){
  let v=view3;v.sin=Math.sin(v.yaw);v.cos=Math.cos(v.yaw);v.up=Math.sin(v.pitch);v.back=Math.cos(v.pitch);
  v.z=groundZ(cam.x,cam.y);if(v.street)streetCamera13();else if(v.vista)vistaCamera13()
@@ -89,7 +89,14 @@ function onScene(x,y,r=100,z=undefined){
   const v=view3,dx=x-v.eye[0],dy=y-v.eye[1];
   if(Math.hypot(dx,dy)>streetRange13()+r)return false;
   const depth=-(dx*v.sin+dy*v.cos),lat=dx*v.cos-dy*v.sin;
-  return depth> -r-100&&Math.abs(lat)<Math.max(0,depth)*sx/(2*v.focal)+r*1.6+100
+  if(depth< -r-100||Math.abs(lat)>Math.max(0,depth)*sx/(2*v.focal)+r*1.6+100)return false;
+  if(z!==undefined){
+   // A conservative bounding sphere in camera space. Cull expensive meshes
+   // fully above/below the frustum (most notably sky-side terrain at street level).
+   const dz=z-v.eye[2],d=depth*v.back-dz*v.up,vertical=-depth*v.up-dz*v.back;
+   if(d< -r-70||Math.abs(vertical)>Math.max(0,d)*sy/(2*v.focal)+r*1.7+90)return false
+  }
+  return true
  }
  const v=view3,dx=x-cam.x,dy=y-cam.y;
  if(Math.abs(dx*v.cos-dy*v.sin)>sx*.5/zoom+r)return false;
@@ -109,6 +116,12 @@ const M=(()=>{
  function vertex(x,y,z,c){buf[len++]=x;buf[len++]=y;buf[len++]=z;colors[len++]=c}
  function tri(ax,ay,az,bx,by,bz,cx,cy,cz,color,material=0){
   if(len+12>=buf.length){let bigger=new Float32Array(buf.length*2);bigger.set(buf);buf=bigger;colors=new Uint32Array(buf.buffer)}
+  if(view3.directLighting15){
+   // GPU calculates true fragment normals from screen derivatives. Do not
+   // relight every CPU-generated triangle a second time before uploading.
+   const c=((color>>>16)&255)|(color&0xff00)|((color&255)<<16)|(material<<24);
+   vertex(ax,ay,az,c);vertex(bx,by,bz,c);vertex(cx,cy,cz,c);return
+  }
   let u=bx-ax,v=by-ay,w=bz-az,d=cx-ax,e=cy-ay,f=cz-az;
   let nx=v*f-w*e,ny=w*d-u*f,nz=u*e-v*d;
   let inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+.00000001);
@@ -157,7 +170,25 @@ const M=(()=>{
    a=p;b=q
   }
  }
- return {base,box,rod,gem,face,tri,begin(){base();len=0},data:()=>buf.subarray(0,len),count:()=>len/12}
+ // Capture an immutable, local-space, raw-color template once and return
+ // to the previous stream end. The live model stream remains a single draw.
+ function template15(draw){
+  const start=len;draw();const src=buf.slice(start,len);len=start;return src
+ }
+ function append15(src){
+  const need=len+src.length;
+  if(need>buf.length){const bigger=new Float32Array(Math.max(need*2,buf.length*2));bigger.set(buf.subarray(0,len));buf=bigger;colors=new Uint32Array(buf.buffer)}
+  buf.set(src,len);len=need
+ }
+ function instance15(src,x,y,z,yaw,scale){
+  const need=len+src.length;
+  if(need>buf.length){const bigger=new Float32Array(Math.max(need*2,buf.length*2));bigger.set(buf.subarray(0,len));buf=bigger;colors=new Uint32Array(buf.buffer)}
+  const C=Math.cos(yaw)*scale,S=Math.sin(yaw)*scale,ink=new Uint32Array(src.buffer,src.byteOffset,src.length);
+  for(let i=0;i<src.length;i+=4){
+   const a=src[i],b=src[i+1];buf[len++]=x+a*C-b*S;buf[len++]=y+a*S+b*C;buf[len++]=z+src[i+2]*scale;colors[len++]=ink[i+3]
+  }
+ }
+ return {base,box,rod,gem,face,tri,template15,instance15,append15,begin(){base();len=0},data:()=>buf.subarray(0,len),count:()=>len/12}
 })();
 
 // Material byte: 0 mesh, 1 terrain, 2 emissive, 3 water, 4 foliage, 5 bark, 6 grass,
@@ -379,8 +410,14 @@ function gpuRenderer(surface){
     rough=.82-.25*wetness;
    }
    // Bump perturbation for exposed micro-relief at near camera distances.
-   vec2 bump=vec2(noise2(uv*.9+vec2(.14,0.))-noise2(uv*.9),noise2(uv*.9+vec2(0.,.14))-noise2(uv*.9));
-   normal=normalize(normal+vec3(bump*.32*microMask,0.));
+   if(microMask>.015){
+    float height=noise2(uv*.9);
+    vec2 bump=vec2(noise2(uv*.9+vec2(.14,0.))-height,noise2(uv*.9+vec2(0.,.14))-height);
+    vec3 tangent=abs(normal.z)>.83?vec3(1.,0.,0.):abs(normal.x)>abs(normal.y)?vec3(0.,1.,0.):vec3(1.,0.,0.);
+    vec3 bitangent=abs(normal.z)>.83?vec3(0.,1.,0.):vec3(0.,0.,1.);
+    float relief=material==11.?1.12:material==13.?1.3:.82;
+    normal=normalize(normal+(tangent*bump.x+bitangent*bump.y)*relief*microMask);
+   }
    rgb*=1.-wetness*.12;
   }else if(material==0.){
    // Subtle general mesh patina. Do not wash flat-dyed geometry with high
@@ -392,21 +429,28 @@ function gpuRenderer(surface){
   if(material!=2.){
    float lit=shadowFactor();
    float diffuse=max(0.,dot(normal,light));
-   float skyAccess=.86+.14*max(normal.z,0.);
-   vec3 ambient=vec3(.48,.59,.71)*skyAccess;
-   rgb*=mix(mix(vec3(1.),ambient,shadowPower),vec3(1.),lit);
+   float skyAccess=.69+.31*max(normal.z,0.);
+   // Evaluate illumination in approximate linear light, then convert back
+   // to display RGB. Cool hemispherical bounce plus warm directional sun
+   // gives exposed masonry depth rather than multiplying a baked grey tint.
+   vec3 ambient=vec3(.255,.325,.43)*skyAccess;
+   vec3 direct=vec3(1.,.925,.785)*(.28+diffuse*.55)*mix(1.,lit,shadowPower);
+   vec3 lightEnergy=ambient+direct*shadowPower;
+   // Preserve ambient night readability while keeping specular energy low.
+   lightEnergy+=vec3(.16)*(1.-shadowPower);
    vec3 halfway=normalize(eye+light);
-   float highlight=pow(max(0.,dot(normal,halfway)),mix(58.,9.,rough));
-   rgb+=vec3(1.,.88,.69)*highlight*specular*diffuse*lit*shadowPower;
+   float highlight=pow(max(0.,dot(normal,halfway)),mix(60.,10.,rough));
+   vec3 linear=max(vec3(0.),rgb*rgb)*lightEnergy;
+   linear+=vec3(1.,.91,.76)*highlight*specular*diffuse*lit*shadowPower;
    // Thin leaves transmit a little warm light at oblique/backlit angles.
-   rgb+=rgb*vec3(.93,1.04,.32)*translucent*(1.-diffuse)*lit*shadowPower;
-   rgb*=daylight;
+   linear+=rgb*rgb*vec3(.93,1.04,.32)*translucent*(1.-diffuse)*lit*shadowPower;
+   rgb=sqrt(max(vec3(0.),linear))*daylight;
    if(material==0.)rgb*=1.-.11*wetness;
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
   rgb=rgb*vec3(1.02,1.,.96)+.010*(grain-.5);
-  float haze=street.w>.5?clamp(1.-exp(-length(pos-street.xyz)*(.00016+.00038*mist)),0.,.78):clamp((.14-.12*distanceY)*mist,0.,.62);
-  rgb=mix(rgb,vec3(.77,.84,.85),haze);
+  float haze=street.w>.5?clamp(1.-exp(-length(pos-street.xyz)*(.000095+.00029*mist)),0.,.78):clamp((.14-.12*distanceY)*mist,0.,.62);
+  rgb=mix(rgb,vec3(.73,.80,.83)*(.75+.25*daylight),haze);
   result=vec4(clamp(rgb,0.,1.),1.);
  }`);
  gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -435,7 +479,7 @@ function gpuRenderer(surface){
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
  const map=gl.createTexture(),depth=gl.createTexture(),fb=gl.createFramebuffer();
  const cap=gl.getParameter(gl.MAX_TEXTURE_SIZE),rb=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
- const S=Math.min(2048,cap);
+ let S=Math.min(2048,cap);
  function tex(t,filter){
   gl.bindTexture(gl.TEXTURE_2D,t);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -451,9 +495,22 @@ function gpuRenderer(surface){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  gl.uniform1i(uniform('depthMap'),1);gl.uniform1i(uniform('earth'),0);
  tex(map,gl.LINEAR);
- let last=-1,fit=null;
+ const mobile=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches;
+ const profile=typeof location!=='undefined'?new URLSearchParams(location.search).get('quality'):null;
+ const fullQuality=profile==='high',lowQuality=profile==='performance',limitQuality=lowQuality?.76:mobile?.86:1;
+ let last=-1,fit=null,quality=fullQuality?1:lowQuality?.70:mobile?.72:1,lastFrame=0,slow=0,fast=0,bufferIndex=0;
+ const slots=[{vbo,allocated:0},{vbo:gl.createBuffer(),allocated:0}];
+ view3.directLighting15=true;
  return function render(data,land,version){
-  const size=renderSize(Math.min(1,rb/Math.max(canvas.width,canvas.height)));
+  const stamp=performance.now(),interval=lastFrame?stamp-lastFrame:16.7;lastFrame=stamp;
+  // Native HD is preferred; sustained slow frame delivery chooses a stable
+  // lower render target, leaving the HUD sharp at its original resolution.
+  // Sampled over many frames so a single build or tab-switch can't trigger it.
+  if(!fullQuality&&interval>37&&interval<600){slow++;fast=0;if(slow>=28&&quality>.58){quality=Math.max(.58,quality*.86);slow=0}}
+  else if(!fullQuality&&interval<21){fast++;slow=0;if(fast>=180&&quality<limitQuality){quality=Math.min(limitQuality,quality/.86);fast=0}}
+  else {slow=Math.max(0,slow-1);fast=0}
+  view3.renderScale15=quality;
+  const size=renderSize(Math.min(quality,rb/Math.max(canvas.width,canvas.height)));
   if(surface.width!==size.w||surface.height!==size.h){surface.width=size.w;surface.height=size.h}
   view3.renderWidth=gl.drawingBufferWidth;view3.renderHeight=gl.drawingBufferHeight;
   const v=view3;
@@ -470,7 +527,16 @@ function gpuRenderer(surface){
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);gl.generateMipmap(gl.TEXTURE_2D);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);last=version
   }
-  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
+  // Alternate between two streaming buffers so CPU uploads don't wait
+  // on the most recently submitted draw using that same memory.
+  const slot=slots[bufferIndex=1-bufferIndex];
+  gl.bindBuffer(gl.ARRAY_BUFFER,slot.vbo);
+  gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
+  if(data.byteLength>slot.allocated){
+   slot.allocated=Math.max(1<<20,2**Math.ceil(Math.log2(Math.max(1,data.byteLength))));
+   gl.bufferData(gl.ARRAY_BUFFER,slot.allocated,gl.STREAM_DRAW)
+  }
+  if(data.byteLength)gl.bufferSubData(gl.ARRAY_BUFFER,0,data);
   gl.uniform4f(loc.camera,v.cos,-v.sin,v.up,v.back);
   gl.uniform3f(loc.center,cam.x,cam.y,v.z);
   gl.uniform2f(loc.scale,2*zoom/sx,2*zoom/sy);
@@ -484,10 +550,16 @@ function gpuRenderer(surface){
   gl.uniform1f(loc.shadowPower,shadowStrength());
   gl.uniform2f(loc.sunLean,...sun);
   gl.uniform3f(loc.daylight,...lightTint());
-  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
+  const wantedShadow=Math.min(cap,!fullQuality&&(quality<.74||mobile)?1024:2048);
+  if(wantedShadow!==S){
+   S=wantedShadow;gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,S,S,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+  }
+  gl.bindTexture(gl.TEXTURE_2D,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(shadowProgram);gl.uniform3f(shadowCenter,cam.x,cam.y,v.z);gl.uniform1f(shadowSpan,shadowExtent());gl.uniform2f(shadowLean,...sun);
-  gl.drawArrays(gl.TRIANGLES,0,data.length/4);
+  const first=Math.min(data.length/4,view3.shadowFirst15||0);
+  gl.drawArrays(gl.TRIANGLES,first,data.length/4-first);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,depth);
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(.52,.62,.61,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(program);gl.drawArrays(gl.TRIANGLES,0,data.length/4)
@@ -679,6 +751,6 @@ function initRenderer(){
  let make=()=>{const node=document.createElement('canvas');node.id='landscape3D';node.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';canvas.before(node);return node};
  let surface=make();
  try{render3=gpuRenderer(surface)}catch(e){console.warn('Graphics fallback',e)}
- if(!render3){surface.remove();surface=make();render3=softRenderer(surface);view3.software=true}
- else surface.addEventListener('webglcontextlost',e=>{e.preventDefault();surface.remove();render3=softRenderer(make());view3.software=true})
+ if(!render3){surface.remove();surface=make();render3=softRenderer(surface);view3.software=true;view3.directLighting15=false}
+ else surface.addEventListener('webglcontextlost',e=>{e.preventDefault();surface.remove();render3=softRenderer(make());view3.software=true;view3.directLighting15=false})
 }

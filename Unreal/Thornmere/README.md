@@ -1,6 +1,19 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=14&menu=1) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=14) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=14) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=14)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15&menu=1) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=15) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=15) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15)
+
+## V15 · The Crown and the Reliquary
+
+- **Herald’s writs:** an immediately available rotating board, then fresh choices every five minutes of unpaused *active play*. Choose one of three commissions, complete new objectives in settlement building, exploration, hunting/fishing, recruitment, or raider campaigns and receive supplies and a rarity-tiered relic. No unattended/offline earnings or entry fees. Pause stops the countdown; inherited relics and the bell cycle survive new shires.
+- **War Reliquary:** open Muster → War reliquary. Fifteen original artifacts across Uncommon, Rare, Epic and Legendary classes. Equip a battle standard, ward and march seal for actual army attack, defence and movement modifiers. Relics are earned from victories, camps, landmarks, completed commissions and caches; duplicate loot and fragments can restore artifacts at a staffed smithy using crowns and iron. Equipped relics persist through a dynasty. No real-money purchases.
+- **Treasury:** Stores → Treasury. Order bulk supply caravans, sponsor households, buy emergency provisions, pay troops, repair the hall, fund public relief, and invest in caravan, migration and drill infrastructure. Paid shipments await available storage; actions validate costs and cooldowns.
+- **Growth:** upgrade each of four town centres to a borough (Tier II) and citadel (Tier III). Final regional seats each support 15 companies of 36 soldiers (540 each; 2,160 across four) plus the high hall's companies. Each fully upgraded centre provides 108 beds and 180 additional storage per resource when staffed. Housing and food are still required. Muster allows atomic batches of 1, 3 or 5 companies. Existing 24-soldier companies and saves remain valid.
+- **Original 3D models:** fitted helmet and human proportions, rounded anatomical meshes, articulated garment hems, layered armour, shutters, individual masonry/roof details, timber joinery and modeled trade goods. Detailed meshes are restricted to close camera distances while far armies use animated simplified 3D rigs. These procedural assets are not scan-quality or a finished AAA art library.
+- **Performance:** crowd LOD, cached meshes, adaptive render resolution, vegetation LOD and budgeted worker pathfinding. Desktop starts at 1080p or better where supported; adaptive mode may lower internal resolution to avoid severe lag. Hardware FPS and mobile-device validation remain pending.
+- **Multiplayer:** updated versioned invitations TM15C- and TM15P- require both peers on V15. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
+- **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
+
+[**Co-op V15**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15&online=coop) · [**PvP V15**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15&online=pvp)
 
 ## V14 · Foundations and Frontiers
 
@@ -28,7 +41,7 @@ This is private, direct WebRTC co-op, not a dedicated server or Discord bot. No 
 - **Architecture:** original half-timber facades, masonry plinths, braces, shutters, roof tiles, atmospheric sky and terrain materials. Procedural 3D assets are stylized rather than photographic scans.
 - **Construction:** select a building, press Z to rotate in 90° increments, and click to place. Press L to toggle multi-plot mode, then drag to preview up to 4×4 buildings. All plots must pass overlap, terrain, worker and resource checks before the entire batch is placed. Roads and fortification runs retain their drag tools.
 - **Identity:** click the army crest/title to open the main menu or press Y to create a lord and shared army. Choose name, motto, outfit, skin and hair, crest, and two colors. The character preview uses the actual 3D mesh; colors and crest also appear on troops and banners. Identity is stored locally and carried into campaign saves. Only the co-op host may set the shared army identity.
-- **Co-op safety:** new guests default to Adventurer permissions (personal lord only). Hosts may grant Builder, Commander, or Steward rights individually. Destructive shared orders remain host-only; host validates commands, applies per-peer order quotas and flood limits and can remove guests. This is defense in depth, not an anti-cheat guarantee: the host can modify the browser code/local save, and no independent authoritative server or relay is bundled. Both friends should use the current V14 release.
+- **Co-op safety:** new guests default to Adventurer permissions (personal lord only). Hosts may grant Builder, Commander, or Steward rights individually. Destructive shared orders remain host-only; host validates commands, applies per-peer order quotas and flood limits and can remove guests. This is defense in depth, not an anti-cheat guarantee: the host can modify the browser code/local save, and no independent authoritative server or relay is bundled. Both friends should use the current V15 release.
 - **Physics roadmap:** [Simulation architecture and performance targets](PHYSICS.md).
 
 ## V12 · Living Kingdom
@@ -46,7 +59,7 @@ This is private, direct WebRTC co-op, not a dedicated server or Discord bot. No 
 
 Click **Co-op** for the shared 3D campaign, or **PvP** for the independent Rival Estates turn-based challenge. The two lobbies use incompatible invitations intentionally. A co-op room shares the campaign, while Rival Estates is a separate two-seat seasonal-strategy match with individual treasuries, three orders per season, construction, upgrades, trade, espionage, recruitment and staged raids/sieges. It does not change a campaign save. Rival Estates uses a strategy interface; it is not a separate free-roaming 3D multiplayer world.
 
-For online sessions, generate the invite, send it privately in Discord, have your friend Join and send you their answer code, then paste the answer and click Connect friend. Both must keep the page open. Use the same current V14 release on both ends. Direct WebRTC can fail behind strict NAT/firewalls; a relay service is not bundled. Use Practice vs AI offline if a direct connection is unavailable.
+For online sessions, generate the invite, send it privately in Discord, have your friend Join and send you their answer code, then paste the answer and click Connect friend. Both must keep the page open. Use the same current V15 release on both ends. Direct WebRTC can fail behind strict NAT/firewalls; a relay service is not bundled. Use Practice vs AI offline if a direct connection is unavailable.
 
 
 ## Real-world sky

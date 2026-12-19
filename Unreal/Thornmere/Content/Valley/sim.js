@@ -111,7 +111,7 @@ function foundingArrival14(g){
  const f=g.founding14;if(!f||g.day<f.nextDay)return;
  const reason=foundingCondition14(g);
  if(reason){f.nextDay=g.day+1;if(g.day%3===1)log(g,'Settlers waiting: '+reason+'.');return}
- const n=Math.min(2,beds(g)-g.pop);if(n<=0)return;
+ const n=Math.min(town12?.townCentreArrivals15?.(g)??(typeof townCentreArrivals15==='function'?townCentreArrivals15(g):2),beds(g)-g.pop);if(n<=0)return;
  g.pop+=n;f.arrived+=n;f.nextDay=g.day+3;log(g,n+' settlers arrived · '+beds(g)+' beds available in the fief.');assign(g)
 }
 function validFounding14(g){const f=g.founding14;return f===undefined||f&&Number.isSafeInteger(f.nextDay)&&f.nextDay>=1&&f.nextDay<=g.day+3&&Number.isSafeInteger(f.arrived)&&f.arrived>=0&&f.arrived<=100000}
@@ -272,11 +272,12 @@ function daily(s){
  s.mood=clamp(s.mood-dissent*2+([2,0,-4][s.tax]+[-3,0,2][s.ration]+Math.min(6,active(s,'shrine')*2)+Math.min(3,cleanWater)+Math.min(6,inns*2)+(bad?0:1)-(hungry?13:0)-(cold?8:0)-(crowd?7:0)-(v.gold===0?4:0)),0,100);
  if(bad||s.mood<30){s.pop=Math.max(0,s.pop-2);log(s,(hungry?'Hunger':cold?'Lack of fuel':crowd?'Overcrowding':'Unrest')+' drove two villagers away.')}
  else if(s.founding14)foundingArrival14(s);
- else if(s.mood>=60&&s.pop<beds(s)&&s.day%2===0){s.pop+=Math.min(3,beds(s)-s.pop);log(s,'New tenants moved into the valley.')}
+ else if(s.mood>=60&&s.pop<beds(s)&&s.day%2===0){s.pop+=Math.min(Math.max(3,town12?.townCentreArrivals15?.(s)??(typeof townCentreArrivals15==='function'?townCentreArrivals15(s):3)),beds(s)-s.pop);log(s,'New tenants moved into the valley.')}
  if(!s.battle&&s.day%6===1&&s.pet<0)s.pet=s.decree%petitions.length;
  if(s.realm)realmDay(s);else if(s.level>0&&foundingRaid14(s)&&s.day%([0,12,8][s.level])===0)raid(s);
  if(s.pop<6||!s.mood)s.over='The last households abandoned Thornmere.';
  if(typeof progressDawn12==='function')progressDawn12(s);
+ if(typeof economyDawn15==='function')economyDawn15(s);
  assign(s);for(let k in v)s.delta[k]=v[k]-before[k];check(s);if(s.realm)assize(s)
 }
 function check(s){
@@ -287,13 +288,14 @@ function check(s){
 function company(s,type,x,y,n,red){
  return {id:++s.serial,type,n,max:n,red,x,y,to:null,hp:0,grit:100,cool:0,stance:red?'Advance':'Guard',flash:0,angle:red?Math.PI:0,shape:'Ranks'}
 }
-function muster(s,type,id=0){
- if(id){const fn=town12?.townCentreMuster12||(typeof townCentreMuster12==='function'?townCentreMuster12:null);return fn?fn(s,type,id,{company,rand,assign,change,spare,log,validSpawn:(g,p,b)=>p.y>borderland.bottom-30||p.y<borderland.top+30||p.x<borderland.left+30||p.x>borderland.right-30||wet(p.x,p.y)||g.sites.some(q=>q!==b&&dist(q,p)<55)?{x:b.x,y:b.y}:p}):'Town centre unavailable.'}
+function muster(s,type,id=0,count=1){
+ if(![1,3,5].includes(count))return 'Choose 1, 3 or 5 companies.';
+ if(id){const fn=town12?.townCentreMuster12||(typeof townCentreMuster12==='function'?townCentreMuster12:null);return fn?fn(s,type,id,{company,rand,assign,change,spare,log,validSpawn:(g,p,b)=>p.y>borderland.bottom-30||p.y<borderland.top+30||p.x<borderland.left+30||p.x>borderland.right-30||wet(p.x,p.y)||g.sites.some(q=>q!==b&&dist(q,p)<55)?{x:b.x,y:b.y}:p},count):'Town centre unavailable.'}
  if(!['Pikes','Bows','Axes'].includes(type))return 'Invalid company type.';
- if(s.army.filter(a=>!a.centre).length>=Math.min(8,2+active(s,'barracks')*2))return 'Staff a garrison for more companies';
+ if(s.army.filter(a=>!a.centre).length+count>Math.min(8,2+active(s,'barracks')*2))return 'Staff a garrison for more companies';
  if(type==='Bows'&&!active(s,'barracks'))return 'Archers need a staffed garrison';
- const c={gear:15,gold:25,food:8};if(!can(s,c))return 'Need '+costs(c);if(spare(s)<3)return 'Free 3 workers';
- change(s,c,-1);s.army.push(company(s,type,1500+rand(s)*230,945+rand(s)*160,15,false));assign(s);log(s,type+' mustered at the hall.');return ''
+ const c={gear:15*count,gold:25*count,food:8*count};if(!can(s,c))return 'Need '+costs(c);if(spare(s)<3*count)return 'Free '+3*count+' workers';
+ change(s,c,-1);for(let i=0;i<count;i++)s.army.push(company(s,type,1500+rand(s)*230,945+rand(s)*160,15,false));assign(s);log(s,count+' '+type+' '+(count===1?'company':'companies')+' mustered at the hall.');return ''
 }
 // The Bell Siege. All placements, raids, fuses and repairs live in the save.
 const works={
@@ -542,6 +544,7 @@ function salvage(s,b){
 }
 function combat(s,dt,fx){
  let prior=s.camps?s.foes.filter(a=>a.campRaid===undefined).length:s.foes.length;const hit=(a,b,damage,meta)=>{
+ if(typeof relicDamage15==='function')damage=relicDamage15(s,a,b,damage,meta);
  b.hp+=damage;b.flash=.21;b.grit=Math.max(0,b.grit-damage*.21);
  let n=Math.min(b.n,Math.floor(b.hp/12));b.n-=n;b.hp-=n*12;
  if(!b.red)s.loss+=n;
@@ -605,7 +608,7 @@ function combat(s,dt,fx){
   a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
  }
  let move=a.to||(escort&&a.grit>=21?(foe&&dist(a,foe)<=range?null:escort.move):null)||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
- if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1),query);
+ if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(escort&&a.grit>=21?escort.pace:ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1)*(typeof roadSpeed12==='function'?roadSpeed12(s,a.x,a.y):1)*(typeof relicPace15==='function'?relicPace15(s,a):1),query);
  else if(a.to)a.to=null;
  if(foe&&dist(a,foe)<=range&&a.cool<=0){
  const flank=Math.cos(foe.angle-Math.atan2(a.y-foe.y,a.x-foe.x))<-.25;
@@ -627,7 +630,7 @@ function combat(s,dt,fx){
  }
  s.army=s.army.filter(u=>u.n);s.foes=s.foes.filter(u=>u.n);
  if(s.battle&&prior&&!s.foes.length&&!s.over){s.victory=true;s.seen=false;s.awards.push('The Bell Siege')}
- if(prior&&!s.foes.some(a=>a.campRaid===undefined)){s.won++;change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
+ if(prior&&!s.foes.some(a=>a.campRaid===undefined)){s.won++;if(typeof relicAward15==='function')relicAward15(s,'raid',s.won,Math.min(3,1+Math.floor(s.won/3)));change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
 }
 function step(s,dt,fx=()=>{}){
  if(s.over||s.realm?.ready||s.battle&&s.victory)return;
@@ -819,7 +822,7 @@ function assize(s){
 }
 function nextYear(s){
  let r=s.realm;if(!r?.ready||r.finished)return s;
- if(r.seals===YEARS){const g=startShire(r.i+1,s.level,r);return s.founding14?foundEstate14(g):g}
+ if(r.seals===YEARS){const g=startShire(r.i+1,s.level,r);if(s.founding14)foundEstate14(g);if(typeof relicCarry15==='function')relicCarry15(s,g);if(typeof eventsCarry15==='function')eventsCarry15(s,g);return g}
  openYear(s);return s
 }
 function realmDay(s){
@@ -1043,7 +1046,7 @@ function releaseCamp(s,c){
 }
 function winCamp(s,c,troops,fx){
  c.state='captured';c.scouted=true;c.remaining=0;c.hold=0;c.capturedDay=s.day;
- change(s,c.reward);s.campWins=(s.campWins||0)+1;s.mood=Math.min(100,s.mood+2);
+ change(s,c.reward);if(typeof relicAward15==='function')relicAward15(s,'camp',c.id,c.tier);s.campWins=(s.campWins||0)+1;s.mood=Math.min(100,s.mood+2);
  for(let a of troops){
   delete a.raidCamp;a.grit=100;a.veteran=Math.min(3,(a.veteran||0)+1);
   if(dist(a,c)<220){a.to=null;a.stance='Guard'}

@@ -46,15 +46,15 @@ assert.equal(room.mode,'duel');assert.equal(ctx.paused,true);assert.equal(packet
 const send=m=>{ctx.message=m;vm.runInContext('duelReceiveHost12(room,p,message)',ctx)};
 send({t:'duel-order',seq:1,round:1,action:'build',key:'woods'});assert.equal(room.match.players[1].build.woods,1);
 send({t:'hello',v:11,name:'Invalid'});assert.equal(p.named,undefined);
-send({t:'hello',v:14,mode:'duel',name:'<Friend>'});assert.equal(p.name,'Friend');assert.equal(room.duelConnected,true);assert.equal(packets.at(-1).view.side,1);assert.equal(packets.at(-1).view.rival.spy,null);
-send({t:'hello',v:14,mode:'duel',name:'Impostor'});assert.equal(p.name,'Friend');
+send({t:'hello',v:15,mode:'duel',name:'<Friend>'});assert.equal(p.name,'Friend');assert.equal(room.duelConnected,true);assert.equal(packets.at(-1).view.side,1);assert.equal(packets.at(-1).view.rival.spy,null);
+send({t:'hello',v:15,mode:'duel',name:'Impostor'});assert.equal(p.name,'Friend');
 send({t:'duel-order',seq:2,round:2,action:'build',key:'woods'});assert.equal(room.match.players[1].build.woods,1);
 send({t:'duel-order',seq:3,round:1,action:'build',key:'woods'});assert.equal(room.match.players[1].build.woods,2);assert.equal(room.match.players[0].build.woods,1);send({t:'duel-order',seq:p.duelSeq14,round:1,action:'build',key:'woods'});assert.equal(room.match.players[1].build.woods,2);
 send({t:'duel-order',seq:4,round:1,action:'end',key:''});assert.equal(room.match.round,1);assert.equal(room.match.players[1].ready,true);
 send({t:'duel-order',seq:5,round:1,action:'build',key:'woods'});assert.equal(room.match.players[1].build.woods,2);assert(packets.some(m=>m.t==='duel-error'));
 vm.runInContext("duelApply12(room.match,0,'end');",ctx);assert.equal(room.match.round,2);
 ctx.packet=packets.filter(m=>m.t==='duel-state').at(-1);ctx.guest={role:'guest',mode:'duel'};
-vm.runInContext("duelReceiveGuest12(guest,p,{t:'duel-welcome',v:14,mode:'duel'});duelReceiveGuest12(guest,p,packet);",ctx);
+vm.runInContext("duelReceiveGuest12(guest,p,{t:'duel-welcome',v:15,mode:'duel'});duelReceiveGuest12(guest,p,packet);",ctx);
 assert.equal(ctx.guest.mode,'duel');assert.equal(ctx.guest.ready,true);
 room.match.outcome={winner:0,reason:'Test'};send({t:'duel-rematch'});assert.equal(room.match.rematch[1],true);vm.runInContext('duelRematch12(room,0)',ctx);assert.equal(room.match.round,1);assert.equal(room.match.players[1].name,'Friend');assert.equal(room.match.outcome,null);
 vm.runInContext('duelLeave12(room)',ctx);assert.equal(ctx.paused,false);assert.equal(ctx.speed,3);

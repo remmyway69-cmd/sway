@@ -11,7 +11,7 @@ assert.equal(t.townCentreBeds12(sample),144);assert.equal(t.townCentreStorage12(
 assert.match(t.townCentreBlock12(sample,1500,0),/four/);
 sample.sites[1].open=false;assert.equal(t.townCentreStorage12(sample),180);assert.equal(t.townCentreBeds12(sample),144);sample.sites[1].open=true;
 sample.sites[2].build=2;assert.equal(t.townCentreStorage12(sample),180);assert.equal(t.townCentreBeds12(sample),108);sample.sites[2].build=0;
-assert(t.townCentresValid12(sample));sample.sites[2].lv=2;assert(!t.townCentresValid12(sample));sample.sites[2].lv=1;
+assert(t.townCentresValid12(sample));sample.sites[2].lv=2;assert(t.townCentresValid12(sample));assert.equal(t.townCentreBeds12(sample),180);sample.sites[2].lv=4;assert(!t.townCentresValid12(sample));sample.sites[2].lv=1;
 const scripts=['towncentres12','sim','engine3','architecture'].map(k=>fs.readFileSync(__dirname+'/../Content/Valley/'+k+'.js','utf8')).join('\n');
 vm.runInNewContext(scripts+`
  for(let detail of [0,1,2]){

@@ -449,11 +449,78 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    rod([x,27,z],[x,27.7,z],2.95,j%2?verm:teal,2.2,9);
    M.gem(x,28,z,.95,.6,.95,gilt,5)
   }
+  if(d===2){
+   // Irregular flagstones and mortar joints read from the street without
+   // a repeating color grid. Each slab sits within the existing foundations.
+   for(let side of [-1,1])for(let row=0;row<5;row++){
+    for(let j=0;j<5;j++){
+     const q=Math.sin(8.31*j+5.92*row+o.id+side),x=side*(33+j*6.25+q*.35),y=21+row*4.75;
+     box(x,y,2.40,5.9+q*.15,4.4,.48,[0x9a968c,0x888477,0xb8b2a2,stone][(j+row*3+(side+1))%4],q*.022,13)
+    }
+   }
+   for(let j=0;j<6;j++){
+    const x=-18+j*6,z=5+(j%2)*2;
+    box(x,29.1,z,5.5,.88,3.5,j%2?stone:0xb8b2a2,0,13)
+   }
+  }
   if(d){
    for(let j=0;j<3;j++)barrel(-26-j*9,34,d);
    for(let j=0;j<2;j++){box(-40+j*10,22,4,7,8,8,pine);box(-40+j*10,22,8,7.6,8.6,1.3,oak)}
    for(let side of [-1,1])for(let j=0;j<4;j++)box(side*(8+j*10),17,44,1.5,1.5,1.8,gilt);
    for(let side of [-1,1])M.gem(side*13,32,20,1.2,1.2,2.5+.35*Math.sin(10*t+side),0xffaa37,5)
+  }
+  if(o.lv>=2)regionalCitadel15(o,d,t);
+ }
+ function regionalCitadel15(o,d,t){
+  const top=o.lv===3;
+  // The complete town charter replaces the low trading hall skyline with
+  // a stone gatehouse, parapet walks, then a high central citadel. Everything
+  // stays inside the same plot footprint so inherited saves cannot overlap.
+  box(0,-10,51,66,30,13,stone);
+  box(0,-10,58,69,33,3,chalk);
+  for(let j=-4;j<=4;j++)for(let side of [-1,1])box(j*7.1,-10+side*14.9,63,4.8,3.2,9,stone);
+  for(let side of [-1,1]){
+   box(side*31,-10,59.5,3.6,27,4.5,base);
+   for(let y of [-21,-12,-3])box(side*32,y,64,3.8,4.6,8,stone);
+   // Cut stone buttresses and inset arch frame above the covered entrance.
+   box(side*16,29.5,16,5.7,5.5,32,base);
+   box(side*16,29.5,2.7,9,7.4,5.4,stone);
+   box(side*16,29.5,31.7,8.4,7,3.7,chalk);
+   for(let x of [side*21,side*28])if(d)box(x,6.3,50,2.1,1.4,9,voids)
+  }
+  box(0,30.5,35.1,38,5.4,4,base);
+  box(0,32.8,37.6,39,6.1,2.4,chalk);
+  if(d)for(let x of [-15,-10,-5,0,5,10,15])box(x,35.55,37.6,4.5,1.2,2.9,stone);
+  if(d===2)for(let j=0;j<5;j++)for(let x of [-27,-20,-13,-6,1,8,15,22]){
+   const q=Math.sin(j*9+x+o.id),xx=x+(j%2?2.8:0);
+   box(xx,5.45,46+j*2.7,6.5+q*.2,.58,2.45,[stone,0x9a968c,0x888477,0xb8b2a2][Math.abs((x+j*3)%4)],0,13)
+  }
+  if(top){
+   box(0,-10,75,32,28,38,stone);
+   box(0,-10,94,37,33,4,chalk);
+   for(let side of [-1,1]){
+    for(let x of [-12,-4,4,12])box(x,-10+side*14.8,99,5.1,3.6,8,stone);
+    for(let y of [-18,-10,-2])box(side*16.8,y,99,3.6,5.1,8,stone);
+    casement(side*17,-10,78,5,12,side*2,d,true);
+    box(side*13,4.7,74,5,1.6,15,base)
+   }
+   casement(0,4,78,10.5,14,1,d,true);
+   spire(0,-10,102,18,31,slate,d);
+   pennon(0,-10,131,22,t,teal);
+   if(d)for(let j=0;j<5;j++){
+    const z=59+j*6;
+    box(0,4.75,z,31,.85,1.15,base);
+    for(let x of [-12,-5,3,10])box(x+(j%2?2.3:0),4.8,z+2.6,.8,.9,4.1,base)
+   }
+   // Cloth house banners anchored to visible wooden standards, not HUD icons.
+   for(let side of [-1,1]){
+    const x=side*17,z=69;
+    rod([x-5,5,z],[x+5,5,z],.6,iron);
+    for(let j=0;j<4;j++){
+     const a=j*3.6,b=a+3.6,yy=(v)=>7+Math.sin(t*3-v*.18+side)*Math.min(1.5,v*.12);
+     quad([x-4,yy(a),z-a],[x+4,yy(a),z-a],[x+4,yy(b),z-b],[x-4,yy(b),z-b],j===1?gilt:side===1?teal:verm)
+    }
+   }
   }
  }
  function finishSite(o,d,t,p){

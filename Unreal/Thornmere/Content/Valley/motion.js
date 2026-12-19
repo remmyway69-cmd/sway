@@ -112,40 +112,67 @@ function march(dt){
  const query=typeof physics14!=='undefined'?physics14.statics(s):null;
  let active=new Set([...s.army,...s.foes]);
  for(let a of squads.keys())if(!active.has(a))squads.delete(a);
+ const solid=q=>!q.low;
  for(let a of active){
   const group=companyRig(a),target=group.until>animClock?group.target:null;
+  // The company center and all combat remain authoritative at simulation
+  // frequency. Only the individual rendered ranks far offscreen use bounded
+  // 100ms pose updates. Accumulate all elapsed time; never discard movement.
+  const visible=typeof onScene!=='function'||typeof sx!=='number'||onScene(a.x,a.y,250)||typeof follow!=='undefined'&&follow?.unit===a;
+  group.poseElapsed15=(group.poseElapsed15||0)+Math.max(0,dt);
+  if(!visible&&group.poseElapsed15<.10)continue;
+  const tick=group.poseElapsed15;group.poseElapsed15=0;
   const turn=target?headingTo(a,target):a.angle;
-  group.yaw+=Math.atan2(Math.sin(turn-group.yaw),Math.cos(turn-group.yaw))*Math.min(1,dt*7);
+  group.yaw+=Math.atan2(Math.sin(turn-group.yaw),Math.cos(turn-group.yaw))*Math.min(1,tick*7);
   let meet=target&&a.type!=='Bows'?target:null;
   if(!meet&&a.type!=='Bows'){
    // Start closing the last few steps before the first exchange.
    let radius=101;
-   for(const e of a.red?s.army:s.foes)if(dist(a,e)<radius){meet=e;radius=dist(a,e)}
+   for(const e of a.red?s.army:s.foes){const d=dist(a,e);if(d<radius){meet=e;radius=d}}
   }
-  for(let [j,f] of group.fighters.entries()){
-   f.index=j;
-   let goal=formation(a,j,group.fighters.length,meet);
-   let d=dist(f,goal),v=(1-Math.exp(-dt*19));
-   let k=Math.min(v,dt*(meet?88:Math.max(64,a.escortPace||0))/(d||1)),dx=(goal.x-f.x)*k,dy=(goal.y-f.y)*k;
-   // Ignore subpixel drift after reaching the assigned place.
+  const count=group.fighters.length;
+  if(!count)continue;
+  const line=a.shape==='Line',square=a.shape==='Square',cols=Math.min(count,Math.ceil(Math.sqrt(count*(line?4:square?1:1.55))));
+  const yaw=meet?headingTo(a,meet):group.yaw,co=Math.cos(yaw),si=Math.sin(yaw);
+  const gap=meet?dist(a,meet):0,front0=meet?clamp((meet.type==='Bows'?gap-24:gap*.5)-(a.type==='Pikes'?15:11),0,70):(Math.ceil(count/cols)-1)*.5*13;
+  const pace=meet?88:Math.max(64,a.escortPace||0),easing=1-Math.exp(-tick*19);
+  // Empty-space broadphase: one conservative query for the whole group. If
+  // it finds no solid object, no individual capsule can contact a blocker
+  // this tick. Near buildings and gates retain the exact swept motor.
+  let blocked=false;
+  if(query){
+   let xmin=Infinity,ymin=Infinity,xmax=-Infinity,ymax=-Infinity,fastest=pace;
+   for(const f of group.fighters){
+    xmin=Math.min(xmin,f.x);ymin=Math.min(ymin,f.y);xmax=Math.max(xmax,f.x);ymax=Math.max(ymax,f.y);
+    fastest=Math.max(fastest,Math.abs(f.vx||0)+Math.abs(f.vy||0))
+   }
+   blocked=query(xmin,ymin,xmax,ymax,fastest*tick+7).some(solid)
+  }
+  const fordY=ford.find(y=>Math.abs(y-a.y)<35),bankSide=a.x>river(a.y)?61:-61;
+  for(let j=0;j<count;j++){
+   const f=group.fighters[j];f.index=j;
+   const rank=Math.floor(j/cols),width=Math.min(cols,count-rank*cols),side=(j%cols-(width-1)*.5)*14,front=front0-rank*(meet?12:13);
+   const gx=a.x+co*front-si*side,gy=a.y+si*front+co*side;
+   const x=gx-f.x,y=gy-f.y,d=Math.hypot(x,y),fraction=Math.min(easing,tick*pace/(d||1));
+   let dx=x*fraction,dy=y*fraction;
    const swing=animClock-f.strike;
    if(d<.18||(swing>=0&&swing<.623)||(animClock>=f.hit&&animClock<f.hit+.29)){dx=dy=0}
    const px=f.x,py=f.y;
    if(query){
-    // Acceleration-limited foot motion, with swept capsule proxies around each fighter.
-    const halted=dx===0&&dy===0,tx=dt>0?dx/dt:0,ty=dt>0?dy/dt:0;
-    if(halted){f.vx=f.vy=0}else{
-     const vx=f.vx||0,vy=f.vy||0,k=Math.min(1,dt*280/(Math.hypot(tx-vx,ty-vy)||1));
+    if(!dx&&!dy){f.vx=f.vy=0}else{
+     const tx=tick>0?dx/tick:0,ty=tick>0?dy/tick:0,vx=f.vx||0,vy=f.vy||0,k=Math.min(1,tick*280/(Math.hypot(tx-vx,ty-vy)||1));
      f.vx=vx+(tx-vx)*k;f.vy=vy+(ty-vy)*k;
-     if(Math.hypot(f.vx,f.vy)*dt>d){const scale=d/(Math.hypot(f.vx,f.vy)*dt||1);f.vx*=scale;f.vy*=scale}
-     physics14.motor(f,f.vx*dt,f.vy*dt,3.3,query,q=>!q.low);
+     const speed=Math.hypot(f.vx,f.vy);
+     if(speed*tick>d){const scale=d/(speed*tick||1);f.vx*=scale;f.vy*=scale}
+     if(blocked)physics14.motor(f,f.vx*tick,f.vy*tick,3.3,query,solid);
+     else {f.x+=f.vx*tick;f.y+=f.vy*tick}
     }
    }else{f.x+=dx;f.y+=dy}
-   // Compress ranks on bridges. Closed defences stop a melee rank at the stakes.
-   if(Math.abs(f.x-river(f.y))<70){
-    let fordY=ford.find(y=>Math.abs(y-a.y)<35);
+   // Compress ranks on bridges; use the same river curve and bank checks.
+   const bank=river(f.y),rw=Math.abs(f.x-bank);
+   if(rw<70){
     if(fordY!==undefined)f.y=clamp(f.y,fordY-16,fordY+16);
-    else if(wet(f.x,f.y))f.x=river(f.y)+(a.x>river(a.y)?61:-61)
+    else if(rw<59)f.x=bank+bankSide
    }
    if(!query&&a.red)for(let o of s.forts||[])if(!o.build&&!o.open&&o.kind!=='keg'&&wallGap(f,o)<6){
     let [w,h]=wallSize(o);
@@ -209,6 +236,7 @@ function actionTick(dt){
    }
   }else if(a.chest&&s.caches.includes(a.chest)){
    const reward=a.chest.spoils?{gold:8,gear:2}:{gold:6};
+   if(typeof relicLoot15==='function')relicLoot15(s,a.chest);
    change(s,reward);s.caches.splice(s.caches.indexOf(a.chest),1);
    log(s,'Salvaged · '+costs(reward));burst(a.chest.x,a.chest.y-6,'coins',0,'+ '+costs(reward));
    refresh(true);save('auto')

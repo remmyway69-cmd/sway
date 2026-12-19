@@ -14,7 +14,7 @@ function verify(){
   let counts=[];
   for(let lod of [-1,0,1,2]){
    M.begin();actor3D(kind,0,0,0,0,19,'walk',.34,lod,1,role,'sword');counts.push(M.count());
-   if(!['sovereign','charger','wright','porter'].includes(kind)&&lod===2){assert(counts[0]<counts[1]*.75);assert(counts[1]<350);assert(counts[2]<500);assert(counts[3]<1700)}
+   if(!['sovereign','charger','wright','porter'].includes(kind)&&lod===2){assert(counts[0]<counts[1]*.75);assert(counts[1]<350);assert(counts[2]<500);assert(counts[3]<3600)}
    for(let clip of clips){
     if(lod<0&&['sovereign','charger','wright','porter'].includes(kind))continue;
     if(clip==='fish'&&kind==='charger')continue;

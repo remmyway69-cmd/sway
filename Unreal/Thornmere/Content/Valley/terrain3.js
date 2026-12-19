@@ -202,6 +202,32 @@ function refreshLand(){
   c.fillRect(borderland.left+r()*borderland.width,borderland.top+r()*borderland.height,2+r()*12,2+r()*5)
  }
 }
+// GPU terrain chunks are immutable until a building pad, road, season or
+// world revision changes. Camera translation no longer retriangulates the
+// same thousands of height samples every display frame.
+const groundChunks15=new Map();let groundChunkRevision15=-1;
+function landChunks15(d,R,height,tint){
+ if(groundChunkRevision15!==landRevision){groundChunks15.clear();groundChunkRevision15=landRevision}
+ const block=d*6,L=borderland.left,T=borderland.top;
+ const fromX=Math.max(0,Math.floor((cam.x-R-L)/block)),toX=Math.min(Math.ceil(borderland.width/block),Math.ceil((cam.x+R-L)/block));
+ const fromY=Math.max(0,Math.floor((cam.y-R-T)/block)),toY=Math.min(Math.ceil(borderland.height/block),Math.ceil((cam.y+R-T)/block));
+ for(let j=fromY;j<toY;j++)for(let i=fromX;i<toX;i++){
+  const x=L+i*block,y=T+j*block,X=Math.min(x+block,borderland.right),Y=Math.min(y+block,borderland.bottom);
+  if(!onScene((x+X)*.5,(y+Y)*.5,block*.75+235))continue;
+  const key=d+'/'+i+'/'+j;let mesh=groundChunks15.get(key);
+  if(!mesh){
+   mesh=M.template15(()=>{
+    for(let a=x;a<X;a+=d)for(let b=y;b<Y;b+=d){
+     const A=Math.min(a+d,X),B=Math.min(b+d,Y),p=height(a,b),q=height(A,b),r=height(A,B),t=height(a,B);
+     M.tri(a,b,p,A,b,q,A,B,r,tint,1);M.tri(a,b,p,A,B,r,a,B,t,tint,1)
+    }
+   });
+   if(groundChunks15.size>=1250)groundChunks15.delete(groundChunks15.keys().next().value);
+   groundChunks15.set(key,mesh)
+  }
+  M.append15(mesh)
+ }
+}
 function landMesh(){
  const v=view3,d=v.vista?64:v.street?30:zoom<.42?112:zoom<.8?64:zoom<1.5?42:zoom<2.5?24:18;
  const R=v.vista?streetRange13()+550:v.street?streetRange13()+110:Math.min(10600,.55*Math.hypot(sx,sy/v.up)/zoom+360);
@@ -215,7 +241,7 @@ function landMesh(){
   if(!landTiles.has(key))landTiles.set(key,Math.abs(x-river(y))<48?-12:groundZ(x,y));
   return landTiles.get(key)
  }
- for(let y=startY;y<endY;y+=d){
+ if(view3.directLighting15)landChunks15(d,R,height,tint);else for(let y=startY;y<endY;y+=d){
   let Y=Math.min(y+d,borderland.bottom);
   for(let x=startX;x<endX;x+=d){
    let X=Math.min(x+d,borderland.right);
@@ -247,6 +273,7 @@ function landMesh(){
 }
 function pasture(x,y,k,j){
  let z=groundZ(x,y);
+ const cropScale=perspective13()?view3.focal/Math.max(10,Math.hypot(x-view3.eye[0],y-view3.eye[1],z-view3.eye[2])):zoom;
  if(!onScene(x,y,130,z)||terrainClears(x,y,135,115).some(b=>Math.hypot(x-b.x,y-b.y)<b.rad+60))return;
  // Contour-following narrow furrows with individually rooted stalks. Shallow
  // bands are triangulated across the natural relief instead of raised boxes.
@@ -254,20 +281,20 @@ function pasture(x,y,k,j){
  const soil=terrain===3?0xb8b6a5:0x9e8155,grain=terrain===3?0xdddcd4:terrain===0?0x99aa54:terrain===1?0xc8ad58:0xd3a54b;
  function p(dx,dy,lift=.12){let a=x+dx*co-dy*si,b=y+dx*si+dy*co;return [a,b,groundZ(a,b)+lift]}
  M.base();
- let stride=zoom>1.5?16:32;
+ let stride=cropScale>1.5?16:32;
  for(let n=-5;n<=5;n++){
   let off=n*9*k;
   for(let a=-len;a<len;a+=stride){
    const b=Math.min(a+stride,len);
    let A=p(a,off-4*k),B=p(b,off-4*k),C=p(b,off+4*k),D=p(a,off+4*k);
-   const color=zoom<.68&&terrain!==3?n%2?soil:grain:n%2?soil:0x8e7048;
+   const color=cropScale<.68&&terrain!==3?n%2?soil:grain:n%2?soil:0x8e7048;
    M.face(A,B,C,color);M.face(A,C,D,color);
-   if(terrain!==3&&zoom>.68){
+   if(terrain!==3&&cropScale>.68){
     let P=p(a,off,1.2),Q=p(b,off,1.4);
     M.rod(P,Q,2.1*k,grain,1.9*k,3)
    }
   }
-  if(zoom>1.75&&terrain!==3)for(let m=-len;m<len;m+=6.3*k){
+  if(cropScale>1.75&&terrain!==3)for(let m=-len;m<len;m+=6.3*k){
    let A=p(m+2*r(),off+r()*3-1.5),h=(3.2+r()*3.8)*k;
    const w=typeof windAt==='function'?windAt(A[0],A[1]):Math.sin(animClock*2+m);
    const dx=w*.29*h*(typeof sky!=='undefined'?sky.dx:1),dy=w*.29*h*(typeof sky!=='undefined'?sky.dy:.22);
@@ -276,7 +303,7 @@ function pasture(x,y,k,j){
    M.gem(tip[0],tip[1],tip[2],.54*k,.50*k,1.32*k,grain,4,6)
   }
  }
- if(zoom>.75)for(let sign of [-1,1]){
+ if(cropScale>.75)for(let sign of [-1,1]){
   for(let i=-3;i<=3;i++){
    let A=p(i*23*k,sign*54*k);
    M.rod(A,[A[0],A[1],A[2]+10*k],.73*k,0x71543a,.53*k,4);
@@ -285,6 +312,29 @@ function pasture(x,y,k,j){
    }
   }
  }
+}
+const meadowCells15=new Map();
+let meadowRevision15=-1;
+function meadowCell15(x,y,step,clear){
+ if(meadowRevision15!==landRevision||meadowCells15.size>45000){
+  meadowCells15.clear();meadowRevision15=landRevision
+ }
+ const key=step+'/'+x+'/'+y;
+ if(meadowCells15.has(key))return meadowCells15.get(key);
+ const seed=(x*4973+y)*719,rnd=rng(seed),A=x+step*rnd(),B=y+step*rnd();
+ let result=null;
+ if(A>=borderland.left&&A<=borderland.right&&B>=borderland.top&&B<=borderland.bottom&&!wet(x,y)&&!wet(A,B)&&!roadNear(A,B,20)&&!onPath(A,B,paths3,12)&&!clear(A,B,2)&&!(typeof roadClear12==='function'&&roadClear12(s,A,B,2))&&!fieldQuery(A,B,95,80).some(p=>dist({x:A,y:B},p)<80*p.z)){
+  const z=groundZ(A,B),profile=typeof terrainWeights12==='function'?terrainWeights12(A,B):[0,0,0];
+  const alpine=profile[0]*terrainSmooth((z-130)/240),arid=profile[1],fen=profile[2];
+  if(rnd()>=Math.max(alpine*.79,arid*.63)){
+   const reed=Math.abs(A-river(B))<92||fen>.64&&rnd()<.38;
+   const growth=(terrain===3?.48:reed?2.3:1+1.16*rnd())*(1-alpine*.43);
+   const base=terrain===3?0x9a9e8c:reed?0x5a7139:arid>.53?0x90834b:terrain===2?0x89874f:0x526d37;
+   const tip=terrain===3?0xd4d9ca:reed?0xa5a75b:arid>.53?0xb7aa69:terrain===2?0xb5a568:0x9ab759;
+   result={A,B,z,reed,growth,base,tip,seed}
+  }
+ }
+ meadowCells15.set(key,result);return result
 }
 function flora3D(){
  const R=view3.vista?streetRange13()+550:view3.street?streetRange13()+100:Math.min(10600,Math.hypot(sx,sy/view3.up)*.55/zoom+290);
@@ -302,6 +352,7 @@ function flora3D(){
   }
  }
  for(let o of propQuery(cam.x,cam.y,R,R)){
+  if(perspective13()&&!onScene(o.x,o.y,100))continue;
   const z=groundZ(o.x,o.y);
   if(!onScene(o.x,o.y,100,z)||o.post||typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,6))continue;
   M.base(o.x,o.y,z,o.rail?0:Math.sin(o.x)*3);
@@ -317,6 +368,7 @@ function flora3D(){
   }
  }
  for(let o of treeQuery(cam.x,cam.y,R,R)){
+  if(perspective13()&&!onScene(o.x,o.y,150))continue;
   const z=groundZ(o.x,o.y);
   if(!onScene(o.x,o.y,140,z)||typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,7))continue;
   if(s.forts?.some(f=>wallGap(o,f)<16)||s.scars?.some(p=>dist(p,o)<79))continue;
@@ -324,7 +376,9 @@ function flora3D(){
   if(!view3.street&&(exploring||follow)&&Math.abs(px-sx*.5)<o.s*zoom*.41&&py>sy*.5&&py<sy*.5+o.s*zoom)continue;
   // Conserve triangle budget while the entire province is on screen.
   if(zoom<.54&&Math.abs(Math.imul(Math.floor(o.x/23)+217,31)+Math.floor(o.y/19))%3===0)continue;
-  tree3D(o,z,view3.vista?Math.hypot(o.x-cam.x,o.y-cam.y)>750?0:1:view3.street?nearDetail13(o,quality):quality,animClock)
+  const d=perspective13()?Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2]):Math.hypot(o.x-cam.x,o.y-cam.y);
+  const level=view3.vista?(d<450?1:d<810?0:-1):view3.street?(d<180?2:d<390?1:d<690?0:-1):zoom<.82||d>900?-1:quality===2&&d>230?1:quality;
+  tree3D(o,z,level,animClock)
  }
  if(typeof terrainScatter12==='function')terrainScatter12(R,quality,clear);
  for(let e of treeFalls){
@@ -339,22 +393,19 @@ function flora3D(){
  // deterministic scatter makes camera motion stable and eliminates popping.
  const grassR=view3.vista?Math.min(700,R):view3.street?Math.min(650,R):R;
  for(let y=Math.floor((cam.y-grassR)/step)*step;y<cam.y+grassR;y+=step)for(let x=Math.floor((cam.x-grassR)/step)*step;x<cam.x+grassR;x+=step){
-  if(x<borderland.left||x>borderland.right||y<borderland.top||y>borderland.bottom||!onScene(x,y,55,regionalZ(x,y))||wet(x,y))continue;
-  let rnd=rng((x*4973+y)*719),A=x+step*rnd(),B=y+step*rnd();
-  if(wet(A,B)||roadNear(A,B,20)||onPath(A,B,paths3,12)||clear(A,B,2)||typeof roadClear12==='function'&&roadClear12(s,A,B,2))continue;
-  if(fieldQuery(A,B,95,80).some(p=>dist({x:A,y:B},p)<80*p.z))continue;
-  const z=groundZ(A,B);
-  const profile=typeof terrainWeights12==='function'?terrainWeights12(A,B):[0,0,0];
-  const alpine=profile[0]*terrainSmooth((z-130)/240),arid=profile[1],fen=profile[2];
-  if(rnd()<Math.max(alpine*.79,arid*.63))continue;
-  const reed=Math.abs(A-river(B))<92||fen>.64&&rnd()<.38,climate=typeof sky!=='undefined'&&typeof windAt==='function';
+  if(x<borderland.left||x>borderland.right||y<borderland.top||y>borderland.bottom||!onScene(x,y,80))continue;
+  const cell=meadowCell15(x,y,step,clear);if(!cell)continue;
+  const {A,B,z,reed,growth,base,tip,seed}=cell;
+  if(!onScene(A,B,25,z))continue;
+  const d=perspective13()?Math.hypot(A-view3.eye[0],B-view3.eye[1],z-view3.eye[2]):Math.hypot(A-cam.x,B-cam.y);
+  // Distant grass smaller than a few screen pixels remains in the terrain
+  // texture; near paths keep dense moving tufts.
+  if(perspective13()&&d>260&&Math.abs((Math.imul(x|0,31)+Math.imul(y|0,37))%7)<(d>480?5:3))continue;
+  const rnd=rng(seed^0x5f746d33),climate=typeof sky!=='undefined'&&typeof windAt==='function';
   const wind=climate?windAt(A,B):.8+.4*Math.sin(A*.021+B*.025+animClock*2.6);
   const wx=climate?sky.dx:1,wy=climate?sky.dy:.25;
-  const growth=(terrain===3?.48:reed?2.3:1.00+1.16*rnd())*(1-alpine*.43);
-  const base=terrain===3?0x9a9e8c:reed?0x5a7139:arid>.53?0x90834b:terrain===2?0x89874f:0x526d37;
-  const tip=terrain===3?0xd4d9ca:reed?0xa5a75b:arid>.53?0xb7aa69:terrain===2?0xb5a568:0x9ab759;
   M.base(A,B,z-.18);
-  const blades=view3.street&&Math.hypot(A-cam.x,B-cam.y)>250?3:quality===2?9:quality?6:4;
+  const blades=perspective13()&&d>250?3:quality===2?9:quality?6:4;
   for(let j=0;j<blades;j++){
    let dx=(rnd()-.5)*step*.30,dy=(rnd()-.5)*step*.30,h=(2.8+rnd()*4.6)*growth;
    const angle=rnd()*Math.PI*2,c=Math.cos(angle),d=Math.sin(angle);

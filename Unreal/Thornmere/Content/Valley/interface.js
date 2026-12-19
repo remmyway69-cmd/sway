@@ -168,8 +168,8 @@ function drawPanel(){
  }
  if(panel==='ledger'){
  subtitle=spare(s)+' free workers · '+cap(s)+' capacity per good';title='Estate ledger';
- html='<div class="actions">'+btn('Trade','view:trade',ledgerMode==='trade')+btn('Workplaces','view:work',ledgerMode==='work')+'</div>';
- if(ledgerMode==='work'){
+ html='<div class="actions">'+btn('Trade','view:trade',ledgerMode==='trade')+btn('Workplaces','view:work',ledgerMode==='work')+btn('Treasury','view:treasury',ledgerMode==='treasury')+'</div>';
+ if(ledgerMode==='treasury'){html+=typeof economyPanel15==='function'?economyPanel15(s):'';}else if(ledgerMode==='work'){
  html+='<p>Close a workplace to free its staff. Earlier sites have priority.</p>';
  for(let b of s.sites)if(plans[b.k][2])html+='<div class="row">'+txt(plans[b.k][0],b.build?'Building':b.staff+' / '+plans[b.k][2]+' assigned')+btn('Find','find:'+b.id)+(b.build?'':btn(b.open?'Close':'Staff','toggle:'+b.id))+'</div>'
  }else{
@@ -182,20 +182,25 @@ function drawPanel(){
  title='The high council';subtitle='Loyalty '+s.mood+'% · '+s.pop+' of '+beds(s)+' beds';
  html+=section('Estate loyalty') + ['Tenants','Guilds','Retainers'].map((n,i)=>'<div class="row">'+txt(n+' · '+s.estates[i]+'%', ['Beds, food and fuel · low loyalty costs 3 grain','Trade and tax · low loyalty costs 5 crowns','Hall and pay · low loyalty costs 6 courage'][i])+'</div>').join('')+'<p>Penalties apply below 35%.</p>';
  for(let [k,labels] of [['tax',['None','Tithe','Levy']],['ration',['Lean','Fair','Feast']]])html+=section(k==='tax'?'Taxes':'Rations')+'<div class="actions">'+labels.map((n,j)=>btn(n,k+':'+j,s[k]===j)).join('')+'</div>';
- html+='<p>A levy hurts loyalty. A feast costs food. At 60 loyalty, newcomers seek vacant homes every other day.</p>'+section('Petition');
+ html+='<p>A levy hurts loyalty. A feast costs food. At 60 loyalty, newcomers seek vacant homes as supplies and security permit. Town centre tiers attract larger families.</p>'+section('Petition');
  if(s.pet>=0){let [n,m,...opts]=petitions[s.pet];html+='<h3>'+n+'</h3><p>“'+m+'”</p>'+opts.map(([name,c,g],i)=>btn(name+'<br><span class="desc">'+Object.entries(g).map(([k,v])=>changeText(v)+' '+(resources[k]||k)).join(' · ')+'</span>','reply:'+i,false,'primary')).join('')}
  else if(!s.battle)html+='<p>The next delegation arrives on day '+(7+Math.floor((s.day-1)/6)*6)+'.</p>';
  if(s.reply)html+=section('Previous decision')+'<p>'+s.reply+'</p>'
  }
+ if(panel==='contracts15'){title='The frontier council';subtitle='Five-minute commissions';html=typeof eventsPanel15==='function'?eventsPanel15(s):'';}
+ if(panel==='reliquary15'){title='War reliquary';subtitle='Army heirlooms';html=typeof relicPanel15==='function'?relicPanel15(s):'';}
  if(panel==='army'){
  subtitle=s.hall+'% hall · '+s.loss+' fallen';title='Muster the levy';
  html='<p>Select a company, then right-click or Shift-click to march. Choose a recruiting seat below.</p>';
  if(typeof townCentreInfo12==='function'){if(musterSeat12&&!s.sites.some(b=>b.id===musterSeat12&&b.k==='towncentre'))musterSeat12=0;const seats=[0,...townCentreSites12(s).map(b=>b.id)];html+=section('Recruiting seats · '+(seats.length-1)+' / 4 expansions')+'<div class="seat-select12">'+seats.map(id=>{const i=townCentreInfo12(s,id);return btn(i.label+'<br>'+i.soldiers+' / '+i.soldierCap+' soldiers','musterSeat12:'+id,musterSeat12===id)}).join('')+'</div>';const info=townCentreInfo12(s,musterSeat12);html+='<p>'+info.label+' · '+info.count+' / '+info.cap+' companies<br>'+costs(info.price)+' per company'+(info.status?'<br><span class="bad">'+info.status+'</span>':'')+'</p>'}
- const banners=s.army.map(b=>'<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers'+(b.veteran?' · Veteran '+b.veteran:''),b.stance+' · Courage '+Math.ceil(b.grit)+'%'+(b.centre&&typeof townCentreInfo12==='function'?' · '+townCentreInfo12(s,b.centre).label:''))+' →</button>').join('');
+ const seatLabel15=new Map((typeof townCentreSites12==='function'?townCentreSites12(s):[]).map((b,i)=>[b.id,'Town centre '+(i+1)]));
+ const banners=s.army.map(b=>'<button data-cmd="select:'+b.id+'" class="row '+(unitID===b.id?'chosen':'')+'">'+icon('army')+txt(b.type+' · '+b.n+' soldiers'+(b.veteran?' · Veteran '+b.veteran:''),b.stance+' · Courage '+Math.ceil(b.grit)+'%'+(b.centre&&typeof townCentreInfo12==='function'?' · '+seatLabel15.get(b.centre):''))+' →</button>').join('');
  if(unitID)html+=section('Formation')+'<div class="actions">'+['Ranks','Line','Square'].map(n=>btn(n,'shape:'+n,(s.army.find(a=>a.id===unitID)?.shape||'Ranks')===n)).join('')+'</div><p>Line hits harder but risks arrows. Square resists flanking at the cost of speed and damage.</p><div class="actions">'+['Hold','Guard','Advance','Follow','Protect'].map(n=>btn(n,'stance:'+n,s.army.find(o=>o.id===unitID)?.stance===n)).join('')+'</div><p>Hold position for defence. Guard pursues nearby foes. Advance pursues up to 540 paces. Follow stays close to your lord. Protect intercepts threats in a moving screen. March orders cancel the escort.</p>'+btn('Reinforce 5 · 5 arms, 8 crowns','refill');
  if(s.realm?.field&&unitID)html+=btn('Send to field marker','dispatch',false,'primary');
- html+=banners;
- html+='<div class="actions">'+['Pikes','Bows','Axes'].map(t=>btn('+ '+t,'raise:'+t+(musterSeat12?'@'+musterSeat12:''))).join('')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';
+ html+=(typeof armyBatchPanel15==='function'?armyBatchPanel15(s,musterSeat12):'<div class="actions">'+['Pikes','Bows','Axes'].map(t=>btn('+ '+t,'raise:'+t+(musterSeat12?'@'+musterSeat12:''))).join('')+'</div>');
+ if(!s.battle)html+=btn('War reliquary · equipment','reliquary15',false,'primary');
+ html+=section('Companies · '+s.army.reduce((n,a)=>n+a.n,0)+' soldiers')+banners;
+ html+=btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';
  if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call');
  if(s.realm)html+=fieldPanel();
  if(!s.battle)html+=btn('Lead an expedition · G','raids',false,'primary')
@@ -203,7 +208,7 @@ function drawPanel(){
  if(panel==='chronicle'){
  subtitle='Year '+year(s)+' · Total days '+s.day;html=section('Honours')+'<p>'+(s.awards.join(' · ')||'Complete a charter task to earn your first honour.')+'</p>'+section('Charter');
  tasks.forEach(([n,d,,g],j)=>html+=row('',(s.stage>j?'✓ ':'')+n,d+' Reward · '+costs(g)));
- if(typeof progressPanel12==='function')html+=progressPanel12(s);html+=section('Town record');for(let l of s.log.slice(0,15))html+=row('','Day '+l.d,l.t)
+ if(!s.battle)html+=btn('Five-minute frontier commissions','contracts15',false,'primary')+btn('War reliquary','reliquary15',false,'primary');if(typeof progressPanel12==='function')html+=progressPanel12(s);html+=section('Town record');for(let l of s.log.slice(0,15))html+=row('','Day '+l.d,l.t)
  }
  if(panel==='help'){
  title='Lord’s handbook';html='<p>Click Build, choose a cottage and place it on open ground. Build a granary, a smithy and a garrison. Scout the approaches to your hall.</p>';

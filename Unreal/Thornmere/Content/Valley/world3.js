@@ -54,9 +54,8 @@ function skyDome13(){
 }
 function nearDetail13(o,defaultDetail){
  if(!perspective13())return defaultDetail;
- if(view3.vista)return defaultDetail;
- const d=Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1]);
- return d<180?2:d<390?1:0
+ const v=view3,d=Math.hypot(o.x-v.eye[0],o.y-v.eye[1],groundZ(o.x,o.y)-v.eye[2]);
+ return v.vista?(d<360?2:d<780?Math.min(1,defaultDetail):0):d<180?2:d<390?1:0
 }
 function camera3(dt){
  let v=view3;
@@ -205,18 +204,44 @@ function drawSoldiers3(){
    }
   }
  }
- const level=zoom<.65||all.length>550&&zoom<.95?-1:zoom<(view3.software?1.6:1.2)?0:zoom<2.8?1:2;
- for(let f of all){
-  if(!onScene(f.x,f.y,60))continue;
+ // Sort only visible soldiers by prominence; this isn't a simulation cap.
+ // Every visible fighter gets geometry, but thousands of distant helmets and
+ // fingers no longer exhaust the CPU triangle budget. The followed fighter
+ // remains full-detail regardless of battle size.
+ const visible=[];
+ const perspective=perspective13(),halfX=sx*.5,halfY=sy*.5;
+ for(const f of all){
+  if(!onScene(f.x,f.y,62))continue;
+  const z=groundZ(f.x,f.y);
+  let px,py,scale=zoom;
+  if(perspective){
+   const [a,b,d]=streetCoords13(f.x,f.y,z+f.size);
+   if(d < -24)continue;
+   scale=view3.focal/Math.max(10,d);
+   px=halfX+a*scale;py=halfY+b*scale;
+  }else [px,py]=project(f.x,f.y,z+f.size);
+  const size=f.size*2.02*scale,r=Math.min(180,size)+26;
+  if(px < -r||px > sx+r||py < -r||py > sy+r)continue;
+  // Center and nearby depth take precedence when a formation fills the view.
+  const rank=size*(1-.45*Math.min(1,Math.hypot((px-halfX)/Math.max(1,halfX),(py-halfY)/Math.max(1,halfY))));
+  visible.push({f,z,size,rank:f===follow?1e9:rank})
+ }
+ const crowd=visible.length>90;
+ if(crowd)visible.sort((a,b)=>b.rank-a.rank||a.f.unit.id-b.f.unit.id||a.f.index-b.f.index);
+ const highBudget=view3.software?20:46,nearBudget=view3.software?46:108,fullBudget=view3.software?75:170,tinyBudget=view3.software?135:320;
+ for(let i=0;i<visible.length;i++){
+  const {f,z:baseZ,size}=visible[i];
+  const preferred=size>=88?2:size>=58?1:size>=30?0:size>=15?-1:-2;
+  const detail=f===follow?2:crowd?Math.min(preferred,i<highBudget?2:i<nearBudget?1:i<fullBudget?0:i<tinyBudget?-1:-2):preferred;
   let elapsed=animClock-f.strike,stun=animClock-f.hit,fallen=animClock-f.fall;
   let angle=f.heading,clip=f.stepping?'walk':'idle',phase=f.stepping?f.phase:(animClock*.55+f.phase)%1;
   if(fallen>=0){clip='fall';phase=Math.min(1,fallen/.59)}
   else if(stun>=0&&stun<.29&&!(elapsed>0&&elapsed<.39)){clip='stun';phase=stun/.29}
   else if(elapsed>=0&&elapsed<.623){clip='attack';phase=elapsed/.623;angle=f.aim}
-  let z=groundZ(f.x,f.y);
+  let z=baseZ;
   if(fallen>4)z-=(fallen-4)*14;
   if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
-  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,f===follow?2:view3.street?(Math.hypot(f.x-view3.eye[0],f.y-view3.eye[1])<125?2:Math.hypot(f.x-view3.eye[0],f.y-view3.eye[1])<270?1:Math.hypot(f.x-view3.eye[0],f.y-view3.eye[1])<500?0:-1):level===2&&all.length>300&&Math.hypot(f.x-cam.x,f.y-cam.y)>160?1:level,f.index+f.unit.id);
+  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,detail,f.index+f.unit.id);
   if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
   f.lastPhase=f.phase
  }
@@ -288,9 +313,9 @@ function works3D(detail){
  if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
 }
 function scene3(dt){
- M.begin();skyDome13();landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
+ M.begin();skyDome13();view3.shadowFirst15=M.count()*3;landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
- works3D(detail);
+ works3D(detail);if(typeof detailScene15==='function')detailScene15(s);
  for(let o of walkers){
   if(!onScene(o.x,o.y,40))continue;
   let z=groundZ(o.x,o.y),d=closeUp(o)?2:nearDetail13(o,detail);

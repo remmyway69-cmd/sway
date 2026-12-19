@@ -1,7 +1,64 @@
 'use strict';
 // Articulated characters. Local units are metres. X points down the stride,
 // Y towards the sword hand, Z up. The origin sits between planted feet.
+// Distant soldiers remain a true articulated 3D mesh. Omit hidden facial and
+// joint meshes below portrait scale, retaining a distinct silhouette, foot
+// cadence, weapon, heraldry, stagger and fallen pose for every fighter.
+function fieldActor15(kind,x,y,z,angle,size,clip,t,seed){
+ M.base(x,y,z,angle,size);
+ const enemy=kind.startsWith('red'),bow=kind.endsWith('bows'),pike=kind.endsWith('pikes');
+ const code=(Math.imul(0x9e3779b9,(seed|0)+1)^Math.imul(0x7feb352d,(seed|0)+177))>>>0;
+ const v=enemy?[0x883f39,0xa2543c,0x874248,0x8c6549][code%4]:[0x386c82,0x3b5775,0x4b7991,0x39666c][code%4];
+ const dye=!enemy&&typeof identityColor13==='function'?identityColor13('primary',v):v,skin=[0xd7a184,0xb88661,0xc99072,0x97694e][(code>>>4)%4],metal=enemy?0x858a8c:0x98a0a3,hide=0x604936,steel=0xd4d7cb;
+ t=Math.max(0,Math.min(1,t||0));
+ const stride=clip==='walk'||clip==='run',swing=clip==='attack'?Math.sin(t*Math.PI):0;
+ const rise=stride?Math.abs(Math.sin(t*2*Math.PI))*.055:0,pitch=clip==='fall'?Math.min(1,t/.85)*1.51:clip==='stun'?.20*Math.sin(t*Math.PI):0;
+ const c=Math.cos(pitch),k=Math.sin(pitch);
+ const pt=(a,b,h)=>[a*c-h*k,b,Math.max(.03,a*k+h*c+.125*k+rise)];
+ const rod=(a,b,r,col,end=r,mat=8)=>M.rod(pt(...a),pt(...b),r,col,end,3,mat);
+ const face=(a,b,c,col,mat=8)=>M.face(pt(...a),pt(...b),pt(...c),col,mat);
+ const gem=(a,b,h,r,s,u,col,mat)=>{const P=pt(a,b,h);M.gem(...P,r,s,u,col,3,mat)};
+ // Armoured torso, head and a tapering helmet. These coarse surfaces stay
+ // shaded by the same material shader as the near rig.
+ rod([0,0,.81],[0,0,1.54],.25,dye,.22);gem(0,0,1.73,.15,.15,.20,skin,10);
+ rod([0,0,1.8],[0,0,2.02],.19,metal,.105,7);
+ for(const side of [-1,1]){
+  const phase=t*2*Math.PI+(side===1?0:Math.PI),f=stride?Math.cos(phase)*.32:0,lift=stride?.14*Math.max(0,Math.sin(phase)):0;
+  const hip=[0,side*.115,.82],knee=[f*.48,side*.135,.45+lift*.4],foot=[f,side*.14,.095+lift];
+  rod(hip,knee,.09,hide,.069,9);rod(knee,foot,.069,metal,.05,7);
+  const shoulder=[0,side*.24,1.44],hand=[.24+swing*(side===1?.47:.19)-f*.42,side*.28,1.08+swing*.31];
+  rod(shoulder,hand,.079,side===1?metal:dye,.059,side===1?7:8);
+  if(side>0){
+   if(pike)rod([hand[0]-.54,hand[1],hand[2]-.43],[hand[0]+.74+swing*.51,hand[1],hand[2]+.88-swing*.51],.031,hide,.019,9);
+   else if(bow){rod([hand[0]-.08,hand[1],hand[2]-.49],hand,.037,hide,.03,9);rod(hand,[hand[0]-.08,hand[1],hand[2]+.49],.03,hide,.025,9)}
+   else {const tip=[hand[0]+.31+swing*.43,hand[1],hand[2]+.44-swing*.34];rod(hand,tip,.037,steel,.004,7)}
+  }else if(!bow){
+   // Kite shield; two panels and a longitudinal central ridge.
+   const a=[hand[0]-.02,hand[1]-.21,hand[2]+.25],b=[hand[0]-.02,hand[1]+.22,hand[2]+.25],tip=[hand[0]+.05,hand[1],hand[2]-.43],boss=[hand[0]+.10,hand[1],hand[2]];
+   face(a,b,boss,dye);face(a,boss,tip,dye);face(b,boss,tip,metal,7)
+  }
+ }
+}
+// Bounded template cache for army-scale draw calls. Only the small far LOD
+// uses quantized pose templates; near actors retain continuous full IK.
+// Software lighting is camera-dependent, so it uses the ordinary geometry.
+const fieldCache15=new Map();
+function renderFieldActor15(kind,x,y,z,angle,size,clip,t,seed){
+ if(!view3.directLighting15)return fieldActor15(kind,x,y,z,angle,size,clip,t,seed);
+ const code=(Math.imul(0x9e3779b9,(seed|0)+1)^Math.imul(0x7feb352d,(seed|0)+177))>>>0;
+ const tone=code%4+4*((code>>>4)%4),dye=typeof identityColor13==='function'?identityColor13('primary',0):-1;
+ const phase=clip==='idle'?0:Math.round(Math.max(0,Math.min(1,t||0))*16);
+ const key=kind+'/'+clip+'/'+phase+'/'+tone+'/'+dye;
+ let mesh=fieldCache15.get(key);
+ if(!mesh){
+  mesh=M.template15(()=>fieldActor15(kind,0,0,0,0,1,clip,phase/16,seed));
+  if(fieldCache15.size>=1536)fieldCache15.delete(fieldCache15.keys().next().value);
+  fieldCache15.set(key,mesh)
+ }
+ M.instance15(mesh,x,y,z,angle,size);
+}
 function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='sword',customIdentity13=null){
+ if(detail<-1&&!['charger','sovereign','wright','porter'].includes(kind))return renderFieldActor15(kind,x,y,z,angle,size,clip,t,seed);
  M.base(x,y,z,angle,size);
  const {sin,cos,PI,sqrt}=Math, tau=PI*2;
  const horse=kind==='charger',royal=horse||kind==='sovereign',
@@ -80,7 +137,10 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   return [metres*(.5*duty-q+ease(u)),lift*h*h]
  }
  const roll=crash*1.55,rc=cos(roll),rs=sin(roll);
+ let headMesh15=null;
  function root(p){
+  // Face and helmet pieces scale together so the anatomy reads as human rather than a toy.
+  if(headMesh15){const h=headMesh15;p=[h[0]+(p[0]-h[0])*.81,h[1]+(p[1]-h[1])*.81,h[2]+(p[2]-h[2])*.85-.021]}
   if(!dead)return p;
   return [p[0]*rc-p[2]*rs,p[1],Math.max(.073,p[0]*rs+p[2]*rc+.182*rs+.086*arc(.8,.89,1))]
  }
@@ -118,7 +178,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    if(end)flat(B[0],B[1],B[2],color,mat);
    flat(A[0],A[2],A[1],color,mat);return
   }
-  M.rod(root(a),root(b),r,color,end,sides,mat)
+  M.rod(root(a),root(b),r*(headMesh15?.81:1),color,end*(headMesh15?.81:1),close&&sides===n?9:sides,mat)
  }
  function oval(p,a,b,c,color,sides=n,mat=surface(color)){
   if(tiny){
@@ -126,7 +186,18 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    for(let j=0;j<4;j++){const k=(j+1)%4;flat(top,ring[j],ring[k],color,mat);flat(bottom,ring[k],ring[j],color,mat)}
    return
   }
-  const v=root(p);M.gem(v[0],v[1],v[2],a,b,c,color,sides,mat)
+  // A ring surface gives large close-up forms rounded shoulders, helmets
+  // and cloth volumes. Small buttons/fasteners keep the cheaper original gem.
+  if(close&&Math.max(a,b,c)>.112&&sides>=5){
+   const segments=royal?14:12,bands=6;
+   const pt=(i,j)=>{const ph=PI*i/bands,th=tau*j/segments;return add(p,a*sin(ph)*cos(th),b*sin(ph)*sin(th),c*cos(ph))};
+   for(let i=0;i<bands;i++)for(let j=0;j<segments;j++){
+    const A=pt(i,j),B=pt(i+1,j),C=pt(i+1,j+1),D=pt(i,j+1);
+    if(i===0)flat(A,B,C,color,mat);else if(i===bands-1)flat(A,B,D,color,mat);else quad(A,B,C,D,color,mat)
+   }
+   return
+  }
+  const v=root(p),q=headMesh15?.81:1;M.gem(v[0],v[1],v[2],a*q,b*q,c*(headMesh15?.85:1),color,sides,mat)
  }
  function flat(p,q,r,col,mat=surface(col)){M.face(root(p),root(q),root(r),col,mat)}
  function quad(p,q,r,s,col,mat=surface(col)){flat(p,q,r,col,mat);flat(r,s,p,col,mat)}
@@ -139,7 +210,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  // Rounder anatomy only at portrait distance. The normal LOD still uses
  // the original gems; nearby eyes, cheeks and noses are individually posed.
  function roundHead(){
-  const sides=10,bands=5;
+  const sides=18,bands=9;
   const point=(i,j)=>{
    const phi=PI*i/bands,theta=tau*j/sides,s=sin(phi),c=cos(phi);
    return add(crown,.161*s*cos(theta)+.016*Math.max(0,-c),cheek*s*sin(theta)*(1-.22*Math.max(0,-c)),.174*stature*c)
@@ -254,10 +325,23 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
   }
  }
  const waist=mix(hip,neck,.261),chest=mix(hip,neck,.69);
- bone(add(hip,0,0,-.136),neck,.232*breadth,dye,.216*breadth,close?7:near?5:4);
+ if(close){
+  // Ring-built fitted gambeson, flared wool coat or fitted cuirass.
+  // Changes in cross-section follow actual pelvis, waist and shoulder positions.
+  const rings=[
+   [add(hip,0,0,-.185),.182,.233],[hip,.164,.205],[waist,.137,.181],
+   [mix(hip,neck,.53),.174,.215],[chest,.182,.239],
+   [add(neck,0,0,-.11),.143,.232],[neck,.092,.118]
+  ],count=12;
+  const point=(i,j)=>{const [p,a,b]=rings[i],q=tau*j/count,fold=worker?.012*sin(3*q+seed):.007*cos(4*q);return add(p,(a+fold)*cos(q),(b+fold)*breadth*sin(q))};
+  for(let i=0;i<rings.length-1;i++)for(let j=0;j<count;j++){
+   const A=point(i,j),B=point(i,j+1),C=point(i+1,j+1),D=point(i+1,j);
+   quad(A,B,C,D,blend(dye,clothShade,(worker?.14:.07)*Math.max(0,cos(j*2.7))),8)
+  }
+ }else bone(add(hip,0,0,-.136),neck,.232*breadth,dye,.216*breadth,near?5:4);
  if(near){
   // Broad shoulders flow into a defined waist with an articulated belt.
-  oval(add(chest,-.026),.175,.255*breadth,.252,worker?dye:darken(steel,.8),close?7:5);
+  if(!close||!worker)oval(add(chest,-.021),.176,.233*breadth,.221,worker?dye:darken(steel,.8),close?8:5);
   if(!worker)bone(add(hip,.012,0,-.129),add(waist,0,0,-.03),.248*breadth,dye,.193*breadth,6);
   if(worker&&(smith||builder))bone(add(waist,-.025,0,-.025),add(hip,.035,0,-.16),.235*breadth,leather,.258*breadth,5)
  }
@@ -273,7 +357,22 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  }
  if(close){
   oval(add(waist,.241*breadth),.028,.058,.043,trim,5);
-  if(worker)oval(add(waist,-.067,.235*breadth,-.073),.105,.071,.129,oak,5);
+  if(worker)oval(add(waist,-.067,.213*breadth,-.073),.088,.063,.115,oak,5);
+  // Full split-hem wool tunic / armored fauld. Individual folds react to gait.
+  const hem=(j,v)=>{const a=tau*j/12,fold=.012*cos(j*2.8+seed),swing=walk?.045*sin(tau*t+a):0;
+   return add(hip,cos(a)*(.165+.047*v+fold)+swing*v,sin(a)*(.203+.063*v+fold)*breadth,-.07-.255*v+.024*cos(a*2)*v)};
+  for(let j=0;j<12;j++){
+   if(!worker&&(j===0||j===6))continue;
+   const A=hem(j,0),B=hem(j+1,0),C=hem(j+1,1),D=hem(j,1);
+   quad(A,B,C,D,worker?blend(dye,clothShade,(j%3)*.09):j%2?dye:clothShade,8);
+   quad(hem(j,.91),hem(j+1,.91),C,D,worker?clothShade:trim,8)
+  }
+  if(worker){
+   // Small leather purse flap, tie cord and stitched hem.
+   const q=add(waist,-.07,.277*breadth,-.067);
+   quad(add(q,-.064,0,.035),add(q,.065,0,.035),add(q,.044,.016,-.025),add(q,-.045,.016,-.025),hideShade,9);
+   oval(add(q,0,.023,-.018),.012,.008,.014,trim,3,7)
+  }
   else oval(add(waist,-.067,.235*breadth,-.073),.112,.061,.113,steel,5);
   if(!worker){
    oval(neck,.235,.264*breadth,.087,royal?royalCape:mail,6);
@@ -372,6 +471,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  }
  // Unique faces and historically styled silhouettes. Heads are built in 3D,
  // including the rear and side views. Only small features use the closest LOD.
+ headMesh15=close?crown:null;
  if(close&&worker)roundHead();else oval(crown,.161,cheek,.174*stature,near||worker?skin:steel,close?8:4);
  if(worker){
   const forehead=add(crown,-.049,0,.029);
@@ -528,6 +628,7 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
    }
   }
  }else if(royal)oval(add(crown,-.05,0,.14),style===3?.23:.14,.15,.115,steel,4);
+ headMesh15=null;
  // Grip positions lead each stroke. The elbows bend away from the torso.
  let grip,off;
  const pitch=pike?(royal?1.19-.74*wind-1.20*strike:1.29-.943*wind-1.287*strike):heavy?1.02+1.72*wind-1.93*strike:working?1.245+1.034*wind-1.68*strike:1.049+1.394*wind-1.392*strike;
@@ -580,7 +681,17 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
      let a=add(shoulder,-.08,side*.09,.035),b=add(shoulder,.115,side*.08,-.03);
      bone(a,b,.036,trim,.033,4)
     }
-    oval(elbow,.084,.084,.084,worker?dye:mail);
+    oval(elbow,.077,.077,.077,worker?dye:mail);
+    if(!worker){
+     for(let j=0;j<3;j++){
+      let a=mix(shoulder,elbow,.09+j*.12),b=mix(shoulder,elbow,.15+j*.12);
+      bone(a,b,.119*breadth-j*.01,steel,.112*breadth-j*.01,8,7);
+      if(royal)oval(add(a,.045,side*.12,-.007),.014,.013,.014,trim,3,7)
+     }
+    }else if(royal||smith||builder){
+     const a=mix(shoulder,elbow,.24),b=mix(shoulder,elbow,.64);
+     seam(add(a,.096,0,0),add(b,.081,0,0),.015,clothShade,8)
+    }
     bone(mix(elbow,fist,.574),fist,.079,leather,.068);
     // Cuff stitching and layered bracer. The metal edge follows both hand
     // and elbow movement, rather than being drawn at a fixed body position.

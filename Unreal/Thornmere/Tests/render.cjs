@@ -134,7 +134,13 @@ function pageHarness(mode){
   assert(s.battle&&paused);issue('pause');frame(70);assert(animClock>0);
   issue('fortify');assert(panel==='build'&&buildTab==='forts');assert(works.ballista&&works.stonewall&&works.stakes&&plans.inn&&plans.well&&plans.workshop);
  }else{
-  assert(s.realm&&raidCamps(s).length>=25);issue('raids');assert(panel==='raids');
+  assert(s.realm&&raidCamps(s).length>=25);
+  issue('eventboard15');assert.equal(panel,'contracts15');assert(el('panel').innerHTML.includes('A hearth in the wild'));
+  issue('event15:homes');assert.equal(s.events15.state,'active');
+  issue('ledger');issue('view:treasury');assert(el('panel').innerHTML.includes('Cargo ledger'));
+  issue('reliquary15');assert.equal(panel,'reliquary15');assert(el('panel').innerHTML.includes('WAR RELIQUARY'));
+  issue('army');assert(el('panel').innerHTML.includes('Muster'));
+  issue('raids');assert(panel==='raids');
   const c=raidCamps(s).find(o=>o.x<-W);issue('raidFocus:'+c.id);
   assert(dist(cam,c)<10);frame(72);assert(M.count()>1000);
   issue('home');issue('wander');assert(exploring);issue('wander');assert(!exploring);

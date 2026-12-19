@@ -316,3 +316,12 @@ body.street13 #street13.active{color:#e8ca8b;background:#72482888}
 #armyName13{display:block;max-width:162px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #journeys button{padding-left:8px;padding-right:8px}
 @media(max-width:720px){.creator13{grid-template-columns:1fr}.creatorPreview13{min-height:220px}#lordPreview13{max-width:170px}#modal.creatorModal13{width:92vw}}
+
+/* V15 — frontier bulletin and explicit treasury/relic actions. */
+#contractsClock15{position:absolute;top:177px;right:var(--edge);min-width:206px;padding:6px 9px}
+#contractsClock15 .raidShortcut{display:flex;gap:12px;text-align:left;align-items:center;justify-content:space-between;color:var(--cream);width:100%;font:600 12px var(--ui)}
+#contractsClock15 strong{display:block;color:#f4d38b}
+#contractsClock15 small{display:block;letter-spacing:.02em;color:#b9c0b7;font-size:11px}
+#contractsClock15 button:hover{color:#ffe5a6}
+#contractsClock15[hidden],body.clean #contractsClock15{display:none}
+.act:disabled{opacity:.53;cursor:not-allowed;filter:none;box-shadow:none}

@@ -302,12 +302,12 @@ function duelHostInit12(room){
 function duelHostOpen12(room,p){
  if(room.mode!=='duel')return false;
  room.pending=null;room.offerCode='';room.status='Rival connected. Waiting for their name…';
- p.h=null;netSend(p,{t:'duel-welcome',v:14,mode:'duel'});return true
+ p.h=null;netSend(p,{t:'duel-welcome',v:15,mode:'duel'});return true
 }
 function duelReceiveHost12(room,p,m){
  if(room.mode!=='duel')return false;
  if(m.t==='hello'){
-  if(p.named||m.v!==14||m.mode!=='duel'||!p.open)return true;
+  if(p.named||m.v!==15||m.mode!=='duel'||!p.open)return true;
   p.named=true;p.name=duelName12(m.name);
   room.match.players[1].name=p.name;room.duelConnected=true;room.status='Rival joined the estate match.';
   duelSync12(room,true);return true
@@ -325,7 +325,7 @@ function duelReceiveHost12(room,p,m){
 }
 function duelReceiveGuest12(room,p,m){
  if(room.mode!=='duel')return false;
- if(m.t==='duel-welcome'&&m.v===14&&m.mode==='duel'){room.ready=false;room.status='Connected to the rival match.';paused=true;return true}
+ if(m.t==='duel-welcome'&&m.v===15&&m.mode==='duel'){room.ready=false;room.status='Connected to the rival match.';paused=true;return true}
  if(m.t==='duel-error'){duelStatus12(String(m.text||'').slice(0,180));return true}
  if(m.t!=='duel-state')return false;
  const v=m.view;if(!v||v.v!==12||v.side!==1||!v.mine||!v.rival||!Number.isInteger(v.round)||v.round<1||v.round>DUEL12_ROUNDS||!Array.isArray(v.events))return true;

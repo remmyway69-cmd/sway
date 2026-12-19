@@ -30,11 +30,14 @@ function unpack(data){
  if(g.hero?.weapon!==undefined&&!['sword','spear','bow','axe'].includes(g.hero.weapon))reject();
  if(g.npcOrders!==undefined&&(!g.npcOrders||Array.isArray(g.npcOrders)||typeof g.npcOrders!=='object'||Object.keys(g.npcOrders).length>480||Object.entries(g.npcOrders).some(([k,v])=>!/^\d+$/.test(k)||+k<0||+k>=480||!Number.isInteger(v)||v<1||v>g.serial)))reject();
  if(!r||g.schema!==3||g.battle||g.over||!valid(g.day,1,1e7)||!valid(g.level,0,2)||!valid(g.stage,0,6)||!valid(g.pet,-1,3)||!valid(g.pop,0,100000)||!valid(g.serial,0,1e7))reject();
+ if(typeof relicValid15==='function'&&!relicValid15(g)||typeof module!=='undefined'&&!require('./relics15.js').relicValid15(g))reject();
+ if(typeof economyValid15==='function'&&!economyValid15(g)||typeof module!=='undefined'&&!require('./economy15.js').economyValid15(g))reject();
+ if(typeof eventsValid15==='function'&&!eventsValid15(g)||typeof module!=='undefined'&&!require('./events15.js').eventsValid15(g))reject();
  if(typeof validFounding14==='function'&&!validFounding14(g)||typeof module!=='undefined'&&!require('./sim.js').validFounding14(g))reject();
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
  if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8)))reject();
- if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>44||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
+ if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>68||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
  const ids=new Set();
  function entity(b){
   if(!pos(b)||!valid(b.id,1,g.serial)||ids.has(b.id))reject();

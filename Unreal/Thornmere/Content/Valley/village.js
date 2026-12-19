@@ -7,7 +7,7 @@ const villageLife=(()=>{
  const point=k=>({x:(k%nx+.5)*step+borderland.left,y:(Math.floor(k/nx)+.5)*step+borderland.top});
  const blocked=new Uint8Array(n),closed=new Int32Array(n),seen=new Int32Array(n),
    previous=new Int32Array(n),cost=new Float32Array(n);
- let generation=0,version='',layoutVersion='',terrainIndex=null,owner=null,town=null,hours=0;
+ let generation=0,version='',layoutVersion='',terrainIndex=null,owner=null,town=null,hours=0,routeBudget15=12;
  const directions=[1,-1,nx,-nx,nx+1,nx-1,1-nx,-nx-1];
  const family=['Weaver','Fletcher','Nash','Reeve','Mason','Ward','Wells','Baker','Marsh','Ford','Pike','Hill'];
  const width=b=>({hall:78,tower:30,shrine:61,mill:34}[b.k]||39)*(b.lv>1?1.14:1);
@@ -125,27 +125,33 @@ const villageLife=(()=>{
   inn:['Innkeeper','wave','Welcoming guests'],workshop:['Joiner','hammer','Crafting tools and crates','hammer']
  };
  function household(){
-  town={jobs:[],homes:[],worksites:[],hall:s.sites[0]};
+  town={jobs:[],homes:[],worksites:[],markets:[],shrines:[],seats:[s.sites[0]],hall:s.sites[0]};
   for(const b of s.sites){
    if(b.breaking)continue;
    if(b.build)town.worksites.push(b);
    else if(b.k==='home')town.homes.push(b);
-   else if(b.open&&b.staff)town[b.k]=b;
+   else if(b.open&&b.staff){town[b.k]=b;if(b.k==='market')town.markets.push(b);if(b.k==='shrine')town.shrines.push(b);if(b.k==='towncentre')town.seats.push(b)}
    for(let slot=0;slot<b.staff;slot++)town.jobs.push({b,slot})
   }
   if(typeof npcJobList==='function')town.jobs=npcJobList(s)
  }
  function register(o){
   const duty=town.jobs[o.i];
-  o.home=town.homes[o.i%town.homes.length]||town.hall;
   o.job=duty?.b||null;o.slot=duty?.slot??o.i;
+  // Local households and errands around each regional seat, not repeated
+  // marches across the entire 15,200-pace map to the original market.
+  const anchor=o.job||town.seats[o.i%town.seats.length]||town.hall;
+  const nearest=list=>list.reduce((a,b)=>!a||dist(b,anchor)<dist(a,anchor)?b:a,null);
+  o.seat=nearest(town.seats)||town.hall;
+  o.home=(o.job?nearest(town.homes):town.homes[o.i%town.homes.length])||o.seat;
+  o.market=nearest(town.markets)||o.seat;o.shrine=nearest(town.shrines)||o.seat;
   o.wildRole=s.npcWildOrders?.[o.i]||null;
   if(o.wildRole){o.job=null;o.trade=o.wildRole==='hunt'?'Hunter':'Fisher';return}
   o.wildAction=null;
   o.trade=o.job?(roles[o.job.build?'frame':o.job.k]||roles.hall)[0]:['Baker','Tenant','Courier','Herbalist'][o.i%4]
  }
  function mirrorWild(o,w){
-  o.x=w.x;o.y=w.y;o.heading=w.heading;o.aim=w.heading;o.path=[];o.speed=0;o.flee=false;
+  delete o.pendingRoute15;o.x=w.x;o.y=w.y;o.heading=w.heading;o.aim=w.heading;o.path=[];o.speed=0;o.flee=false;
   o.wildRole=w.role;o.trade=w.role==='hunt'?'Hunter':'Fisher';o.job=null;o.wildAction=w.wildAction||null;
   o.where=w.where;o.wait=w.wildAction?Math.max(0,w.wildAction.duration-w.wildAction.time):w.wait||0;o.duration=w.wildAction?.duration||1;
   o.activity={site:{x:w.x,y:w.y},clip:w.clip,where:w.where};
@@ -153,7 +159,7 @@ const villageLife=(()=>{
   o.clip=w.wildAction?(w.wildAction.kind==='hunt'?'bowAttack':w.wildAction.kind==='harvest'?'loot':'fish'):w.clip
  }
  function task(o,stop){
-  const duty=o.job,home=o.home,sale=town.market||town.hall;
+  const duty=o.job,home=o.home,sale=o.market||o.seat||town.hall;
   let site=duty||home,clip='idle',where='',going='',sound='',prop='',loaded=false;
   const base=duty?.build?'frame':duty?.k;
   if(stop===0){
@@ -179,7 +185,7 @@ const villageLife=(()=>{
   }else if(stop===2){
    site=home;where='Resting at home';going='Heading home';clip=o.i%3===0?'wave':'idle'
   }else{
-   site=town.shrine&&o.i%2?town.shrine:town.hall;where='Sharing news';going='Visiting '+plans[site.k][0].toLowerCase();clip='wave'
+   site=o.i%2?o.shrine||town.hall:o.seat||town.hall;where='Sharing news';going='Visiting '+plans[site.k][0].toLowerCase();clip='wave'
   }
   return {site,clip,where,going,sound,prop,loaded}
  }
@@ -197,6 +203,13 @@ const villageLife=(()=>{
   o.duration=({loot:1.95,wave:2.3,chop:1.14,harvest:1.52,hammer:.94,idle:3.2})[o.clip]+o.i%5*.033
  }
  function journey(o,activity,dest){
+  // Expensive searches are budgeted across render frames. Construction
+  // batches and large towns no longer trigger hundreds of A* runs at once.
+  if(routeBudget15<=0){
+   o.pendingRoute15={activity,dest};o.path=[];o.speed=0;o.clip='idle';
+   o.where='Preparing a route';o.wait=0;o.duration=2.3;o.activity={site:o.home||town.hall};return
+  }
+  routeBudget15--;delete o.pendingRoute15;
   // Reserve distinct standing slots even if several households reach the
   // stalls together. The reservation follows the route, not the moving feet.
   const busy=new Set();
@@ -228,6 +241,7 @@ const villageLife=(()=>{
   o.heading+=clamp(delta,-dt*8,dt*8);return Math.abs(delta)
  }
  function update(o,dt){
+  if(o.pendingRoute15){if(routeBudget15>0){const q=o.pendingRoute15;journey(o,q.activity,q.dest)}else return}
   if(s.foes.length&&hours>=o.alert){
    o.alert=hours+.43;
    const threat=s.foes.find(f=>Math.abs(f.x-o.x)<165&&dist(f,o)<165);
@@ -257,6 +271,7 @@ const villageLife=(()=>{
   journey(o,task(o,o.stop))
  }
  function tick(dt){
+  routeBudget15=walkers.length>180?8:walkers.length>70?12:30;
   if(owner!==s){owner=s;version='';layoutVersion='';hours=0;walkers.length=0}
   const index=typeof allTerrain==='function'?allTerrain:null;
   const layout=s.sites.map(b=>b.id+'-'+b.lv+':'+b.x+':'+b.y+':'+(b.rot||0)+':'+!!b.build+!!b.breaking).join()+'|'+(s.forts||[]).map(f=>f.id+':'+f.open+':'+!!f.build+':'+(f.yaw14||0)).join();

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Raise a medieval town in 3D. Lead a dynasty through the Hundred Shires, fortify the high hall and march across 25 districts against raider strongholds.">
 <title>Thornmere · The Hundred Shires</title>
-<link rel="stylesheet" href="game.css?v=14"></head>
+<link rel="stylesheet" href="game.css?v=15"></head>
 <body>
 <canvas id="world" aria-label="Thornmere in 3D"></canvas><div id="shade"></div>
 <div id="ui">
@@ -38,6 +38,7 @@
     <div class="reportLine"><span id="wildHint12">Wildlife</span></div><div class="actions"><button class="act" data-cmd="wildlife"><kbd>K</kbd> Hunt / Fish</button></div><div class="actions"><button class="act" data-cmd="escortNear">Call guard</button><button class="act" data-cmd="escortDismiss">Dismiss</button></div><button class="act" id="armor" data-cmd="heraldry" title="Cycle four lord designs (Y)">Heraldry · Y</button>
   </section>
   <section id="mission" class="plate"></section>
+  <div id="contractsClock15" class="plate" hidden aria-label="Frontier commissions"></div>
   <button id="danger" data-cmd="alert" hidden title="Locate the threat"></button>
   <section id="panel" class="plate" hidden></section>
   <div id="note" role="status"></div><div id="tip"></div>
@@ -64,42 +65,47 @@
 </div>
 <dialog id="netDialog" aria-labelledby="netTitle"></dialog>
 <input type="file" id="backup" accept=".json,application/json" hidden>
-<script src="archive.js?v=14"></script>
-<script src="points.js?v=14"></script>
-<script src="upgrade12.js?v=14"></script>
-<script src="escort12.js?v=14"></script>
-<script src="roads12.js?v=14"></script>
-<script src="towncentres12.js?v=14"></script>
-<script src="terrain12.js?v=14"></script>
-<script src="sim.js?v=14"></script>
-<script src="physics14.js?v=14"></script>
-<script src="traveller.js?v=14"></script>
-<script src="landscape.js?v=14"></script>
-<script src="atlas.js?v=14"></script>
-<script src="wilds.js?v=14"></script>
-<script src="journey.js?v=14"></script>
-<script src="wildlife12.js?v=14"></script>
-<script src="progression12.js?v=14"></script>
-<script src="sound.js?v=14"></script>
-<script src="interface.js?v=14"></script>
-<script src="weapons.js?v=14"></script>
-<script src="motion.js?v=14"></script>
-<script src="climate.js?v=14"></script>
-<script src="terrain3.js?v=14"></script>
-<script src="engine3.js?v=14"></script>
-<script src="architecture.js?v=14"></script>
-<script src="actors3d.js?v=14"></script>
-<script src="npcorders.js?v=14"></script>
-<script src="village.js?v=14"></script>
-<script src="particles3.js?v=14"></script>
-<script src="forest3.js?v=14"></script>
-<script src="inspect3.js?v=14"></script>
-<script src="camps3.js?v=14"></script>
-<script src="wildart12.js?v=14"></script>
-<script src="world3.js?v=14"></script>
-<script src="identity13.js?v=14"></script>
-<script src="duel12.js?v=14"></script>
-<script src="multiplayer.js?v=14"></script>
-<script src="layout14.js?v=14"></script>
-<script src="play.js?v=14"></script>
+<script src="archive.js?v=15"></script>
+<script src="points.js?v=15"></script>
+<script src="upgrade12.js?v=15"></script>
+<script src="escort12.js?v=15"></script>
+<script src="roads12.js?v=15"></script>
+<script src="towncentres12.js?v=15"></script>
+<script src="terrain12.js?v=15"></script>
+<script src="relics15.js?v=15"></script>
+<script src="economy15.js?v=15"></script>
+<script src="events15.js?v=15"></script>
+<script src="sim.js?v=15"></script>
+<script src="physics14.js?v=15"></script>
+<script src="traveller.js?v=15"></script>
+<script src="landscape.js?v=15"></script>
+<script src="atlas.js?v=15"></script>
+<script src="wilds.js?v=15"></script>
+<script src="journey.js?v=15"></script>
+<script src="wildlife12.js?v=15"></script>
+<script src="progression12.js?v=15"></script>
+<script src="sound.js?v=15"></script>
+<script src="interface.js?v=15"></script>
+<script src="weapons.js?v=15"></script>
+<script src="motion.js?v=15"></script>
+<script src="climate.js?v=15"></script>
+<script src="terrain3.js?v=15"></script>
+<script src="engine3.js?v=15"></script>
+<script src="architecture.js?v=15"></script>
+<script src="detail15.js?v=15"></script>
+<script src="actors3d.js?v=15"></script>
+<script src="npcorders.js?v=15"></script>
+<script src="village.js?v=15"></script>
+<script src="particles3.js?v=15"></script>
+<script src="forest3.js?v=15"></script>
+<script src="inspect3.js?v=15"></script>
+<script src="camps3.js?v=15"></script>
+<script src="wildart12.js?v=15"></script>
+<script src="world3.js?v=15"></script>
+<script src="identity13.js?v=15"></script>
+<script src="duel12.js?v=15"></script>
+<script src="multiplayer.js?v=15"></script>
+<script src="layout14.js?v=15"></script>
+<script src="platform15.js?v=15"></script>
+<script src="play.js?v=15"></script>
 </body></html>
