@@ -1,6 +1,10 @@
-# Thornmere · Native Realm (V24 alpha)
+# Thornmere · Native Realm (V25 gameplay repair alpha)
 
 **Native Unreal Engine 5.9 migration — Windows desktop.** This is a new local-play prototype of our original medieval strategy game. It no longer renders the HTML game in a WebBrowser widget. The 480 × 480 m seeded native valley, terrain collision, daylight, native skeletal characters and animals, building construction, economy, militia and frontier raids are implemented in C++.
+
+## V25 patch for existing V24 installations
+
+Extract the distributed Thornmere-V25-Patch.zip directly into this project folder, overwrite matching files, close Unreal Editor and run `Update-and-Play-V25.cmd`. The patch includes original updated tree meshes and textures; keep the already-imported V24 assets. Click a building card (or key 1–6), then click suitable ground. Right-click or Escape cancels placement. The new launcher builds, imports updated art, and starts standalone. V25 has not been compiled or playtested in Unreal on the development host; it requires on-PC verification.
 
 ## First launch (Windows)
 

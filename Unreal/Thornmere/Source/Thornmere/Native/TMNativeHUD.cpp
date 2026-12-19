@@ -283,6 +283,31 @@ void AThornmereNativeHUD::DrawFieldReport(const AThornmereNativeMode& Mode)
     Write(TEXT("T toggle army escort"), X + 15.0f, Y + 218.0f, Muted, 1.10f);
 }
 
+int32 AThornmereNativeHUD::BuildSlotAtCursor() const
+{
+    APlayerController* PC=GetOwningPlayerController();
+    float X=0.f,Y=0.f;
+    if(!PC || !PC->GetMousePosition(X,Y)) return INDEX_NONE;
+    X/=UIScale; Y/=UIScale;
+    const float Left=(LogicalWidth-818.f)*.5f+7.f, Top=LogicalHeight-132.f+7.f;
+    const float Cell=(818.f-14.f)/PlanCount;
+    if(Y<Top || Y>Top+91.f || X<Left || X>=Left+Cell*PlanCount) return INDEX_NONE;
+    const int32 Index=FMath::FloorToInt((X-Left)/Cell);
+    return FMath::Clamp(Index,0,PlanCount-1);
+}
+bool AThornmereNativeHUD::IsCursorOverHUD() const
+{
+    APlayerController* PC=GetOwningPlayerController();
+    float X=0.f,Y=0.f;
+    if(!PC || !PC->GetMousePosition(X,Y))return false;
+    X/=UIScale; Y/=UIScale;
+    const bool bBar=Y>=LogicalHeight-225.f && X>=(LogicalWidth-818.f)*.5f && X<=(LogicalWidth+818.f)*.5f;
+    const bool bSidebar=X<306.f && Y<470.f;
+    const bool bTop=Y<108.f;
+    const bool bRight=X>LogicalWidth-296.f && (Y<178.f || Y>LogicalHeight-181.f);
+    return bBar || bSidebar || bTop || bRight;
+}
+
 void AThornmereNativeHUD::DrawBuildBar(const AThornmereNativeMode& Mode, float Width, float Height)
 {
     const float BarW = 818.0f;
@@ -348,12 +373,12 @@ void AThornmereNativeHUD::DrawBuildBar(const AThornmereNativeMode& Mode, float W
         Panel(TX, TY, TooltipW, 82.0f, true);
         Write(Tool->Name, TX + 13.0f, TY + 8.0f, Parchment, 1.10f, false, true);
         Write(Cost(*Tool), TX + 14.0f, TY + 38.0f, CanAfford(*Tool, Mode) ? Moss : Danger, 1.12f);
-        Write(Tool->Description, TX + 14.0f, TY + 59.0f, Muted, 1.0f);
+        Write(Mode.bBuildMode && !Mode.PlacementHint.IsEmpty() ? Mode.PlacementHint : FString(Tool->Description), TX + 14.0f, TY + 59.0f, Muted, 1.0f);
     }
 
     const FString ModeLabel = Mode.bBuildMode
-        ? TEXT("BUILD  /  LMB place  ·  R rotate  /  RMB cancel")
-        : TEXT("B building plans  /  1-6 choose  /  LMB select  /  Shift+LMB add  /  RMB order");
+        ? TEXT("BUILD  /  click green footprint  ·  R rotate  /  RMB cancel")
+        : TEXT("Click a building or press 1-6  /  LMB select  /  Shift+LMB add  /  RMB order");
     Write(ModeLabel, Width * 0.5f, Height - 22.0f, Gold, 1.11f, true);
 }
 
@@ -405,6 +430,7 @@ void AThornmereNativeHUD::DrawHUD()
     UIScale = FMath::Max(0.25f, FMath::Min(Canvas->ClipX / 1920.0f, Canvas->ClipY / 1080.0f));
     const float Width = Canvas->ClipX / UIScale;
     const float Height = Canvas->ClipY / UIScale;
+    LogicalWidth=Width; LogicalHeight=Height;
 
     const double Now = FPlatformTime::Seconds();
     const double Delta = Now - PreviousDraw;

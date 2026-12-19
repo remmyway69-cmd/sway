@@ -38,6 +38,8 @@ private:
     FVector ManualDirection = FVector::ZeroVector;
     bool bManualSprint = false, bFallbackBody = false, bGaitActive = false, bRunGait = false;
     FName ActionName = NAME_None;
+    FName PlayingClip = NAME_None;
+    bool bTerrainRecovery=false;
     float ActionLeft = 0.f, DeathLeft = 12.f, DistancePhase = 0.f;
     float StuckTime = 0.f, AvoidDirection = 1.f;
     FVector LastPosition = FVector::ZeroVector;

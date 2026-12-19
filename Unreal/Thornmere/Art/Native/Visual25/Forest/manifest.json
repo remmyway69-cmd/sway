@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "post_import": "BuildForestMaterials.py",
+  "assets": [
+    {
+      "source": "ForestOakBark.png",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "ForestOakBark",
+      "kind": "texture"
+    },
+    {
+      "source": "ForestBeechBark.png",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "ForestBeechBark",
+      "kind": "texture"
+    },
+    {
+      "source": "ForestLeaf.png",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "ForestLeaf",
+      "kind": "texture"
+    },
+    {
+      "source": "ForestLeafCrown.png",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "ForestLeafCrown",
+      "kind": "texture"
+    },
+    {
+      "source": "ForestNeedle.png",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "ForestNeedle",
+      "kind": "texture"
+    },
+    {
+      "source": "ForestNeedleCrown.png",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "ForestNeedleCrown",
+      "kind": "texture"
+    },
+    {
+      "source": "Oak.fbx",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "Oak",
+      "kind": "static_mesh",
+      "lods": [
+        "Oak_LOD1.fbx",
+        "Oak_LOD2.fbx"
+      ]
+    },
+    {
+      "source": "Beech.fbx",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "Beech",
+      "kind": "static_mesh",
+      "lods": [
+        "Beech_LOD1.fbx",
+        "Beech_LOD2.fbx"
+      ]
+    },
+    {
+      "source": "Pine.fbx",
+      "destination": "/Game/Native/Forest",
+      "asset_name": "Pine",
+      "kind": "static_mesh",
+      "lods": [
+        "Pine_LOD1.fbx",
+        "Pine_LOD2.fbx"
+      ]
+    }
+  ]
+}

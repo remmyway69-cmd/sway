@@ -25,7 +25,7 @@
 namespace
 {
     constexpr float MapLimit = 23200.f;
-    constexpr float DayDuration = 90.f;
+    constexpr float DayDuration = 180.f;
     struct FBuildingRule { FName Kind; int32 Timber, Stone; float Radius, BuildSeconds; };
     const FBuildingRule Rules[] = {
         {TEXT("House"),8,0,550.f,12.f},
@@ -97,12 +97,36 @@ void AThornmereNativeController::ToggleThirdPerson()
 }
 FVector AThornmereNativeController::CursorGround(bool& bValid) const
 {
-    bValid = false;
-    FHitResult Hit;
-    if (GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), true, Hit))
+    bValid=false;
+    const AThornmereNativeMode* Game=GetWorld()?GetWorld()->GetAuthGameMode<AThornmereNativeMode>():nullptr;
+    FVector RayStart,RayDirection;
+    if(!Game || !DeprojectMousePositionToWorld(RayStart,RayDirection) || RayDirection.Z>-.005f) return FVector::ZeroVector;
+    // Cast against the exact terrain height field rather than unintentionally
+    // picking rooftops, tree canopies, or the invisible building footprint.
+    float PrevT=0.f;
+    bool bPreviousAbove=false;
+    for(float T=0.f; T<=64000.f; T+=220.f)
     {
-        bValid = true;
-        return Hit.ImpactPoint;
+        const FVector P=RayStart+RayDirection*T;
+        if(FMath::Abs(P.X)>MapLimit || FMath::Abs(P.Y)>MapLimit)
+        {bPreviousAbove=false;continue;}
+        const bool bAbove=P.Z>=Game->Ground(P.X,P.Y);
+        if(!bAbove && bPreviousAbove)
+        {
+            float A=PrevT,B=T;
+            for(int32 I=0;I<10;++I)
+            {
+                const float M=(A+B)*.5f;
+                const FVector Mid=RayStart+RayDirection*M;
+                if(Mid.Z>=Game->Ground(Mid.X,Mid.Y))A=M;
+                else B=M;
+            }
+            FVector Result=RayStart+RayDirection*((A+B)*.5f);
+            Result.Z=Game->Ground(Result.X,Result.Y);
+            bValid=true;
+            return Result;
+        }
+        PrevT=T; bPreviousAbove=bAbove;
     }
     return FVector::ZeroVector;
 }
@@ -149,23 +173,44 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
         const FKey KeyList[] = {EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six};
         for (int32 I=0; I<6; ++I) if (Press(KeyList[I])) { Game->BuildKind = Rules[I].Kind; Game->bBuildMode = true; }
         if (Press(EKeys::R)) RotationQuarter = (RotationQuarter+1)%4;
+        if (Press(EKeys::Escape)) Game->bBuildMode=false;
+        AThornmereNativeHUD* HUD=Cast<AThornmereNativeHUD>(GetHUD());
+        const bool bOverHUD=HUD && HUD->IsCursorOverHUD();
+        const bool bLeftPressed=Press(EKeys::LeftMouseButton);
+        const bool bRightPressed=Press(EKeys::RightMouseButton);
+        if(bLeftPressed && HUD)
+        {
+            const int32 Slot=HUD->BuildSlotAtCursor();
+            if(Slot>=0 && Slot<6)
+            {
+                Game->BuildKind=Rules[Slot].Kind; Game->bBuildMode=true;
+                Game->Status=FString::Printf(TEXT("%s selected. Click an open green site."),*Game->BuildKind.ToString());
+            }
+        }
         bool bValidPoint = false;
-        FVector Point = CursorGround(bValidPoint);
+        FVector Point=FVector::ZeroVector;
+        if(!bOverHUD && (Game->bBuildMode || bRightPressed)) Point=CursorGround(bValidPoint);
         if (Game->bBuildMode && bValidPoint)
         {
             Point = ToGround(Game, Point);
             const FBuildingRule* Rule = FindRule(Game->BuildKind);
             if (Rule)
             {
-                const bool bOkay = Game->CanBuildAt(Game->BuildKind, Point);
+                FString Why;
+                const bool bOkay = Game->CanBuildAt(Game->BuildKind, Point, &Why);
+                Game->PlacementHint=bOkay?TEXT("Green: click to place"):Why;
                 const FVector Extents(Rule->Radius *.75f,Rule->Radius*.52f,10);
                 DrawDebugBox(GetWorld(),Point+FVector(0,0,12),Extents,FQuat(FVector::UpVector,RotationQuarter*PI*.5f),
                     bOkay ? FColor(120,225,120) : FColor(255,90,60),false,0.f,0,4.f);
             }
         }
-        if (Press(EKeys::LeftMouseButton))
+        if (bLeftPressed && !bOverHUD)
         {
-            if (Game->bBuildMode && bValidPoint) Game->TryBuild(Point, RotationQuarter);
+            if (Game->bBuildMode)
+            {
+                if(bValidPoint) Game->TryBuild(Point, RotationQuarter);
+                else Game->Status=TEXT("Aim at open ground within the map.");
+            }
             else
             {
                 FHitResult Hit;
@@ -173,10 +218,10 @@ void AThornmereNativeController::Tick(float DeltaSeconds)
                 Game->SelectCitizen(Cast<ATMNativeCitizen>(Hit.GetActor()), bFast);
             }
         }
-        if (Press(EKeys::RightMouseButton))
+        if (bRightPressed)
         {
             if (Game->bBuildMode) Game->bBuildMode = false;
-            else if (bValidPoint)
+            else if (bValidPoint && !bOverHUD)
             {
                 FHitResult Hit;
                 GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility),false,Hit);
@@ -322,6 +367,7 @@ bool AThornmereNativeMode::CanBuildAt(FName KindName,FVector Position,FString* W
 {
     auto Fail=[Why](const TCHAR* Message){if(Why)*Why=Message;return false;};
     if(bDefeated)return Fail(TEXT("The fief has fallen."));
+    if(Speed<=0.f)return Fail(TEXT("Resume simulation with Space."));
     const FBuildingRule* Rule=FindRule(KindName);
     if(!Rule)return Fail(TEXT("Choose a structure."));
     if(Timber<Rule->Timber||Stone<Rule->Stone)return Fail(TEXT("Insufficient building materials."));
@@ -343,10 +389,7 @@ bool AThornmereNativeMode::CanBuildAt(FName KindName,FVector Position,FString* W
         if(FVector::Dist2D(Position,Building->GetActorLocation())<Rule->Radius+(Other?Other->Radius:500.f))
             return Fail(TEXT("Leave room around existing buildings."));
     }
-    // A building may not be placed over a resident or animal.
-    for(const ATMNativeCitizen* Citizen:Citizens)
-        if(IsValid(Citizen)&&Citizen->IsAliveUnit()&&FVector::Dist2D(Position,Citizen->GetActorLocation())<Rule->Radius*.65f)
-            return Fail(TEXT("Move the residents clear first."));
+    // Construction sites remain nonblocking until their workers have cleared.
     return true;
 }
 bool AThornmereNativeMode::TryBuild(FVector Position,int32 QuarterTurn)
@@ -359,6 +402,15 @@ bool AThornmereNativeMode::TryBuild(FVector Position,int32 QuarterTurn)
     if(!Building){Status=TEXT("Could not create construction site.");return false;}
     if(Forest)Forest->ReserveBuildingFootprint(Position,Rule->Radius);
     Timber-=Rule->Timber; Stone-=Rule->Stone;
+    for(ATMNativeCitizen* Resident:Citizens)
+    {
+        if(!IsValid(Resident)||!Resident->IsAliveUnit()||Resident->bHostile||Resident->bManual)continue;
+        if(FVector::Dist2D(Resident->GetActorLocation(),Position)<Rule->Radius+80.f)
+        {
+            Resident->SetOrder(Approach(Building,Resident->GetUniqueID()));
+            Resident->JobTimer=Rule->BuildSeconds+3.f;
+        }
+    }
     Status=FString::Printf(TEXT("%s foundation laid. Construction has begun."),*BuildKind.ToString());
     return true;
 }

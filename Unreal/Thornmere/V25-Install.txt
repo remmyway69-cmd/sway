@@ -1,0 +1,15 @@
+THORNMERE V25 — GAMEPLAY REPAIR
+1. Close all running Unreal Editor and game windows.
+2. Extract ALL contents of Thornmere-V25-Patch.zip directly into your existing
+   Thornmere project directory (the one containing Thornmere.uproject).
+   For example: C:\Users\PCS\Desktop\sway-main\Unreal\Thornmere
+   Choose Replace files when prompted. Do not delete existing Content or Art.
+3. Double-click Update-and-Play-V25.cmd. Keep the window open until launch.
+4. In the standalone game, click Cottage or Farm along the bottom, then click
+   valid open terrain. The placement outline indicates validity. Space resumes
+   a paused simulation. R rotates. Right-click or Escape cancels.
+5. Click a villager to select; right-click open ground to move them.
+   Press F to switch to direct lord movement; F returns to strategy mode.
+If the update fails, send Thornmere-build.log or Thornmere-v25-import.log.
+The updated source and generated art passed static checks, but a native Unreal
+5.9 build and gameplay test on Windows remain required.

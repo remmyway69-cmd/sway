@@ -54,9 +54,10 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     int32 Timber = 40, Stone = 12, Food = 28, Gold = 24, Population = 0, Day = 1;
     int32 ArmyCount = 0, RaidersAlive = 0, SelectedCount = 0;
-    float Clock = .32f, Speed = 1.f, Approval = 75.f;
+    float Clock = .40f, Speed = 1.f, Approval = 75.f;
     FString Weather = TEXT("Clear"), Season = TEXT("Spring"), Status = TEXT("Preparing the settlement...");
     FName BuildKind = TEXT("House");
+    FString PlacementHint;
     bool bBuildMode = false;
     float HallIntegrity = 100.f;
     int32 WorldSeed = 438125;

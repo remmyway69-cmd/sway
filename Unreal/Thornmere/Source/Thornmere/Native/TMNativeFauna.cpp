@@ -45,7 +45,7 @@ FString AssetPath(const FString& ObjectName)
 }
 float GroundAt(const FVector& P,int32 Seed)
 {
-    return static_cast<float>(ATMNativeTerrain::HeightAt(P.X,P.Y,Seed));
+    return static_cast<float>(ATMNativeTerrain::SurfaceAt(P.X,P.Y,Seed));
 }
 uint32 ShadeCoat(uint32 RGB,float Weight)
 {
@@ -125,7 +125,7 @@ ATMNativeFauna::ATMNativeFauna()
     Skeletal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Skeletal->SetGenerateOverlapEvents(false);
     Skeletal->bEnableUpdateRateOptimizations=true;
-    Skeletal->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+    Skeletal->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPose;
 }
 
 void ATMNativeFauna::Initialize(FName Species,int32 Seed,FVector Origin)
@@ -153,7 +153,12 @@ void ATMNativeFauna::Initialize(FName Species,int32 Seed,FVector Origin)
         // Stable colour selection, independent of the animal movement RNG.
         const uint32 CoatHash=HashCombineFast(HashCombineFast(static_cast<uint32>(Seed),OriginHash),0x5fe1935bu);
         ApplyAlternateCoat(Skeletal,Mesh,Rule,(CoatHash&1u)!=0);
-        Skeletal->SetAnimInstanceClass(UTMNativeMotionInstance::StaticClass());
+        const FBoxSphereBounds Bounds=Mesh->GetImportedBounds();
+        const float Actual=Bounds.BoxExtent.Z*2.f;
+        const float Expected=SpeciesName==TEXT("Hare")?48.f:SpeciesName==TEXT("Horse")?190.f:SpeciesName==TEXT("Deer")?165.f:SpeciesName==TEXT("Cow")?140.f:85.f;
+        if(Actual>.001f&&(Actual<Expected*.4f||Actual>Expected*3.f)) Skeletal->SetWorldScale3D(FVector(FMath::Clamp(Expected/Actual,.001f,1000.f)));
+        Skeletal->bComponentUseFixedSkelBounds=true;
+        Skeletal->SetAnimationMode(EAnimationMode::AnimationSingleNode);
         for(const TCHAR* ClipName : {TEXT("Idle"),TEXT("Walk"),TEXT("Run"),TEXT("Graze"),TEXT("Fall")})
         {
             const FString Name=AssetName+TEXT("_")+ClipName;

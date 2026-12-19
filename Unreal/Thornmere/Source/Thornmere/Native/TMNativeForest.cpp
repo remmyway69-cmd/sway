@@ -50,7 +50,9 @@ UHierarchicalInstancedStaticMeshComponent* ATMNativeForest::GetSpecies(int32 Spe
 void ATMNativeForest::SetupSpecies(UHierarchicalInstancedStaticMeshComponent* Component,
                                  const TCHAR* AssetPath, const TCHAR* FallbackPath)
 {
-    UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, AssetPath);
+    const FString NewPath=FString(AssetPath).Replace(TEXT("/Game/Native/Forest/"),TEXT("/Game/Native/ForestV25/"));
+    UStaticMesh* Mesh=LoadObject<UStaticMesh>(nullptr,*NewPath,nullptr,LOAD_NoWarn);
+    if(!Mesh) Mesh=LoadObject<UStaticMesh>(nullptr,AssetPath);
     const bool bImported = Mesh != nullptr;
     if (!Mesh)
     {

@@ -2,6 +2,7 @@
 #include "TMNativeMotion.h"
 #include "ThornmereNativeMode.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Animation/AnimSingleNodeInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -37,6 +38,7 @@ ATMNativeCitizen::ATMNativeCitizen()
     GetCapsuleComponent()->InitCapsuleSize(32.f, 93.f);
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
     AutoPossessAI = EAutoPossessAI::Disabled;
     bUseControllerRotationYaw = false;
     UCharacterMovementComponent* Move = GetCharacterMovement();
@@ -50,7 +52,8 @@ ATMNativeCitizen::ATMNativeCitizen()
     Move->MaxStepHeight = 42.f;
     GetMesh()->SetRelativeLocation(FVector(0, 0, -93));
     GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+    GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPose;
+    GetMesh()->bComponentUseFixedSkelBounds=true;
     GetMesh()->bEnableUpdateRateOptimizations = true;
     SelectionDisc = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SelectionMarker"));
     SelectionDisc->SetupAttachment(GetCapsuleComponent());
@@ -78,7 +81,17 @@ void ATMNativeCitizen::Initialize(FName UnitKind, bool bInHostile, FName JobName
     if (HumanMesh)
     {
         GetMesh()->SetSkeletalMeshAsset(HumanMesh);
-        GetMesh()->SetAnimInstanceClass(UTMNativeMotionInstance::StaticClass());
+        // Native engine single-node playback is a reliable first-pass
+        // baseline for the imported FBX skeletons. Correct gross unit-scale
+        // discrepancies without changing physics or the actor capsule.
+        const FBoxSphereBounds ArtBounds=HumanMesh->GetImportedBounds();
+        const float Height=2.f*ArtBounds.BoxExtent.Z;
+        const float ArtScale=Height>0.001f && (Height<120.f || Height>240.f)?FMath::Clamp(180.f/Height,.001f,1000.f):1.f;
+        GetMesh()->SetRelativeScale3D(FVector(ArtScale));
+        GetMesh()->SetRelativeLocation(FVector(0,0,-93.f-(ArtBounds.Origin.Z-ArtBounds.BoxExtent.Z)*ArtScale));
+        GetMesh()->SetVisibility(true,true);
+        GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        UE_LOG(LogTemp,Display,TEXT("Thornmere citizen %s: imported height %.2f cm, correction %.3f"),*HumanMesh->GetName(),Height,ArtScale);
         static const FName MotionNames[] = { TEXT("Idle"),TEXT("Walk"),TEXT("Run"),TEXT("Attack"),TEXT("Work"),TEXT("GuardPose"),TEXT("Fall"),TEXT("Bow"),TEXT("Harvest"),TEXT("Parry") };
         for (FName MotionName : MotionNames)
             if (UAnimSequenceBase* Asset = LoadCitizenAsset<UAnimSequenceBase>(TEXT("Human_") + MotionName.ToString()))
@@ -92,7 +105,8 @@ void ATMNativeCitizen::Initialize(FName UnitKind, bool bInHostile, FName JobName
         SelectionDisc->SetStaticMesh(MarkerMesh);
         SelectionDisc->SetRelativeScale3D(FVector(.95f, .95f, .018f));
         SelectionDisc->SetRelativeLocation(FVector(0, 0, -91));
-        ColorPart(SelectionDisc, FLinearColor(.56f, .39f, .05f));
+        ColorPart(SelectionDisc, bHostile?FLinearColor(.54f,.05f,.04f):UnitType==TEXT("Lord")?FLinearColor(.7f,.42f,.07f):FLinearColor(.12f,.24f,.15f));
+        SetSelected(false);
     }
 }
 void ATMNativeCitizen::BuildFallback()
@@ -140,7 +154,11 @@ void ATMNativeCitizen::SetManualInput(FVector InputDirection, bool bSprint)
 }
 void ATMNativeCitizen::SetSelected(bool bNewSelected)
 {
-    if (SelectionDisc) SelectionDisc->SetVisibility(bNewSelected);
+    if (SelectionDisc)
+    {
+        SelectionDisc->SetVisibility(IsAliveUnit());
+        SelectionDisc->SetRelativeScale3D(FVector(bNewSelected?1.05f:.32f,bNewSelected?1.05f:.32f,.018f));
+    }
 }
 void ATMNativeCitizen::BeginAction(FName Clip, float Seconds)
 {
@@ -178,21 +196,27 @@ void ATMNativeCitizen::UpdateAnimation(FName ClipName, float SpeedAmount, float 
         }
         return;
     }
-    UTMNativeMotionInstance* Motion = Cast<UTMNativeMotionInstance>(GetMesh()->GetAnimInstance());
-    if (!Motion) return;
     UAnimSequenceBase* ClipAsset = Clips.FindRef(ClipName);
-    if (!ClipAsset) ClipAsset = Clips.FindRef(TEXT("Idle"));
+    if (!ClipAsset) { ClipName=TEXT("Idle"); ClipAsset = Clips.FindRef(ClipName); }
     if (!ClipAsset) return;
     const bool bLocomotion = ClipName == TEXT("Walk") || ClipName == TEXT("Run");
     const bool bLoop = ClipName == TEXT("Idle") || ClipName == TEXT("Walk") || ClipName == TEXT("Run") || ClipName == TEXT("Work") || ClipName == TEXT("GuardPose");
     const float Stride = ClipName == TEXT("Run") ? 210.f : 155.f;
-    if (bLocomotion)
+    if (PlayingClip!=ClipName)
     {
-        DistancePhase = FMath::Frac(DistancePhase + FMath::Max(0.f, SpeedAmount * DeltaSeconds) / Stride);
-        Motion->SetMotionPhase(DistancePhase);
+        GetMesh()->PlayAnimation(ClipAsset,bLoop);
+        PlayingClip=ClipName;
     }
-    else Motion->SetMotionPhase(-1.f);
-    Motion->SetDesired(ClipAsset, bLoop, 1.f);
+    if (UAnimSingleNodeInstance* Instance=GetMesh()->GetSingleNodeInstance())
+    {
+        if(bLocomotion)
+        {
+            DistancePhase=FMath::Frac(DistancePhase+FMath::Max(0.f,SpeedAmount*DeltaSeconds)/Stride);
+            Instance->SetPosition(DistancePhase*ClipAsset->GetPlayLength(),false);
+            Instance->SetPlayRate(0.f);
+        }
+        else Instance->SetPlayRate(1.f);
+    }
 }
 void ATMNativeCitizen::Tick(float DeltaSeconds)
 {
@@ -213,6 +237,23 @@ void ATMNativeCitizen::Tick(float DeltaSeconds)
         return;
     }
     GetMesh()->bPauseAnims = false;
+    if(Game)
+    {
+        const FVector Location=GetActorLocation();
+        const float Floor=Game->Ground(Location.X,Location.Y)+GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+2.f;
+        if (Location.Z<Floor-36.f && !bTerrainRecovery)
+        {
+            bTerrainRecovery=true;
+            GetCharacterMovement()->StopMovementImmediately();
+            GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+            UE_LOG(LogTemp,Warning,TEXT("Thornmere terrain collision recovery for %s"),*GetName());
+        }
+        if(bTerrainRecovery)
+        {
+            FVector Safe=Location; Safe.Z=Floor;
+            SetActorLocation(Safe,false,nullptr,ETeleportType::TeleportPhysics);
+        }
+    }
     ActionLeft = FMath::Max(0.f, ActionLeft - DeltaSeconds * SimSpeed);
     FVector Direction = FVector::ZeroVector;
     if (bManual) Direction = ManualDirection;
@@ -237,6 +278,7 @@ void ATMNativeCitizen::Tick(float DeltaSeconds)
     LastPosition = GetActorLocation();
     const bool bSprint = bManual ? bManualSprint : (bHostile || IsSoldier()) && FVector::Dist2D(OrderGround, GetActorLocation()) > 900.f;
     GetCharacterMovement()->MaxWalkSpeed = (bSprint ? 320.f : 148.f) * FMath::Min(SimSpeed, 1.6f);
+    GetCharacterMovement()->MaxFlySpeed=GetCharacterMovement()->MaxWalkSpeed;
     if (ActionLeft <= 0.f || bManual)
         GetCharacterMovement()->AddInputVector(Direction, true);
     const float MovementSpeed = GetVelocity().Size2D();

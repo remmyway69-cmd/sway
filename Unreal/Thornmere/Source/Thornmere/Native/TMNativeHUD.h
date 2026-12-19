@@ -18,6 +18,9 @@ class THORNMERE_API AThornmereNativeHUD : public AHUD
 
 public:
     virtual void DrawHUD() override;
+    // The same screen-space geometry is used by drawing and controller input.
+    int32 BuildSlotAtCursor() const;
+    bool IsCursorOverHUD() const;
 
 private:
     void Rect(float X, float Y, float W, float H, const FLinearColor& Color);
@@ -32,6 +35,7 @@ private:
     void DrawControls(const AThornmereNativeMode& Mode, float Width, float Height);
     void DrawGraphics(float Width);
     float UIScale = 1.0f;
+    float LogicalWidth = 1920.f, LogicalHeight = 1080.f;
     float SmoothedFPS = 60.0f;
     double PreviousDraw = 0.0;
 };
