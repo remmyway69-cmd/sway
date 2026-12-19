@@ -45,7 +45,8 @@ function ink(root=document){
  })
 }
 function crest(){
- let g=el('crest').getContext('2d');g.scale(2,2);
+ if(typeof identityFor13==='function'&&identityFor13()){drawCrest13(el('crest'),identityFor13());return}
+ let g=el('crest').getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,72,86);
  let p=new Path2D('M6 6H66V50Q65 67 36 81Q7 67 6 50Z');let bg=g.createLinearGradient(4,6,68,43);bg.addColorStop(0,'#ac4632');bg.addColorStop(1,'#572322');g.fillStyle=bg;g.fill(p);g.strokeStyle='#d6ad61';g.lineWidth=2;g.stroke(p);g.lineWidth=.8;g.stroke(new Path2D('M10 10H62V48Q60 64 36 75Q12 64 10 48Z'));
  g.strokeStyle=g.fillStyle='#ffdc8e';g.lineWidth=2.1;g.lineCap='round';g.lineJoin='round';
  for(let d of [-1,1]){g.save();g.translate(36,0);g.scale(d,1);g.stroke(new Path2D('M2 40Q4 35 12 32Q20 29 20 17 M11 32Q14 26 11 21 M5 36L5 28 M19 26L24 22'));g.fill(new Path2D('M6 41L18 37L13 44L6 46Z'));g.restore()}
@@ -151,7 +152,7 @@ function drawPanel(){
  if(buildTab==='forts')html+=fortPlans();
  else if(buildTab==='roads'&&typeof roadOptions12==='function')html+=roadOptions12(s,buildKey);
  else{
- html+='<p>Choose a plan, then click open land. Right-click to cancel.</p>';
+ html+='<div class="actions plotTools13">'+btn('Rotate '+plotRot13*90+'° · Z','rotate')+btn(multiPlot13?'Multi-build ON · L':'Multi-build OFF · L','multiPlot13',multiPlot13)+'</div><p>'+(multiPlot13?'Choose a plan and drag to queue a rectangular group of up to 16 buildings.':'Choose a plan, then click open land. Rotate with Z. Hold Shift to repeat.')+' Right-click to cancel.</p>';
  for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+(w===1?' worker':' workers'):''))+'</button>'
  }}
  if(panel==='plot'){

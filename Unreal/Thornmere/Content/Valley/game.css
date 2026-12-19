@@ -285,3 +285,34 @@ button.row:hover,.row.chosen{background:#b9985526;color:#ffe196}
 #travel .vitality12{height:7px;margin:5px 0 6px}#vital12{background:linear-gradient(90deg,#a84e38,#e5a46c);width:100%}#wildHint12{line-height:1.25;color:#c6d9ad;margin:7px 0 0;font-weight:500}#travel #escortLabel12{color:#d4c29a;font-weight:500}#travel .reportLine{font-size:11px}#travel .actions + .actions{margin-top:6px}
 
 .seat-select12{display:grid;grid-template-columns:1fr 1fr;gap:5px}.seat-select12 button{display:block;font-size:12px;line-height:1.3;padding:6px 4px}
+
+/* Ground-level perspective mode: keep the full set of controls in a low,
+   compact field HUD and allow the street panorama to occupy the viewport. */
+body.street13 #travel{top:auto;bottom:92px;max-height:46vh;overflow-y:auto;background:#152026e8;max-width:300px}
+body.street13 #mission{display:none}
+body.street13 #travel p{font-size:11px;line-height:1.4}
+body.street13 #travel .actions{gap:4px}
+body.street13 #travel .act{padding:5px 8px;font-size:12px}
+body.street13 #travel .meter{height:5px}
+body.street13 #street13.active{color:#e8ca8b;background:#72482888}
+@media(max-width:800px){body.street13 #travel{bottom:76px;max-width:240px;max-height:40vh}}
+
+#modal.creatorModal13{width:min(850px,95vw);padding:24px}
+.creator13{display:grid;grid-template-columns: minmax(180px, .88fr) minmax(280px,1fr);gap:26px}
+.creatorPreview13{position:relative;background:linear-gradient(150deg,#33443b,#111e24);border:1px solid #9a815155;min-height:400px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px}
+#lordPreview13{width:100%;max-width:305px;object-fit:contain}
+#crestPreview13{position:absolute;width:85px;height:auto;top:16px;right:14px}
+.creatorPreview13 h3{font-size:21px;text-align:center;margin:2px}
+.creatorPreview13 p{margin:4px;color:#d3c39b}
+.creatorFields13>label,.creatorGrid13 label{display:block;margin-top:11px;color:#dcc89f;font:12px var(--ui)}
+.creatorFields13 input:not([type=color]),.creatorFields13 select{display:block;width:100%;margin-top:5px;padding:8px 10px;font:14px var(--ui);border:1px solid #86744e;background:#121d23;color:#f6e7c3;border-radius:3px}
+.creatorGrid13{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.creatorGrid13 input[type=color]{width:100%;display:block;height:35px;background:#121d23;border:1px solid #86744e;padding:2px;margin-top:4px}
+.palette13{display:flex;gap:8px;margin:15px 0}
+.palette13 button{width:33px;height:28px;background:var(--swatch);border:1px solid #ac9867;border-radius:3px}
+#modal.mainModal13{width:510px;background:linear-gradient(135deg,#1b2e31f5,#142025f5);border:1px solid #aa9463}
+.mainMenu13 h2{font-size:43px!important;line-height:1.05;margin:12px 0}
+.mainMenu13 .act{padding:13px;margin-top:8px}
+#armyName13{display:block;max-width:162px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#journeys button{padding-left:8px;padding-right:8px}
+@media(max-width:720px){.creator13{grid-template-columns:1fr}.creatorPreview13{min-height:220px}#lordPreview13{max-width:170px}#modal.creatorModal13{width:92vw}}

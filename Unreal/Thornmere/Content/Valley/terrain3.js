@@ -150,15 +150,15 @@ function refreshLand(){
  paths3=buildRoadSegments(lanes).concat(typeof roadTerrain12==='function'?roadTerrain12(s):[]);
  // Broad, softly blended dirt shoulders and two worn wheel tracks.
  function paintTrack(track,width){
-  path(c,track,'#50402732',width+17);path(c,track,'#927a4b91',width+9);
-  path(c,track,terrain===3?'#b4b0a1':'#ac916c',width);
-  path(c,track,terrain===3?'#d0cbbc':'#c6ac82',width*.72);
+  path(c,track,'#50402732',width+17);path(c,track,'#8b7c62a0',width+9);
+  path(c,track,terrain===3?'#b4b0a1':'#99866e',width);
+  path(c,track,terrain===3?'#d0cbbc':'#b4a18a',width*.72);
   for(let sign of [-1,1]){
    const wheel=track.map((p,i)=>{
     const A=track[Math.max(0,i-1)],B=track[Math.min(track.length-1,i+1)],dx=B[0]-A[0],dy=B[1]-A[1],d=Math.hypot(dx,dy)||1;
     return [p[0]-dy/d*width*.29*sign,p[1]+dx/d*width*.29*sign]
    });
-   path(c,wheel,'#755e4194',width*.12);path(c,wheel,'#d7bd92a2',width*.05)
+   path(c,wheel,'#755e4194',width*.12);path(c,wheel,'#b7a18aa2',width*.05)
   }
  }
  for(let track of roads)paintTrack(track,27);
@@ -203,8 +203,8 @@ function refreshLand(){
  }
 }
 function landMesh(){
- const v=view3,d=zoom<.42?112:zoom<.8?64:zoom<1.5?42:zoom<2.5?24:18;
- const R=Math.min(10600,.55*Math.hypot(sx,sy/v.up)/zoom+360);
+ const v=view3,d=v.vista?64:v.street?30:zoom<.42?112:zoom<.8?64:zoom<1.5?42:zoom<2.5?24:18;
+ const R=v.vista?streetRange13()+550:v.street?streetRange13()+110:Math.min(10600,.55*Math.hypot(sx,sy/v.up)/zoom+360);
  const startX=Math.max(borderland.left,Math.floor((cam.x-R)/d)*d),endX=Math.min(borderland.right,cam.x+R);
  const startY=Math.max(borderland.top,Math.floor((cam.y-R)/d)*d),endY=Math.min(borderland.bottom,cam.y+R);
  const tint=0xf0f0ed;
@@ -287,7 +287,7 @@ function pasture(x,y,k,j){
  }
 }
 function flora3D(){
- const R=Math.min(10600,Math.hypot(sx,sy/view3.up)*.55/zoom+290);
+ const R=view3.vista?streetRange13()+550:view3.street?streetRange13()+100:Math.min(10600,Math.hypot(sx,sy/view3.up)*.55/zoom+290);
  const quality=zoom<(view3.software?1.85:1.38)?0:zoom<(view3.software?3.5:2.62)?1:2;
  const clear=(x,y,r=0)=>terrainClears(x,y,146+r,146+r).some(b=>b.factor>.3&&Math.hypot(x-b.x,(y-b.y)*(b.ellipse||1.45))<b.rad+r);
  for(let y of ford)if(onScene(river(y),y,150))bridge3D(y,animClock);
@@ -321,10 +321,10 @@ function flora3D(){
   if(!onScene(o.x,o.y,140,z)||typeof roadClear12==='function'&&roadClear12(s,o.x,o.y,7))continue;
   if(s.forts?.some(f=>wallGap(o,f)<16)||s.scars?.some(p=>dist(p,o)<79))continue;
   let [px,py]=project(o.x,o.y,z);
-  if((exploring||follow)&&Math.abs(px-sx*.5)<o.s*zoom*.41&&py>sy*.5&&py<sy*.5+o.s*zoom)continue;
+  if(!view3.street&&(exploring||follow)&&Math.abs(px-sx*.5)<o.s*zoom*.41&&py>sy*.5&&py<sy*.5+o.s*zoom)continue;
   // Conserve triangle budget while the entire province is on screen.
   if(zoom<.54&&Math.abs(Math.imul(Math.floor(o.x/23)+217,31)+Math.floor(o.y/19))%3===0)continue;
-  tree3D(o,z,quality,animClock)
+  tree3D(o,z,view3.vista?Math.hypot(o.x-cam.x,o.y-cam.y)>750?0:1:view3.street?nearDetail13(o,quality):quality,animClock)
  }
  if(typeof terrainScatter12==='function')terrainScatter12(R,quality,clear);
  for(let e of treeFalls){
@@ -334,10 +334,11 @@ function flora3D(){
  if(zoom<(view3.software?1.4:.88))return;
  // At strategy zoom each patch is a few blades; close views become a denser
  // bent-blade meadow with coherent gusts rather than a moving green texture.
- const step=zoom>2.75?17:zoom>1.6?26:44;
+ const step=view3.street?19:zoom>2.75?17:zoom>1.6?26:44;
  // Tufts, flowering heather and reeds share the ground normal and sway. A
  // deterministic scatter makes camera motion stable and eliminates popping.
- for(let y=Math.floor((cam.y-R)/step)*step;y<cam.y+R;y+=step)for(let x=Math.floor((cam.x-R)/step)*step;x<cam.x+R;x+=step){
+ const grassR=view3.vista?Math.min(700,R):view3.street?Math.min(650,R):R;
+ for(let y=Math.floor((cam.y-grassR)/step)*step;y<cam.y+grassR;y+=step)for(let x=Math.floor((cam.x-grassR)/step)*step;x<cam.x+grassR;x+=step){
   if(x<borderland.left||x>borderland.right||y<borderland.top||y>borderland.bottom||!onScene(x,y,55,regionalZ(x,y))||wet(x,y))continue;
   let rnd=rng((x*4973+y)*719),A=x+step*rnd(),B=y+step*rnd();
   if(wet(A,B)||roadNear(A,B,20)||onPath(A,B,paths3,12)||clear(A,B,2)||typeof roadClear12==='function'&&roadClear12(s,A,B,2))continue;
@@ -353,7 +354,7 @@ function flora3D(){
   const base=terrain===3?0x9a9e8c:reed?0x5a7139:arid>.53?0x90834b:terrain===2?0x89874f:0x526d37;
   const tip=terrain===3?0xd4d9ca:reed?0xa5a75b:arid>.53?0xb7aa69:terrain===2?0xb5a568:0x9ab759;
   M.base(A,B,z-.18);
-  const blades=quality===2?9:quality?6:4;
+  const blades=view3.street&&Math.hypot(A-cam.x,B-cam.y)>250?3:quality===2?9:quality?6:4;
   for(let j=0;j<blades;j++){
    let dx=(rnd()-.5)*step*.30,dy=(rnd()-.5)*step*.30,h=(2.8+rnd()*4.6)*growth;
    const angle=rnd()*Math.PI*2,c=Math.cos(angle),d=Math.sin(angle);

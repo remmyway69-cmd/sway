@@ -53,6 +53,29 @@ function netSetButton(){
  if(netGuest()){b.textContent=netState.ready?'Co-op · Guest':'Co-op · Joining';return}
  b.textContent='Co-op · '+(1+[...netState.peers.values()].filter(p=>p.open).length)+'/4'
 }
+// Co-op permissions are assigned by the host, NEVER by a guest packet.
+// Adventurers are isolated from shared command state by default.
+const netRoles13=['Adventurer','Builder','Commander','Steward'];
+const netBuild13=new Set(['build','buildBatch13','road','fort','fixFort','upgrade','repair']);
+const netArmy13=new Set(['move','shape','stance','raidGo','raidRecall','escortNear','escortDismiss']);
+function netPermission13(p,action){
+ const r=netRoles13.includes(p.permission13)?p.permission13:'Adventurer';
+ if(netBuild13.has(action)&&(r==='Builder'||r==='Steward'))return '';
+ if(netArmy13.has(action)&&(r==='Commander'||r==='Steward'))return '';
+ return 'Host-only order. Ask the host for the appropriate command permission.'
+}
+function netOrderGate13(p,m,now){
+ const reason=netPermission13(p,m.action);if(reason)return reason;
+ // Separate durable command quotas, so a malicious builder cannot consume
+ // every stockpile in a single burst. Actual material checks still occur.
+ if(!Number.isFinite(p.orderWindow13)||now-p.orderWindow13>=60000){p.orderWindow13=now;p.buildUsed13=0;p.armyUsed13=0}
+ const building=netBuild13.has(m.action);
+ const weight=m.action==='buildBatch13'?Math.min(16,Array.isArray(m.points)?m.points.length:16):m.action==='fort'||m.action==='road'?4:1;
+ const k=building?'buildUsed13':'armyUsed13',max=building?16:40;
+ if((p[k]||0)+weight>max)return 'Companion command limit reached. Ask the host to place further orders.';
+ p[k]=(p[k]||0)+weight;
+ return ''
+}
 function netLobby(prefill=''){
  const d=netDialog();if(!d)return;
  let body='<header style="position:static;height:auto;display:flex;justify-content:space-between"><small>THORNMERE • PRIVATE MULTIPLAYER</small><button class="act" data-net="close">Close ×</button></header><h2 id="netTitle">Gather your warband</h2>';
@@ -61,7 +84,7 @@ function netLobby(prefill=''){
   body+='<p>Play the same town, build defenses, share armies and explore with up to three friends. The host runs the world and keeps the campaign save. No Discord account or bot is needed.</p><label for="netName">Your player name</label><input id="netName" maxlength="20" value="Player"><div class="actions"><button class="act active" data-net="host">Host co-op world</button></div><h3>Rival Estates · PvP</h3><p>Two players start from six villagers each, develop rival economies across seasons, scout, raid and eventually siege each other. The current campaign stays untouched.</p><div class="actions"><button class="act active" data-net="duelHost">Host PvP match</button><button class="act" data-net="duelPractice">Practice vs AI</button></div><label for="netInput">Or paste a friend’s invite link / offer code</label><textarea id="netInput" spellcheck="false" placeholder="Paste Discord invitation here">'+netEsc(prefill)+'</textarea><div class="actions"><button class="act" data-net="join">Join friend</button></div><p>Direct peer-to-peer connections use standard WebRTC. Some strict networks require a TURN relay; no relay service is bundled. Only share these invitations with people you trust.</p>'
  }else if(r.role==='host'){
   const peers=[...r.peers.values()].filter(p=>p.open),pending=r.pending;
-  body+='<div class="netPlayers"><span>'+netEsc(r.name)+' · Host</span>'+peers.map(p=>'<span>'+netEsc(p.name)+' · Connected</span>').join('')+'</div>'+(r.mode==='duel'?'<p>Rival Estates · one rival, private turn-based competition, separate economies and armies. Your campaign is paused.</p>':'<p>Friends share this world and resources. Guests may build, move armies, explore and fight; the host controls time and save files. Keep this game tab open.</p>');
+  body+='<div class="netPlayers"><span>'+netEsc(r.name)+' · Host</span>'+peers.map(p=>'<span>'+netEsc(p.name)+' · Connected</span>').join('')+'</div>'+(r.mode==='duel'?'<p>Rival Estates · one rival, private turn-based competition, separate economies and armies. Your campaign is paused.</p>':'<p>Friends share this world and resources. Guests begin as Adventurers. Assign building or army permission below. The host alone may dismantle, trade, release workers, recruit, spend council rewards or use destructive defences. Keep this game tab open.</p>');
   if(pending){
    if(r.offerCode){
     const link=netInviteLink(r.offerCode);
@@ -69,7 +92,7 @@ function netLobby(prefill=''){
    }else body+='<p>Preparing a direct connection. Gathering network candidates may take several seconds.</p><div class="actions"><button class="act" data-net="cancelInvite">Cancel invitation</button></div>'
   }else if(peers.length<(r.mode==='duel'?1:NET_MAX))body+='<div class="actions"><button class="act active" data-net="invite">Invite a friend</button></div>';
   else body+=r.mode==='duel'?'<p>Both rival seats are occupied.</p>':'<p>Your four-player warband is full.</p>';
-  for(const p of peers)body+='<div class="actions"><button class="act" data-net="kick:'+p.id+'">Disconnect '+netEsc(p.name)+'</button></div>';
+  for(const p of peers)body+='<div class="actions">'+(r.mode==='duel'?'':'<button class="act" data-net="role:'+p.id+'">'+netEsc(p.name)+' · '+(p.permission13||'Adventurer')+' ↻</button>')+'<button class="act" data-net="kick:'+p.id+'">Disconnect '+netEsc(p.name)+'</button></div>';
   body+='<div class="actions"><button class="act" data-net="'+(r.mode==='duel'?'duelOpen':'close')+'">'+(r.mode==='duel'?'Open rival match':'Return to game')+'</button><button class="act" data-net="leave">Close room</button></div>'
  }else{
   body+='<p>'+ (r.ready?'You are a guest in your friend’s world. Their computer controls the simulation. Your local game and saves are untouched.':'You are joining a private world. Send the answer code back to the host in Discord, then wait for the host to accept it.')+'</p>';
@@ -87,7 +110,7 @@ function netRefreshLobby(){if(netDialog()?.open)netLobby();netSetButton()}
 function netClose(){const d=netDialog();if(d?.open)d.close()}
 function netInviteLink(code){
  if(typeof location==='undefined')return code;
- const u=new URL(location.href);u.searchParams.set('v',String(NET_VERSION));u.hash='join='+code;return u.href
+ const u=new URL(location.href);u.searchParams.set('v','13');u.hash='join='+code;return u.href
 }
 async function netCopy(value,field){
  try{if(navigator.clipboard){await navigator.clipboard.writeText(value);netShow('Copied. Send it privately in Discord.');return}}catch(_){}
@@ -115,7 +138,8 @@ async function netLobbyAction(action){
   if(action==='copyOffer'){await netCopy(netInviteLink(netState.offerCode),'netOffer');return}
   if(action==='copyCode'){await netCopy(netState.offerCode,'netOffer');return}
   if(action==='copyAnswer'){await netCopy(netState.answerCode,'netAnswer');return}
-  if(action.startsWith('kick:')){const p=netState?.peers.get(action.slice(5));if(p){netDropHost(p);if(typeof duelPeerLost12==='function'&&duelPeerLost12(netState,p)){}else netState.status='Companion disconnected.';netRefreshLobby()}return}
+  if(action.startsWith('role:')){const r=netState,p=r?.role==='host'&&r.mode!=='duel'?r.peers.get(action.slice(5)):null;if(p){p.permission13=netRoles13[(netRoles13.indexOf(p.permission13)+1)%netRoles13.length];p.buildUsed13=p.armyUsed13=0;p.orderWindow13=netNow();netSend(p,{t:'result',text:'Host granted '+p.permission13+' permission.'});r.status=p.name+' · '+p.permission13;netRefreshLobby()}return}
+ if(action.startsWith('kick:')){const p=netState?.peers.get(action.slice(5));if(p){netDropHost(p);if(typeof duelPeerLost12==='function'&&duelPeerLost12(netState,p)){}else netState.status='Companion disconnected.';netRefreshLobby()}return}
  }catch(err){netShow(err.message||'Could not create a direct connection.')}
 }
 function netNewPeerConnection(){
@@ -142,7 +166,7 @@ function netSendParts(p,raw,epoch){
  for(let i=0;i<total;i++)if(!netSend(p,{t:'part',seq,i,total,epoch,data:raw.slice(i*NET_CHUNK,(i+1)*NET_CHUNK)}))return
 }
 function netMakePeer(id,pc){
- return {id,pc,dc:null,name:'Companion',open:false,h:null,act:null,input:{x:0,y:0,fast:false,at:0},time:0,sequence:0,rxAt:0,rxCount:0}
+ return {id,pc,dc:null,name:'Companion',open:false,h:null,act:null,input:{x:0,y:0,fast:false,at:0},time:0,sequence:0,rxAt:0,rxCount:0,permission13:'Adventurer',flood13:0}
 }
 function netSpawnHero(index){
  const h=newTraveller();h.x=keep.x+90+(index%2)*28;h.y=keep.y+80+Math.floor(index/2)*32;h.style=(index+1)%4;h.netHero=true;h.heading=0;
@@ -296,7 +320,8 @@ function netValidateWorld(g){
  if(!Array.isArray(g.army)||g.army.length>44||!Array.isArray(g.foes)||g.foes.length>120||!Array.isArray(g.forts)||g.forts.length>160||!Array.isArray(g.hero.visited)||g.hero.visited.length>100)return false;
  if(!Object.keys(resources).every(k=>Number.isFinite(g.inv[k])&&g.inv[k]>=0))return false;
  if(!['Clear','Rain','Mist','Frost','Snow'].includes(g.weather))return false;
- if(!g.sites.every(o=>netPos(o,borderland)&&netInt(o.id,1)&&netOwn(plans,o.k)&&netInt(o.lv,1,3)))return false;
+ if(g.identity13!==undefined){if(typeof identityClean13!=='function')return false;const q=identityClean13(g.identity13);if(Object.keys(q).some(k=>q[k]!==g.identity13[k]))return false}
+ if(!g.sites.every(o=>netPos(o,borderland)&&netInt(o.id,1)&&netOwn(plans,o.k)&&netInt(o.lv,1,3)&&(o.rot===undefined||netInt(o.rot,0,3))))return false;
  if(typeof townCentresValid12==='function'&&!townCentresValid12(g))return false;
  if(typeof validateRoads12==='function'&&!validateRoads12(g,new Set([...g.sites,...g.forts,...g.army,...g.foes].map(o=>o.id))))return false;
  if(typeof validateWildlife12==='function'&&!validateWildlife12(g))return false;
@@ -308,7 +333,7 @@ function netReconcile(old,list){
  const map=new Map((old||[]).map(o=>[o.id,o]));
  return list.map(n=>{const o=map.get(n.id);if(!o)return n;for(const k of Object.keys(o))if(!netOwn(n,k))delete o[k];return Object.assign(o,n)})
 }
-function netLandKey(g){return (typeof roadStamp12==='function'?roadStamp12(g)+'|':'')+ g.sites.map(o=>[o.id,o.lv,!!o.breaking]).join(';')+'|'+g.forts.map(f=>f.id+':'+!!f.open).join(';')+'|'+(g.scars||[]).length+'|'+(g.remains||[]).length+'|'+(g.camps||[]).map(c=>c.state).join(',')}
+function netLandKey(g){return (typeof roadStamp12==='function'?roadStamp12(g)+'|':'')+ g.sites.map(o=>[o.id,o.lv,o.rot||0,!!o.breaking]).join(';')+'|'+g.forts.map(f=>f.id+':'+!!f.open).join(';')+'|'+(g.scars||[]).length+'|'+(g.remains||[]).length+'|'+(g.camps||[]).map(c=>c.state).join(',')}
 function netReceiveGuest(room,p,m){
  if(typeof duelReceiveGuest12==='function'&&duelReceiveGuest12(room,p,m))return;
  if(m.t==='bye'){netPeerLost(room,p,'The host closed the room.');return}
@@ -368,7 +393,7 @@ function netApplySnapshot(room,packet){
   world.hero=oldHero;
   oldHero.visited=claimed;
   for(const k of Object.keys(s))if(!netOwn(world,k))delete s[k];
-  Object.assign(s,world);
+  Object.assign(s,world);if(typeof identityHeader13==='function')identityHeader13();
   if(netLandKey(s)!==oldLand){dirty=true;landStamp=''}
   if(unitID&&!s.army.some(b=>b.id===unitID))unitID=0;
   if(plotID&&!s.sites.some(b=>b.id===plotID))plotID=0;
@@ -398,17 +423,19 @@ function netReplayFX(r,list,oldEntities){
 }
 function netReceiveHost(room,p,m){
  if(!p.open)return;
- const now=netNow();if(now-p.rxAt>=1000){p.rxAt=now;p.rxCount=0}
- if(++p.rxCount>45)return;
+ const now=netNow();if(now-p.rxAt>=1000){p.flood13=p.rxCount>80?(p.flood13||0)+1:Math.max(0,(p.flood13||0)-1);p.rxAt=now;p.rxCount=0}
+if(p.flood13>=3){netPeerLost(room,p,'Companion disconnected for sustained message flooding.');return}
+if(++p.rxCount>45)return;
  if(typeof duelReceiveHost12==='function'&&duelReceiveHost12(room,p,m))return;
  if(m.t==='hello'&&m.v===NET_VERSION&&!p.named){p.named=true;p.name=netName(m.name);room.status=p.name+' connected.';netRefreshLobby();return}
+ if(!p.named)return;
  if(m.t==='input'){
   if(!Number.isFinite(m.x)||!Number.isFinite(m.y)||Math.abs(m.x)>1.5||Math.abs(m.y)>1.5)return;
   p.input={x:clamp(m.x,-1,1),y:clamp(m.y,-1,1),fast:m.fast===true,at:now};return
  }
  if(m.t==='act'){if(now-(p.lastAction||-1000)<100)return;p.lastAction=now;const err=netRemoteAction(p,m);if(err)netSend(p,{t:'result',text:err});return}
  if(m.t==='order'){
-  if(now-(p.lastOrder||-1000)<160)return;p.lastOrder=now;const err=netOrder(p,m);netSend(p,{t:'result',text:err||'Order accepted by host.'});if(!err){check(s);refresh();netBroadcastState(true)}
+  if(now-(p.lastOrder||-1000)<160)return;p.lastOrder=now;const gate=netOrderGate13(p,m,now),err=gate||netOrder(p,m);netSend(p,{t:'result',text:err||'Order accepted by host.'});if(!err){check(s);refresh();netBroadcastState(true)}
  }
 }
 function netRemoteAction(p,m){
@@ -469,6 +496,11 @@ function netOrder(p,m){
  if(s.over||s.realm?.ready||s.realm?.finished||s.battle&&s.victory)return 'The world is not accepting new orders.';
  const action=m.action,arg=m.arg,id=m.id;
  const unit=netInt(id)?s.army.find(a=>a.id===id):null,b=netInt(id)?s.sites.find(a=>a.id===id):null,f=netInt(id)?s.forts.find(a=>a.id===id):null;
+ if(action==='buildBatch13'){
+  if(typeof arg!=='string'||arg==='hall'||!netOwn(plans,arg)||!Array.isArray(m.points)||m.points.length<1||m.points.length>16||!m.points.every(q=>netPos(q,borderland)&&netInt(q.rot,0,3)))return 'Invalid construction batch.';
+  if([...netState.peers.values()].some(p=>p.h&&m.points.some(q=>dist(p.h,q)<77)))return 'Move companions clear of the plots.';
+  const fail=buildBatch13(s,arg,m.points);if(!fail){for(const q of m.points)clearTrees(q.x,q.y,90);dirty=true;foley('hammer',m.points[0].x,m.points[0].y)}return fail
+ }
  if(action==='build'){
   if(typeof arg!=='string'||arg==='hall'||!netOwn(plans,arg)||!netPos(m.point,borderland))return 'Invalid building location or plan.';
   const q=m.point;if([...netState.peers.values()].some(p=>p.h&&dist(p.h,q)<77))return 'Move companions clear of this plot.';
@@ -535,8 +567,9 @@ function netIssue(key){
   if(['load','start','long','resetRealm','dynasty','importNow','importFile'].includes(cmd)){netNotify('Close the co-op room before replacing the current world.');return true}
   return false
  }
+ if(cmd==='street13'&&!exploring){if(r.ready){startWalk();paused=r.worldPaused;speed=r.worldSpeed}return true}
  if(cmd==='resume'&&(s.over||s.realm?.ready||s.battle&&s.victory)){openModal('');return true}
- if(['skyToggle','skyZone','multiplayer','turnL','turnR','pitch','hud','home','alert','in','out','unpin','focusNpc','survey','goHall','back','menu','resume','sound','music','musicQuick','nature','realm','build','ledger','council','army','raids','chronicle','help','writ','tab','marker','select','find','sort','view','raidFocus','raidRegion','raidSelect','unitFocus','buildTab','fortify','place','rotate','remove','npcTalk','npcAssign','roadFocus12','musterSeat12'].includes(cmd))return false;
+ if(['main13','character13','identitySave13','palette13','vista13','street13','multiPlot13','skyToggle','skyZone','multiplayer','turnL','turnR','pitch','hud','home','alert','in','out','unpin','focusNpc','survey','goHall','back','menu','resume','sound','music','musicQuick','nature','realm','build','ledger','council','army','raids','chronicle','help','writ','tab','marker','select','find','sort','view','raidFocus','raidRegion','raidSelect','unitFocus','buildTab','fortify','place','rotate','remove','npcTalk','npcAssign','roadFocus12','musterSeat12'].includes(cmd))return false;
  if(!r.ready){netNotify('Wait for the host connection.');return true}
  if(cmd==='wander'||cmd==='goWalk'){
   if(cmd==='goWalk')openModal('');
@@ -570,7 +603,7 @@ function netInteract(o,right,repeat,individual){
  if(!right&&buildKey){
   if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey))netGuestSend({t:'order',action:'road',arg:buildKey,a:drag?.lay||o,b:o,cross:crossWall});
   else if(netOwn(works,buildKey))netGuestSend({t:'order',action:'fort',arg:buildKey,a:drag?.lay||o,b:o,cross:crossWall});
-  else netGuestSend({t:'order',action:'build',arg:buildKey,point:o});
+  else netGuestSend({t:'order',action:'buildBatch13',arg:buildKey,points:plotPlan13(buildKey,drag?.lay||o,o,plotRot13,multiPlot13)});
   if(!repeat){buildKey='';openPanel('')}return true
  }
  return false

@@ -1,7 +1,7 @@
 'use strict';
 // Articulated characters. Local units are metres. X points down the stride,
 // Y towards the sword hand, Z up. The origin sits between planted feet.
-function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='sword'){
+function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='sword',customIdentity13=null){
  M.base(x,y,z,angle,size);
  const {sin,cos,PI,sqrt}=Math, tau=PI*2;
  const horse=kind==='charger',royal=horse||kind==='sovereign',
@@ -14,11 +14,13 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  const code=(Math.imul(0x9e3779b9,seed+1)^Math.imul(0x7feb352d,seed+177))>>>0;
  const pick=(off,n)=>((code>>>off)^Math.imul(seed+off,227))>>>0;
  const hairStyle=pick(7)%7,faceShape=pick(3)%5,age=pick(13)%5;
- const style=seed%4,royalDye=[0x285f62,0x354766,0x954537,0x596647][style],
-  royalCape=[0x713b42,0x41445b,0x4a382c,0x725537][style],
-  royalTrim=[0xd8b16b,0xd5d6cd,0xd4b977,0xc7ac82][style],
+ const ident=!enemy&&!worker?(customIdentity13||(typeof identityFor13==='function'?identityFor13():null)):null;
+ const tint=(k,v)=>ident&&/^#[a-f\d]{6}$/i.test(ident[k])?parseInt(ident[k].slice(1),16):v;
+ const style=royal&&ident?ident.outfit:seed%4,crestStyle=ident?ident.crest:style,royalDye=tint('primary',[0x285f62,0x354766,0x954537,0x596647][style]),
+  royalCape=tint('primary',[0x713b42,0x41445b,0x4a382c,0x725537][style]),
+  royalTrim=tint('accent',[0xd8b16b,0xd5d6cd,0xd4b977,0xc7ac82][style]),
   royalPlate=[0x929fa5,0xa6adb1,0x818b8f,0x929b92][style];
- const headgear=royal?0:(pick(11)%5),clothStyle=pick(9)%4,blazon=pick(17)%4;
+ const headgear=royal?0:(pick(11)%5),clothStyle=pick(9)%4,blazon=ident?ident.crest:pick(17)%4;
  const duty=String(role).toLowerCase();
  const smith=worker&&(/smith|armourer|mason/.test(duty)),
        field=worker&&(/reaper|miller|forester|baker|herbalist/.test(duty)),
@@ -27,16 +29,16 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
  const breadth=royal?1.04:worker?.88+(pick(6)%9)*.028:.91+(pick(6)%7)*.032,
   stature=royal?1.03:worker?.94+(pick(12)%8)*.014:.95+(pick(12)%6)*.018,
   cheek=[.136,.151,.157,.143,.161][faceShape],jaw=[.092,.111,.11,.123,.1][faceShape],
-  skin=[0xd7a184,0xb88661,0xc99072,0x97694e,0xb98267,0xe2bba0,0xa2765e,0xc49a7c][pick(4)%8],
-  hair=age===4?0x8b8171:[0x3c2a20,0x73432f,0x493526,0x866343,0xb49a6c,0x332e28,0x594536][pick(8)%7],
+  skin=[0xd7a184,0xb88661,0xc99072,0x97694e,0xb98267,0xe2bba0,0xa2765e,0xc49a7c][royal&&ident?ident.skin:pick(4)%8],
+  hair=age===4?0x8b8171:[0x3c2a20,0x73432f,0x493526,0x866343,0xb49a6c,0x332e28,0x594536][royal&&ident?ident.hair:pick(8)%7],
   civilianDye=[0x986147,0x616c46,0xb59a62,0x4d6670,0x5a5869,0x80535a,0x6b8275,0x89714f,0xa9a994,0x79596b,0x4c7661][pick(18)%11],
   dye=royal?royalDye:worker?(smith?0x73726d:priest?0x6b5141:builder?0x85573e:civilianDye):
           enemy?[0x883f39,0xa2543c,0x874248,0x8c6549,0x764c40][pick(10)%5]:
-          [0x386c82,0x3b5775,0x4b7991,0x39666c][pick(10)%4],
+          tint('primary',[0x386c82,0x3b5775,0x4b7991,0x39666c][pick(10)%4]),
   leather=[0x68472e,0x5b4331,0x74583b,0x574339][pick(21)%4],
   boot=worker?[0x4e4334,0x604c38,0x5c4a3e][pick(19)%3]:0x443b35,
   steel=royal?royalPlate:enemy?[0x858a8c,0x8e8883,0x7d888b][pick(19)%3]:0x98a0a3,mail=0x51585a,edge=0xcfd5d4,
-  oak=[0x84613b,0x9b774d,0x765331][pick(15)%3],linen=0xd6cab0,gold=royal?royalTrim:0xc5a166,trim=royal?gold:worker?linen:enemy?0xa78c62:0xb9a06b;
+  oak=[0x84613b,0x9b774d,0x765331][pick(15)%3],linen=0xd6cab0,gold=royal?royalTrim:tint('accent',0xc5a166),trim=royal?gold:worker?linen:enemy?0xa78c62:tint('accent',0xb9a06b);
  const darken=(c,f)=>(Math.round((c>>16)*f)<<16)|(Math.round((c>>8&255)*f)<<8)|Math.round((c&255)*f);
  const beard=!royal&&age!==0&&(seed%4===1||seed%6===3||age===4);
  const hat=priest?'hood':field&&duty!=='forester'?'straw':smith?'cap':duty==='forester'?'fur':builder?'cap':
@@ -293,8 +295,8 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
      }
     }
    }
-   if(royal){
-    if(style===0){
+   if(royal||ident){
+    if(crestStyle===0){
      for(let j=0;j<8;j++){
       let a=j*tau/8;flat(add(emblem,.043,0,.04),add(emblem,.043,.073*sin(a),.04+.073*cos(a)),add(emblem,.044,.036*sin(a+.34),.04+.036*cos(a+.34)),gold)
      }
@@ -661,8 +663,8 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
     flat(point(0,0,.103),point(...a),point(...b),dye);
     bone(point(...a),point(...b),.021,trim)
    }
-   if(royal){
-    if(style===0){
+   if(royal||ident){
+    if(crestStyle===0){
      for(let k=0;k<8;k++){
       let u=tau*k/8;
       let a=point(Math.sin(u)*.175,Math.cos(u)*.175+.07,.095),
@@ -671,13 +673,13 @@ function actor3D(kind,x,y,z,angle,size,clip,t,detail,seed=0,role='',weapon='swor
       flat(a,b,c,gold)
      }
      bone(point(-.167,-.22,.055),point(.167,-.22,.055),.027,linen,.024,4)
-    }else if(style===1){
+    }else if(crestStyle===1){
      for(let side of [-1,1]){
       const b=point(.05*side,-.194,.11),c=point(.093*side,.042,.115);
       bone(b,c,.036,trim,.022,4);bone(c,point(.192*side,.229,.04),.022,trim,.011,4);
       bone(c,point(.035*side,.257,.04),.021,trim,.011,4)
      }
-    }else if(style===2){
+    }else if(crestStyle===2){
      for(let k=-1;k<=1;k++)flat(point(k*.121-.07,-.271+.02*Math.abs(k),.055),point(k*.121+.063,-.10,.119),point(k*.116-.04,.24-.12*Math.abs(k),.045),gold)
     }else{
      bone(point(0,-.29,.043),point(0,.26,.051),.024,trim,.015,4);

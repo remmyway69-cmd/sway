@@ -16,6 +16,10 @@ function resize(){
 }
 function confine(){
  const v=typeof view3==='undefined'?null:view3;
+ if(v?.street||v?.vista){
+  zoom=Math.max(.5,Math.min(1.6,Math.max(sx/1510,sy/890))*cam.z);
+  cam.x=clamp(cam.x,borderland.left+3,borderland.right-3);cam.y=clamp(cam.y,borderland.top+3,borderland.bottom-3);return
+ }
  const u=Math.max(.45,v?.pitch===undefined?.74:Math.sin(v.pitch)),a=Math.abs(Math.cos(v?.yaw||0)),b=Math.abs(Math.sin(v?.yaw||0));
  zoom=Math.max(sx/(borderland.width*.5),sy/(borderland.height*.5),Math.min(1.6,Math.max(sx/1510,sy/890))*cam.z);
  const halfX=(a*sx*.5+b*sy*.5/u)/zoom,halfY=(b*sx*.5+a*sy*.5/u)/zoom;

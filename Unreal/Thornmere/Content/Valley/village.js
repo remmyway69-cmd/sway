@@ -24,7 +24,7 @@ const villageLife=(()=>{
    blocked[r*nx]=blocked[(r+1)*nx-1]=1
   }
   blocked.fill(1,0,nx);blocked.fill(1,n-nx);
-  for(let b of s.sites){const w=width(b);stamp(b.x,b.y,w+5,w*.41+6)}
+  for(let b of s.sites){const w=width(b),[a,c]=typeof plotBounds13==='function'?plotBounds13(b):[w,w*.41];stamp(b.x,b.y,a+5,c+6)}
   for(let b of s.forts||[])if(!b.open){
    const [w,h]=wallSize(b);stamp(b.x,b.y,w+4,h+4)
   }
@@ -187,7 +187,7 @@ const villageLife=(()=>{
   // Different households choose different sides and benches of a work yard.
   let row=(o.i*11+o.trip*7)%15,front=o.stop===0&&o.job||row<9,span=width(b);
   let offset=front&&o.job&&o.stop===0?(o.slot-1)*19:(row%7-3)*span*.245;
-  return {x:b.x+offset,y:b.y+(front?1:-1)*(span*.41+17+((row*3+o.i)%3)*10)}
+  return typeof plotOffset13==='function'?plotOffset13(b,offset,(front?1:-1)*(span*.46+17+((row*3+o.i)%3)*10)):{x:b.x+offset,y:b.y+(front?1:-1)*(span*.41+17+((row*3+o.i)%3)*10)}
  }
  function arrival(o){
   const activity=o.activity;

@@ -9,7 +9,7 @@ function prepareJourney(){
 }
 function endWalk(){
  if(!exploring)return;
- heroAct=null;if(s.hero)s.hero.wildAction=null;exploring=false;keys={};cam.z=1;confine();
+ heroAct=null;if(s.hero)s.hero.wildAction=null;exploring=false;keys={};if(typeof streetMode13==='function')streetMode13(false);cam.z=1;confine();
  if(!s.hero.z){s.hero.vx=s.hero.vy=0}
  el('travel').hidden=true;el('trail').classList.remove('active');el('trail').textContent='Explore  ·  F';
  el('mission').hidden=!!panel;el('time').querySelector('.pause').title='Pause / resume (Space)'
@@ -17,7 +17,7 @@ function endWalk(){
 function startWalk(){
  if(!s.hero||s.realm?.finished||s.over||s.battle&&s.victory)return;
  unpin3();openPanel('');exploring=true;speed=1;paused=false;keys={};cursor=null;lastHint='';
- center(s.hero,4.3);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
+ center(s.hero,4.3);if(typeof streetMode13==='function')streetMode13(true);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
  el('time').querySelector('.pause').title='Pause / resume (P)';
  refresh(true);walkHint()
 }

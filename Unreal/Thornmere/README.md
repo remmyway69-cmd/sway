@@ -1,16 +1,25 @@
 # Thornmere · The Bell Siege
 
-[**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=12) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=12) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=12)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=13&menu=1) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=13) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=13) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=13)
 
 ## Co-op with friends
 
 1. Open the game in a Chromium-based desktop browser, press **Co-op**, and host your current world.
 2. Copy the invite link or invite code into a private Discord message. Your friend opens the invite and generates their answer code.
 3. Paste that answer into the host lobby. Repeat for additional guests, up to three.
-4. Keep the host tab open and active. Guests control their own lord and share settlement orders with the host. Only the host saves the campaign.
+4. Keep the host tab open and active. Guests control their own lord and receive only the settlement permissions the host explicitly assigns. Only the host saves the campaign.
 
 This is private, direct WebRTC co-op, not a dedicated server or Discord bot. No Discord login is required. The exchange uses STUN to establish a direct connection; restrictive firewalls or NAT may prevent connection without a TURN relay. Only share invites with trusted friends.
 
+
+## V13 · The living estate
+
+- **Street view:** press F to explore at walking height using the perspective camera. Press V to toggle street/overhead while exploring; F returns to strategy. Use middle-mouse drag to orbit. U enables a separate wide perspective vista when commanding the settlement. H hides or restores the HUD.
+- **Architecture:** original half-timber facades, masonry plinths, braces, shutters, roof tiles, atmospheric sky and terrain materials. Procedural 3D assets are stylized rather than photographic scans.
+- **Construction:** select a building, press Z to rotate in 90° increments, and click to place. Press L to toggle multi-plot mode, then drag to preview up to 4×4 buildings. All plots must pass overlap, terrain, worker and resource checks before the entire batch is placed. Roads and fortification runs retain their drag tools.
+- **Identity:** click the army crest/title to open the main menu or press Y to create a lord and shared army. Choose name, motto, outfit, skin and hair, crest, and two colors. The character preview uses the actual 3D mesh; colors and crest also appear on troops and banners. Identity is stored locally and carried into campaign saves. Only the co-op host may set the shared army identity.
+- **Co-op safety:** new guests default to Adventurer permissions (personal lord only). Hosts may grant Builder, Commander, or Steward rights individually. Destructive shared orders remain host-only; host validates commands, applies per-peer order quotas and flood limits and can remove guests. This is defense in depth, not an anti-cheat guarantee: the host can modify the browser code/local save, and no independent authoritative server or relay is bundled. Both friends should use V13.
+- **Physics roadmap:** [Simulation architecture and performance targets](PHYSICS.md).
 
 ## V12 · Living Kingdom
 
@@ -27,7 +36,7 @@ This is private, direct WebRTC co-op, not a dedicated server or Discord bot. No 
 
 Click **Co-op** or **PvP** and choose Host co-op world, Host PvP match, or Practice vs AI. A co-op room shares the campaign, while Rival Estates is a separate two-seat seasonal-strategy match with individual treasuries, three orders per season, construction, upgrades, trade, espionage, recruitment and staged raids/sieges. It does not change a campaign save. Rival Estates uses a strategy interface; it is not a separate free-roaming 3D multiplayer world.
 
-For online sessions, generate the invite, send it privately in Discord, have your friend Join and send you their answer code, then paste the answer and click Connect friend. Both must keep the page open. V12 requires V12 on both ends. Direct WebRTC can fail behind strict NAT/firewalls; a relay service is not bundled. Use Practice vs AI offline if a direct connection is unavailable.
+For online sessions, generate the invite, send it privately in Discord, have your friend Join and send you their answer code, then paste the answer and click Connect friend. Both must keep the page open. Use the same current V13 release on both ends. Direct WebRTC can fail behind strict NAT/firewalls; a relay service is not bundled. Use Practice vs AI offline if a direct connection is unavailable.
 
 
 ## Real-world sky
@@ -51,7 +60,7 @@ You command 128 defenders against 144 raiders approaching from three directions.
 | Pan and return to the hall | Drag or **WASD**, then **Home** |
 | Follow an individual | Click a villager, **N** for the nearest or **Alt-click** a fighter. **Esc** releases the camera |
 | Change weapon | **T** cycles sword, spear, bow and axe |
-| Customize your lord | **Y** cycles River Crown, Stag of Iron, Ember Guard and Ashwood Warden |
+| Customize your lord | **Y** opens the identity editor |
 | Hide or restore controls | **H** |
 | Explore as the lord | **F** to enter or leave, **WASD** to move, **Shift** to sprint, **Q** to mount, **Space** to jump |
 | Swing, search and claim | **X** to strike or click to aim. **E** at chests and waystations. Both actions dismount you |

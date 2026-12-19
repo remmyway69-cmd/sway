@@ -91,7 +91,10 @@ function lotLanes(){
    if(o===b||(!o.pic&&o.id>=b.id&&!o.state)||Math.sign(o.x-river(o.y))!==Math.sign(b.x-river(b.y)))continue;
    let d=dist(b,o);if(d<closest){closest=d;a=o}
   }
-  if(a&&closest<515)out.push([[a.x,a.y+21],[(a.x+b.x)/2,(a.y+b.y)/2+13],[b.x,b.y+22]])
+  if(a&&closest<515){
+   const A=plotOffset13(a,0,21),B=plotOffset13(b,0,22);
+   out.push([[A.x,A.y],[(A.x+B.x)/2,(A.y+B.y)/2],[B.x,B.y]])
+  }
  }
  return out
 }

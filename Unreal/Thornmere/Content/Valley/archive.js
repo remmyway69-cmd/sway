@@ -42,6 +42,7 @@ function unpack(data){
  if(g.sites[0]?.k!=='hall'||!Number.isFinite(g.clock)||g.clock<0)reject();
  for(let b of g.sites){
   entity(b);
+  if(b.rot!==undefined&&(!Number.isInteger(b.rot)||b.rot<0||b.rot>3))reject();
   if(!valid(b.lv,1,3)||!valid(b.skin,0,22)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge','well','inn','workshop','towncentre'].includes(b.k))reject();
   if(b.breaking!==undefined&&(!Number.isFinite(b.breaking)||b.breaking<=0||b.breaking>2.4||b.k==='hall'))reject()
  }

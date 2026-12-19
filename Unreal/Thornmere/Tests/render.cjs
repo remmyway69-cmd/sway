@@ -19,7 +19,7 @@ function surface(w=32,h=32){
  return canvas
 }
 const world=surface();
-vm.runInNewContext(src+'\n('+verify.toString()+')()',{
+if(!process.env.BOOT_ONLY)vm.runInNewContext(src+'\n('+verify.toString()+')()',{
  assert,console,s:null,muted:false,paused:false,follow:null,buildKey:'',cursor:null,innerWidth:1920,innerHeight:1080,devicePixelRatio:1,performance,
  Image:class{},document:{getElementById:()=>world,createElement:()=>surface()},
  surface,note(){},refresh(){},save(){},chime(){},foley(){}
@@ -124,6 +124,10 @@ function pageHarness(mode){
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
  frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
+ issue('main13');assert.equal(modal,'main13');assert(el('modal').innerHTML.includes('Create lord & army'));
+ issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
+ assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
+ issue('resume');assert(!modal);
  if(battleLink){
   assert(s.battle&&paused);issue('pause');frame(70);assert(animClock>0);
   issue('fortify');assert(panel==='build'&&buildTab==='forts');assert(works.ballista&&works.stonewall&&works.stakes&&plans.inn&&plans.well&&plans.workshop);

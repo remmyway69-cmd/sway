@@ -1,12 +1,43 @@
 'use strict';
 // Orthographic camera, one metre-based model space, one Z-buffer. The software
 // path consumes the same world triangles as WebGL, including on embedded hosts.
-const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,renderWidth:0,renderHeight:0};
+const view3={yaw:-.29,pitch:.827,z:0,sin:0,cos:1,up:1,back:0,software:false,renderWidth:0,renderHeight:0,street:false,vista:false,eye:[0,0,0],focal:1};
 function orient(){
  let v=view3;v.sin=Math.sin(v.yaw);v.cos=Math.cos(v.yaw);v.up=Math.sin(v.pitch);v.back=Math.cos(v.pitch);
- v.z=groundZ(cam.x,cam.y)
+ v.z=groundZ(cam.x,cam.y);if(v.street)streetCamera13();else if(v.vista)vistaCamera13()
 }
+// Street view uses a real perspective frustum, not a flattened zoom.
+function streetCamera13(){
+ const v=view3,h=s.hero,sep=h.mounted?94:77,head=h.mounted?57:41;
+ let bx=v.sin*sep,by=v.cos*sep,ez=groundZ(h.x,h.y)+h.z+head;
+ // Contract the boom rather than push the viewpoint through a house or rock.
+ for(let k=1;k<=12;k++){
+  const f=k/12,x=h.x+bx*f,y=h.y+by*f;
+  const roof=s.sites.some(b=>{
+   const [w,d]=plotBounds13(b);
+   return Math.abs(x-b.x)<w+3&&Math.abs(y-b.y)<d+3
+  });
+  const wall=(s.forts||[]).some(o=>!o.open&&!o.build&&wallGap({x,y},o)<4);
+  if(roof||wall){const q=Math.max(.22,(k-2)/12);bx*=q;by*=q;break}
+ }
+ const x=h.x+bx,y=h.y+by;
+ v.eye=[x,y,Math.max(ez,groundZ(x,y)+head*.8)];v.focal=sy*.86*(cam.z/4.3)**.40;
+}
+function perspective13(){return view3.street||view3.vista}
+function vistaCamera13(){
+ const v=view3;v.focal=sy*.84;
+ const depth=clamp(v.focal/Math.max(zoom,.23),360,2200);
+ const x=cam.x+v.sin*v.back*depth,y=cam.y+v.cos*v.back*depth;
+ v.eye=[x,y,Math.max(v.z+depth*v.up,groundZ(x,y)+30)]
+}
+function streetCoords13(x,y,z){
+ const v=view3,dx=x-v.eye[0],dy=y-v.eye[1],dz=z-v.eye[2];
+ const fy=dx*v.sin+dy*v.cos;
+ return [dx*v.cos-dy*v.sin,fy*v.up-dz*v.back,-fy*v.back-dz*v.up]
+}
+function streetRange13(){return view3.vista?(view3.software?2100:3200):view3.software?1000:1450}
 function project(x,y,z=groundZ(x,y)){
+ if(perspective13()){const [a,b,d]=streetCoords13(x,y,z);if(d<2)return [a<0?-1e4:1e4,b<0?-1e4:1e4];return [sx*.5+a*view3.focal/d,sy*.5+b*view3.focal/d]}
  const v=view3,dx=x-cam.x,dy=y-cam.y;
  return [sx*.5+zoom*(dx*v.cos-dy*v.sin),sy*.5+zoom*((dx*v.sin+dy*v.cos)*v.up-(z-v.z)*v.back)]
 }
@@ -14,6 +45,21 @@ function project(x,y,z=groundZ(x,y)){
 // ground instead of assuming an infinitely flat board. Steep ridges use a
 // short ray-height search when the usual fixed-point iteration cannot converge.
 function unproject(px,py){
+ if(perspective13()){
+  const v=view3,a=(px-sx*.5)/v.focal,b=(py-sy*.5)/v.focal;
+  let dX=a*v.cos+(b*v.up-v.back)*v.sin,dY=-a*v.sin+(b*v.up-v.back)*v.cos,dZ=-v.up-b*v.back;
+  const at=t=>({x:v.eye[0]+dX*t,y:v.eye[1]+dY*t});
+  let last=2;
+  for(let t=10;t<streetRange13();t+=Math.max(8,t*.07)){
+   const p=at(t);
+   if(groundZ(p.x,p.y)>=v.eye[2]+dZ*t){
+    let l=last,r=t;for(let i=0;i<15;i++){let m=(l+r)*.5,q=at(m);if(groundZ(q.x,q.y)>v.eye[2]+dZ*m)r=m;else l=m}
+    return at((l+r)*.5)
+   }
+   last=t
+  }
+  return at(Math.min(streetRange13(),400))
+ }
  const v=view3,dx=(px-sx*.5)/zoom,dy=(py-sy*.5)/zoom;
  function at(z){
   const b=(dy+(z-v.z)*v.back)/v.up;
@@ -39,6 +85,12 @@ function unproject(px,py){
  return p
 }
 function onScene(x,y,r=100,z=undefined){
+ if(perspective13()){
+  const v=view3,dx=x-v.eye[0],dy=y-v.eye[1];
+  if(Math.hypot(dx,dy)>streetRange13()+r)return false;
+  const depth=-(dx*v.sin+dy*v.cos),lat=dx*v.cos-dy*v.sin;
+  return depth> -r-100&&Math.abs(lat)<Math.max(0,depth)*sx/(2*v.focal)+r*1.6+100
+ }
  const v=view3,dx=x-cam.x,dy=y-cam.y;
  if(Math.abs(dx*v.cos-dy*v.sin)>sx*.5/zoom+r)return false;
  const d=(dx*v.sin+dy*v.cos)*v.up,limit=sy*.5/zoom+r;
@@ -61,10 +113,10 @@ const M=(()=>{
   let nx=v*f-w*e,ny=w*d-u*f,nz=u*e-v*d;
   let inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz+.00000001);
   // Winding-independent two-sided shading. The visible side faces the camera.
-  if((nx*view3.sin+ny*view3.cos)*view3.back+nz*view3.up<0)inv=-inv;
+  if(perspective13()?(nx*(view3.eye[0]-ax)+ny*(view3.eye[1]-ay)+nz*(view3.eye[2]-az)<0):((nx*view3.sin+ny*view3.cos)*view3.back+nz*view3.up<0))inv=-inv;
   const l=typeof sky!=='undefined'&&sky.sun?sky.sun:fixedSun;
   let dot=(l[0]*nx+l[1]*ny+l[2]*nz)*inv;
-  let q=material===2||material===3?1:.60+.13*Math.max(0,nz*inv)+.45*Math.max(0,dot)+.072*Math.min(0,dot);
+  let q=material===2||material===3||material===15?1:.60+.13*Math.max(0,nz*inv)+.45*Math.max(0,dot)+.072*Math.min(0,dot);
   if(material===4||material===6)q=Math.max(.73,q);
   let c=(Math.min(255,((color>>>16)&255)*q)|0)|(Math.min(255,((color>>8)&255)*q)<<8)|(Math.min(255,(color&255)*q+5-4*dot)<<16)|(material<<24);
   vertex(ax,ay,az,c);vertex(bx,by,bz,c);vertex(cx,cy,cz,c)
@@ -74,12 +126,12 @@ const M=(()=>{
  function triangle(a,b,c,col,mat){tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],col,mat)}
  function face(a,b,c,col,mat=0){triangle(local(a),local(b),local(c),col,mat)}
  function quad(a,b,c,d,col,mat=0){triangle(a,b,c,col,mat);triangle(c,d,a,col,mat)}
- function box(x,y,z,w,d,h,col,angle=0){
+ function box(x,y,z,w,d,h,col,angle=0,mat=0){
   let u=Math.cos(angle)*w*.5,v=Math.sin(angle)*w*.5,a=-Math.sin(angle)*d*.5,b=Math.cos(angle)*d*.5;
   let p=z-h*.5,l=z+h*.5;
   const A=put(x-u-a,y-v-b,p),B=put(x+u-a,y+v-b,p),C=put(x+u+a,y+v+b,p),D=put(x-u+a,y-v+b,p),
     E=put(x-u-a,y-v-b,l),F=put(x+u-a,y+v-b,l),G=put(x+u+a,y+v+b,l),H=put(x-u+a,y-v+b,l);
-  quad(E,F,G,H,col);quad(A,B,F,E,col);quad(B,C,G,F,col);quad(C,D,H,G,col);quad(D,A,E,H,col)
+  quad(E,F,G,H,col,mat);quad(A,B,F,E,col,mat);quad(B,C,G,F,col,mat);quad(C,D,H,G,col,mat);quad(D,A,E,H,col,mat)
  }
  function rod(a,b,r,col,end=r,n=5,mat=0){
   let dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.sqrt(dx*dx+dy*dy+dz*dz);
@@ -124,12 +176,18 @@ function gpuRenderer(surface){
  }
  shader(gl.VERTEX_SHADER,`
  layout(location=0) in vec3 p;layout(location=1) in vec4 col;
- uniform vec3 center;uniform vec4 camera;uniform vec2 scale;uniform float extent;uniform vec2 sunLean;
+ uniform vec3 center;uniform vec4 camera;uniform vec2 scale;uniform float extent;uniform vec2 sunLean;uniform vec4 street;uniform vec2 lens;
  flat out vec4 tint;out vec3 sun;out vec3 pos;out float distanceY;
  void main(){
   vec3 d=p-center;
   float fx=dot(d.xy,camera.xy),fy=dot(d.xy,vec2(-camera.y,camera.x));
   gl_Position=vec4(fx*scale.x,(d.z*camera.w-fy*camera.z)*scale.y,-(fy*camera.w+d.z*camera.z)/16384.,1.);
+  if(street.w>.5){
+   vec3 e=p-street.xyz;
+   float a=dot(e.xy,camera.xy),b=dot(e.xy,vec2(-camera.y,camera.x));
+   float dist=-(b*camera.w+e.z*camera.z);
+   gl_Position=vec4(a*lens.x,(e.z*camera.w-b*camera.z)*lens.y,dist*1.00080-4.00160,dist);
+  }
   vec3 sc=vec3((d.xy+sunLean*d.z)/extent,-d.z/2048.);
   tint=col;pos=p;sun=.5+.5*sc;distanceY=fy*scale.y;
  }`);
@@ -137,7 +195,7 @@ function gpuRenderer(surface){
  flat in vec4 tint;in vec3 sun;in vec3 pos;in float distanceY;
  uniform float stamp;uniform float mist;uniform float wetness;uniform float shadowPower;
  uniform sampler2D earth;uniform highp sampler2DShadow depthMap;
- uniform vec4 bounds;uniform vec3 daylight;uniform vec4 camera;uniform vec2 sunLean;
+ uniform vec4 bounds;uniform vec3 daylight;uniform vec4 camera;uniform vec2 sunLean;uniform vec4 street;
  out vec4 result;
  float hash2(vec2 p){
   vec3 q=fract(vec3(p.xyx)*.1031);
@@ -174,7 +232,7 @@ function gpuRenderer(surface){
  void main(){
   float material=floor(tint.a*255.+.5);
   vec3 rgb=tint.rgb;
-  vec3 eye=normalize(vec3(-camera.y*camera.w,camera.x*camera.w,camera.z));
+  vec3 eye=street.w>.5?normalize(street.xyz-pos):normalize(vec3(-camera.y*camera.w,camera.x*camera.w,camera.z));
   vec3 cp=cross(dFdx(pos),dFdy(pos));
   vec3 normal=cp/max(length(cp),.000001);
   if(dot(normal,eye)<0.)normal=-normal;
@@ -182,6 +240,19 @@ function gpuRenderer(surface){
   float rough=.88,specular=.012,translucent=0.;
   float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
   float microMask=1.-smoothstep(.35,1.45,footprint);
+  if(material==15.){
+   vec3 ray=normalize(pos-street.xyz);
+   float up=clamp(ray.z,0.,1.);
+   vec3 zenith=vec3(.26,.48,.71),horizon=vec3(.73,.81,.83);
+   vec3 sk=mix(horizon,zenith,pow(up,.48));
+   vec2 p=ray.xy/(.19+max(ray.z,0.))*1.55+vec2(stamp*.006,0.);
+   float cloud=noise2(p)*.52+noise2(p*2.4)*.27+noise2(p*5.3)*.14+noise2(p*10.7)*.07;
+   float coverage=smoothstep(.49-wetness*.21,.69-wetness*.12,cloud)*smoothstep(.015,.16,up);
+   sk=mix(sk,mix(vec3(.96,.96,.93),vec3(.53,.59,.64),wetness),coverage*.89);
+   float glint=pow(max(dot(ray,light),0.),90.);
+   sk+=vec3(.32,.23,.12)*glint;
+   result=vec4(sk*daylight,1.);return;
+  }
   if(material==1.){
    vec2 uv=(pos.xy-bounds.xy)/bounds.zw;
    rgb*=texture(earth,uv).rgb;
@@ -192,6 +263,13 @@ function gpuRenderer(surface){
    float turf=(noise2(pos.xy*.72)-.5)*.13*(1.-smoothstep(.7,2.3,span));
    float fine=(noise2(pos.xy*2.2)-.5)*.105*(1.-smoothstep(.24,.68,span));
    rgb*=1.+coarse+turf+fine;
+   // Pebbles and worn mineral grains at street scale, in world coordinates.
+   float dirt=1.-smoothstep(-.025,.07,rgb.g-rgb.r);
+   vec2 groundUV=pos.xy*1.9;float grit=noise2(groundUV);
+   float coarseSoil=noise2(pos.xy*.28);
+   float pebble=smoothstep(.72,.91,grit)*microMask;
+   rgb*=1.+dirt*((coarseSoil-.5)*.29+(grit-.5)*.20*microMask);
+   rgb=mix(rgb,rgb*1.32,pebble*dirt*.64);
    float soil=noise2(pos.xy*.50);
    rgb+=vec3(.021,.018,.012)*soil*(1.-smoothstep(.7,2.1,span));
    // Shallow, irregular saturated soil patches and sky reflections in rain.
@@ -264,6 +342,46 @@ function gpuRenderer(surface){
    rough=.63-.20*wetness;specular=.038;
   }else if(material==10.){
    rough=.72;specular=.033;translucent=.025;
+  }else if(material>=11.&&material<=14.){
+   // World-space material relief. Use the dominant face plane; no projected
+   // texture slides as buildings or the camera move.
+   vec2 uv=abs(normal.z)>.83?pos.xy:vec2(abs(normal.x)>abs(normal.y)?pos.y:pos.x,pos.z);
+   float n=noise2(uv*.22),f=noise2(uv*1.85);
+   if(material==11.){
+    float grain=noise2(uv*vec2(.81,.075)+vec2(noise2(uv*.045)*2.,0.));
+    float grain2=noise2(uv*vec2(2.6,.15));
+    float split=smoothstep(.14,.26,grain);
+    rgb*=mix(.81,1.14,grain)*mix(.79,1.06,split)*(1.+(grain2-.5)*.26*microMask);
+    rough=.88;
+   }else if(material==12.){
+    float pits=smoothstep(.62,.86,f)*microMask;
+    float stucco=noise2(uv*.46);
+    rgb*=.86+.18*n+.09*stucco-.13*pits;
+    rgb=mix(rgb,rgb*vec3(.72,.76,.67),smoothstep(.73,.92,noise2(uv*.065))*.45);
+    rough=.98;
+   }else if(material==13.){
+    // Staggered ashlar courses, imperfect joints and granular relief.
+    float row=floor(uv.y/4.8),v=fract(uv.y/4.8+noise2(uv*.19)*.037);
+    float u=fract(uv.x/9.2+mod(row,2.)*.5+noise2(uv*.15)*.058);
+    float key=hash2(vec2(floor(uv.x/9.2+mod(row,2.)*.5),row));
+    float mortar=min(min(u,1.-u)*1.8,min(v,1.-v));
+    float edge=smoothstep(.035,.095,mortar);
+    float visible=1.-smoothstep(1.4,4.,footprint);
+    rgb*=mix(1.,mix(.65,.82+.30*key,edge),visible)*(.91+.14*n+(f-.5)*.16*microMask);
+    rough=.94;
+   }else{
+    vec2 roof=vec2(pos.x/3.8,(pos.z+.16*pos.y)/2.65);
+    float row=floor(roof.y),u=fract(roof.x+mod(row,2.)*.5),v=fract(roof.y);
+    float edge= smoothstep(.0,.08,min(u,1.-u))*smoothstep(.0,.17,v);
+    float key=hash2(vec2(floor(roof.x+mod(row,2.)*.5),row));
+    float show=1.-smoothstep(1.,2.9,footprint);
+    rgb*=mix(1.,(.68+.36*key)*(.72+.28*edge),show)*(.88+.22*n+(f-.5)*.09*microMask);
+    rough=.82-.25*wetness;
+   }
+   // Bump perturbation for exposed micro-relief at near camera distances.
+   vec2 bump=vec2(noise2(uv*.9+vec2(.14,0.))-noise2(uv*.9),noise2(uv*.9+vec2(0.,.14))-noise2(uv*.9));
+   normal=normalize(normal+vec3(bump*.32*microMask,0.));
+   rgb*=1.-wetness*.12;
   }else if(material==0.){
    // Subtle general mesh patina. Do not wash flat-dyed geometry with high
    // contrast noise; material tags provide more specific surface treatments.
@@ -287,7 +405,7 @@ function gpuRenderer(surface){
   }
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
   rgb=rgb*vec3(1.02,1.,.96)+.010*(grain-.5);
-  float haze=clamp((.14-.12*distanceY)*mist,0.,.62);
+  float haze=street.w>.5?clamp(1.-exp(-length(pos-street.xyz)*(.00016+.00038*mist)),0.,.78):clamp((.14-.12*distanceY)*mist,0.,.62);
   rgb=mix(rgb,vec3(.77,.84,.85),haze);
   result=vec4(clamp(rgb,0.,1.),1.);
  }`);
@@ -305,13 +423,13 @@ function gpuRenderer(surface){
  }`,shadowProgram);
  shader(gl.FRAGMENT_SHADER,`
  flat in float material;
- void main(){if(material==2.||material==3.||material==6.)discard;}
+ void main(){if(material==2.||material==3.||material==6.||material==15.)discard;}
  `,shadowProgram);
  gl.linkProgram(shadowProgram);if(!gl.getProgramParameter(shadowProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shadowProgram));
  const shadowCenter=gl.getUniformLocation(shadowProgram,'center'),shadowSpan=gl.getUniformLocation(shadowProgram,'extent'),shadowLean=gl.getUniformLocation(shadowProgram,'sunLean');
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
  const uniform=k=>gl.getUniformLocation(program,k),vbo=gl.createBuffer(),loc={};
- for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower'])loc[key]=uniform(key);
+ for(let key of ['camera','center','scale','extent','stamp','mist','daylight','bounds','sunLean','wetness','shadowPower','street','lens'])loc[key]=uniform(key);
  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12);
@@ -356,6 +474,7 @@ function gpuRenderer(surface){
   gl.uniform4f(loc.camera,v.cos,-v.sin,v.up,v.back);
   gl.uniform3f(loc.center,cam.x,cam.y,v.z);
   gl.uniform2f(loc.scale,2*zoom/sx,2*zoom/sy);
+  gl.uniform4f(loc.street,...v.eye,perspective13()?1:0);gl.uniform2f(loc.lens,2*v.focal/sx,2*v.focal/sy);
   gl.uniform1f(loc.extent,shadowExtent());
   gl.uniform4f(loc.bounds,borderland.left,borderland.top,borderland.width,borderland.height);
   const sun=shadowVector(),wet=typeof sky!=='undefined'?sky.wetness||sky.rain:s.weather==='Rain'?1:0;
@@ -375,7 +494,7 @@ function gpuRenderer(surface){
  }
 }
 function shadowExtent(){
- return Math.max(300,Math.hypot(sx,sy/view3.up)/zoom*.56+210)
+ return view3.vista?1800:view3.street?800:Math.max(300,Math.hypot(sx,sy/view3.up)/zoom*.56+210)
 }
 function shadowVector(){return typeof sky!=='undefined'&&sky.lean?sky.lean:[.724,-.322]}
 function shadowStrength(){return typeof sky!=='undefined'?.35+.65*sky.light*(1-(sky.rain||0)*.58):1}
@@ -407,33 +526,33 @@ function softRenderer(surface){
    iw=land.width;ih=land.height;
    tex=new Uint32Array(land.getContext('2d').getImageData(0,0,iw,ih).data.buffer);last=version
   }
-  const v=view3,A=v.cos,B=v.sin,U=v.up,T=v.back,offX=cam.x-borderland.left,offY=cam.y-borderland.top,Z=v.z,
+  const v=view3,perspective=perspective13(),focal=v.focal*u,A=v.cos,B=v.sin,U=v.up,T=v.back,offX=cam.x-borderland.left,offY=cam.y-borderland.top,Z=v.z,
    tsX=iw/borderland.width,tsY=ih/borderland.height;
   const shadowScale=S/(2*shadowExtent()),scale=zoom*u,sun=shadowVector(),power=shadowStrength();
   const wet=typeof sky!=='undefined'?sky.wetness||sky.rain:s.weather==='Rain'?1:0;
   const stamp=typeof sky!=='undefined'?sky.t:animClock;
   const colors=new Uint32Array(data.buffer);
-  pixels.fill(0xffa39a97);shadowZ.fill(-8192);depth.fill(-10000);materials.fill(2);
+  pixels.fill(0xffa39a97);
+  if(perspective)for(let yy=0;yy<h;yy++){
+   const f=clamp((yy/h)*1.3,0,1),night=typeof sky==='undefined'?1:.48+.52*sky.light;
+   const r=(84+98*f)*night,g=(126+73*f)*night,b=(182+31*f)*(.75+.25*night);
+   pixels.fill(0xff000000|(r|0)|((g|0)<<8)|((b|0)<<16),yy*w,(yy+1)*w)
+  }
+  shadowZ.fill(-8192);depth.fill(-10000);materials.fill(2);
   for(let pass=0;pass<2;pass++){
    const Wd=pass?w:S,Ht=pass?h:S,zbuf=pass?depth:shadowZ,sc=pass?scale:shadowScale;
    const px=pass?A:1,py=pass?-B:0,pz=pass?0:sun[0];
    const qx=pass?B*U:0,qy=pass?A*U:1,qz=pass?-T:sun[1];
    const dx=pass?B*T:0,dy=pass?A*T:0,dz=pass?U:1;
-   for(let i=0;i<data.length;i+=12){
-    const col=colors[i+3],mat=col>>>24;if(!pass&&(mat===2||mat===3||mat===6))continue;
-    let x=data[i]-cam.x,y=data[i+1]-cam.y,z=data[i+2]-Z,
-     a=Wd*.5+sc*(x*px+y*py+z*pz),b=Ht*.5+sc*(x*qx+y*qy+z*qz),d=x*dx+y*dy+z*dz;
-    x=data[i+4]-cam.x;y=data[i+5]-cam.y;z=data[i+6]-Z;
-    let e=Wd*.5+sc*(x*px+y*py+z*pz),f=Ht*.5+sc*(x*qx+y*qy+z*qz),g=x*dx+y*dy+z*dz;
-    x=data[i+8]-cam.x;y=data[i+9]-cam.y;z=data[i+10]-Z;
-    let j=Wd*.5+sc*(x*px+y*py+z*pz),k=Ht*.5+sc*(x*qx+y*qy+z*qz),l=x*dx+y*dy+z*dz;
+   function raster(a,b,d,e,f,g,j,k,l,col,mat){
+
     if(b>f){let m=a;a=e;e=m;m=b;b=f;f=m;m=d;d=g;g=m}
     if(f>k){let m=j;j=e;e=m;m=k;k=f;f=m;m=l;l=g;g=m}
     if(b>f){let m=a;a=e;e=m;m=b;b=f;f=m;m=d;d=g;g=m}
     const bottom=Math.min(Ht,Math.ceil(k));let y0=Math.max(0,Math.ceil(b));
-    if(y0>=bottom||Math.max(a,e,j)<0||Math.min(a,e,j)>=Wd)continue;
+    if(y0>=bottom||Math.max(a,e,j)<0||Math.min(a,e,j)>=Wd)return;
     const slope=(j-a)/(k-b),gz=(l-d)/(k-b),div=e-a-(f-b)*slope;
-    if(Math.abs(div)<.006)continue;
+    if(Math.abs(div)<.006)return;
     const zx=(g-d-(f-b)*gz)/div,p=(e-a)/(f-b),q=(j-e)/(k-f);
     for(let yy=y0;yy<bottom;yy++){
      let xa=a+(yy-b)*slope,xb=yy<f?a+(yy-b)*p:e+(yy-f)*q;
@@ -448,6 +567,34 @@ function softRenderer(surface){
       }
      }
     }
+   }
+   for(let i=0;i<data.length;i+=12){
+    const col=colors[i+3],mat=col>>>24;
+    if(mat===15||!pass&&(mat===2||mat===3||mat===6))continue;
+    if(pass&&perspective){
+     const a=streetCoords13(data[i],data[i+1],data[i+2]),b=streetCoords13(data[i+4],data[i+5],data[i+6]),c=streetCoords13(data[i+8],data[i+9],data[i+10]);
+     if(Math.max(a[2],b[2],c[2])<2||Math.min(a[2],b[2],c[2])>(v.vista?4500:2100))continue;
+     let poly=[a,b,c];
+     if(Math.min(a[2],b[2],c[2])<2){
+      let clipped=[];for(let k=0;k<3;k++){
+       const A=poly[k],B=poly[(k+1)%3],inside=A[2]>=2,next=B[2]>=2;
+       if(inside)clipped.push(A);
+       if(inside!==next){const q=(2-A[2])/(B[2]-A[2]);clipped.push([A[0]+(B[0]-A[0])*q,A[1]+(B[1]-A[1])*q,2])}
+      }poly=clipped
+     }
+     const proj=p=>[Wd*.5+focal*p[0]/p[2],Ht*.5+focal*p[1]/p[2],1/p[2]];
+     const A=proj(poly[0]);for(let k=1;k<poly.length-1;k++){
+      const B=proj(poly[k]),C=proj(poly[k+1]);raster(...A,...B,...C,col,mat)
+     }
+     continue
+    }
+    let x=data[i]-cam.x,y=data[i+1]-cam.y,z=data[i+2]-Z,
+     a=Wd*.5+sc*(x*px+y*py+z*pz),b=Ht*.5+sc*(x*qx+y*qy+z*qz),d=x*dx+y*dy+z*dz;
+    x=data[i+4]-cam.x;y=data[i+5]-cam.y;z=data[i+6]-Z;
+    let e=Wd*.5+sc*(x*px+y*py+z*pz),f=Ht*.5+sc*(x*qx+y*qy+z*qz),g=x*dx+y*dy+z*dz;
+    x=data[i+8]-cam.x;y=data[i+9]-cam.y;z=data[i+10]-Z;
+    let j=Wd*.5+sc*(x*px+y*py+z*pz),k=Ht*.5+sc*(x*qx+y*qy+z*qz),l=x*dx+y*dy+z*dz;
+    raster(a,b,d,e,f,g,j,k,l,col,mat)
    }
   }
   const tint=lightTint(),invScale=1/scale;
@@ -470,12 +617,16 @@ function softRenderer(surface){
     let idx=j*w+i,z=depth[idx],mat=materials[idx];
     if(mat===2)continue;
     const rx=(i-w*.5)*invScale,ry=wx+z*T,z0=z*U-dy*T;
-    const px=rx*A+ry*B,py=ry*A-rx*B;
-    let X=(S*.5+(px+z0*sun[0])*shadowScale)|0,Y=(S*.5+(py+z0*sun[1])*shadowScale)|0;
+    let px=rx*A+ry*B,py=ry*A-rx*B,Z0=z0;
+    if(perspective){
+     const d=1/z,a=(i-w*.5)*d/focal,b=(j-h*.5)*d/focal,fy=b*U-d*T;
+     px=v.eye[0]-cam.x+a*A+fy*B;py=v.eye[1]-cam.y-a*B+fy*A;Z0=v.eye[2]-Z-b*T-d*U
+    }
+    let X=(S*.5+(px+Z0*sun[0])*shadowScale)|0,Y=(S*.5+(py+Z0*sun[1])*shadowScale)|0;
     let lit=1;
     if(X>0&&X<S-1&&Y>0&&Y<S-1){
      let at=X+Y*S;
-     let limit=z0+2.75;
+     let limit=Z0+2.75;
      lit=1-.25*((shadowZ[at]>limit)+(shadowZ[at+1]>limit)+(shadowZ[at+S]>limit)+(shadowZ[at+S+1]>limit))
     }
     const m=pixels[idx],shadow=(1-lit)*power;
@@ -506,7 +657,14 @@ function softRenderer(surface){
      const grain=mat===7?.06:mat===8?.16:mat===9?.18:.025;
      const q=(1+m*grain)*(1-.09*wet);
      r*=q;g*=q;b*=q
+    }else if(mat>=11&&mat<=14){
+     const wx=cam.x+px,wy=cam.y+py,wz=Z+Z0;
+     const hash=(Math.imul(Math.floor((wx+wy)*1.75),374761393)^Math.imul(Math.floor(wz*1.2),668265263))>>>0;
+     let shade=.84+(hash%151)/740;
+     if(mat===13||mat===14){const unit=mat===13?4.8:2.65,frac=((wz%unit)+unit)%unit;shade*=frac<.25?.71:1}
+     r*=shade;g*=shade;b*=shade
     }else if(wet){r*=1-.11*wet;g*=1-.11*wet;b*=1-.11*wet}
+    if(perspective){const haze=clamp(1-Math.exp(-1/z*.0006),0,.68);r=r*(1-haze)+183*haze;g=g*(1-haze)+199*haze;b=b*(1-haze)+207*haze}
     pixels[idx]=0xff000000|(Math.min(255,r*tint[0]*(1-.47*shadow))|0)|((Math.min(255,g*tint[1]*(1-.40*shadow))|0)<<8)|((Math.min(255,b*tint[2]*(1-.28*shadow))|0)<<16)
    }
   }

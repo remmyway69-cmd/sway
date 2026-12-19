@@ -2,11 +2,19 @@
 // At fractional completion the same frame, envelope and roof are built in order.
 'use strict';
 const masonry=(()=>{
- const tau=Math.PI*2,oak=0x523329,pine=0x8c5432,honey=0xc28546,ash=0x37282b,
-  stone=0x93887a,base=0x6a625c,chalk=0xd6c1a0,linen=0xf3d69d,straw=0xb47c39,
-  slate=0x365069,verm=0xad3825,teal=0x126575,gilt=0xf4b74c,iron=0x434750,voids=0x231d22;
- const box=(...args)=>M.box(...args),rod=(...args)=>M.rod(...args),face=(...args)=>M.face(...args);
- function quad(a,b,c,d,k){face(a,b,c,k);face(c,d,a,k)}
+ const tau=Math.PI*2,oak=0x594537,pine=0x82654a,honey=0xa08460,ash=0x362f2b,
+  stone=0x98978a,base=0x746b5e,chalk=0xd1cdc0,linen=0xd3c4a5,straw=0x998052,
+  slate=0x4f504e,verm=0x934638,teal=0x47685c,gilt=0xd1a75c,iron=0x4c4d4c,voids=0x282623;
+ // Original materials on the same physical geometry; no flat screenshots or
+ // downloaded proprietary architecture. Tags also reach the software raster.
+ const timberColors=new Set([oak,pine,honey,ash,0x734529,0x9e6f56]);
+ const masonryColors=new Set([stone,base,0xb8a695,0x9a968c,0x888477,0xb8b2a2,0xbaac90,0x827e70]);
+ const plasterColors=new Set([chalk,0xe0c8a3,0xe2bf8b,0xc7aa76,0xc9c1aa,0xbbac93,0xd6ceba,0xcbbda8]);
+ const matFor=c=>timberColors.has(c)?11:masonryColors.has(c)?13:plasterColors.has(c)?12:0;
+ const box=(x,y,z,w,l,h,col,a=0,mat=matFor(col))=>M.box(x,y,z,w,l,h,col,a,mat);
+const rod=(a,b,r,col,end=r,n=5,mat=matFor(col))=>M.rod(a,b,r,col,end,n,mat);
+const face=(a,b,c,col,mat=matFor(col))=>M.face(a,b,c,col,mat);
+function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
  function shade(k,v){
   return Math.min(255,((k>>16)*v)|0)<<16|Math.min(255,(((k>>8)&255)*v)|0)<<8|Math.min(255,((k&255)*v)|0)
  }
@@ -29,25 +37,25 @@ const masonry=(()=>{
    if(fill)face([end,y+q-2,z-.25],[end,y-q+2,z-.25],[end,y,z+h-1],fill);
    const panel=(u,v,m,n,col,offset=0)=>{
     let p=(xx,step)=>[xx,y+sign*q*(1-step),z+step*h+offset];
-    quad(p(m,u),p(n,u),p(n,v),p(m,v),col)
+    quad(p(m,u),p(n,u),p(n,v),p(m,v),col,14)
    };
    if(f>0){
     panel(0,f,a,b,k);
     const eave=y+q*sign;
-    box(x,eave,z-1,w,1.6,2,shade(k,.64));
+    box(x,eave,z-1,w,1.6,2,shade(k,.64),0,11);
     if(f<1)panel(0,f,a,b,oak,-.85);
     for(let side of [a,b]){
      const col=shade(k,.75);
      quad([side,eave,z-1.8],[side,eave,z],[side,y+q*sign*(1-f),z+h*f],[side,y+q*sign*(1-f),z+h*f-1.8],col);
     }
     if(d){
-     let rows=d===2?7:4;
+     let rows=d===2?Math.max(7,Math.floor(h/2.8)):4;
      for(let j=0;j<rows;j++){
       let u=j/rows;if(u>=f)break;
-      panel(u,Math.min(f,u+.035),a,b,shade(k,.75),.23);
-      if(d===2)for(let m=0;m<4;m++){
+      panel(u,Math.min(f,u+.018),a,b,shade(k,.82),.19);
+      if(d===2)for(let m=0;m<3;m++){
        let unit=(m*7+j*13)%17/20,xx=a+w*unit;
-       panel(u,Math.min(f,u+.137),xx,xx+w*.065,shade(k,(j+m)%2?1.11:.87),.16)
+       panel(u,Math.min(f,u+.07),xx,xx+w*.065,shade(k,(j+m)%2?1.11:.87),.16)
       }
      }
     }
@@ -60,7 +68,7 @@ const masonry=(()=>{
     }
    }
   }
-  if(f===1)box(x,y,z+h,w+1,2.75,2.55,shade(k,1.23))
+  if(f===1)box(x,y,z+h,w+1,2.75,1.55,shade(k,1.13),0,14)
  }
  function casement(x,y,z,w,h,side,d,lit=false){
   const s=side/Math.abs(side),east=Math.abs(side)===2;
@@ -69,16 +77,18 @@ const masonry=(()=>{
    else box(x+u,y+out*s,z+v,l,.83,b,k)
   }
   bar(0,0,.44,w,h,voids);
-  bar(0,0,.92,w*.66,h*.76,lit?0xffb94d:0x526064);
+  bar(0,0,.92,w*.74,h*.81,lit?0x88663a:0x272c2a);
+  if(d){bar(0,h*.47,1.22,w+1.1,1.1,oak);bar(w*.49,0,1.23,1.12,h,oak);bar(-w*.49,0,1.23,1.12,h,oak)}
   if(d===2){
    bar(0,-h*.53,1.22,w+1.8,1.17,oak);
    bar(0,0,1.37,w*.98,.59,oak);bar(0,0,1.45,.66,h,oak);
-   for(let r of [-1,1])bar(r*w*.683,0,.69,w*.28,h*.95,teal)
+   for(let r of [-1,1]){bar(r*w*.71,0,.69,w*.35,h*1.04,pine);bar(r*w*.71,0,1.15,w*.36,.8,oak);bar(r*w*.71,h*.32,1.15,w*.36,.7,oak)}
   }
  }
  function port(x,y,z,w,h,d,color=pine){
   box(x,y+.52,z+h*.5,w+3,1.3,h+2,ash);
-  box(x,y+1.3,z+h*.48,w,1.1,h*.96,color);
+  box(x,y+1.3,z+h*.48,w,1.1,h*.96,color,0,11);
+  if(d===2)for(let a=-w/2+1.1;a<w/2;a+=2.15)box(x+a,y+1.9,z+h*.48,.13,.16,h*.94,ash);
   if(d){
    for(let a of [-1,1])box(x,y+1.96,z+h*(.51+.26*a),w+.4,.6,1.15,iron);
    box(x,y+2,z+h*.47,.68,.45,h*.94,oak);
@@ -137,30 +147,66 @@ const masonry=(()=>{
   }
  }
  function cottage(w,l,h,r,roof,fill,p,d,k){
-  let a=w/2,b=l/2;
-  box(0,0,-1,w+3,l+3,7,base);
-  if(p<=.35)return;
-  const rise=stage(p,.35,.645);
-  box(0,0,h*rise/2,w,l,h*rise,fill);
-  if(p<.65)return;
-  box(0,0,h-1.5,w+2,l+2,3,oak);
-  box(0,0,4,w+1.5,l+1.5,2.5,oak);
-  for(let x of [-a,a])for(let y of [-b,b])box(x,y,h*.5,2.7,2.7,h,oak);
-  if(d){
-   for(let s of [-1,1]){
-    const y=b*s;
-    for(let sign of [1,-1]){
-     const x=a*.48*sign;
-     box(a*.285*sign,y,h*.5,1.95,1.95,h,oak);
-     casement(x+sign*3,y,h*.57,6.4,10,s,d,s===1&&sign<0);
-     rod([a*sign,y+s,6],[a*.715*sign,y+s,h-3],1.1,pine,1.1,4);
-    }
-    casement(a*s,0,h*.55,6.75,10,2*s,d)
+ const a=w/2,b=l/2,stoneWall=fill===stone,plaster=stoneWall?stone:fill;
+ box(0,0,-.5,w+3,l+3,7,base,0,13);
+ // Actual rough stone plinth blocks. Geometry gives visible joints and
+ // individual cast shadows on the side the player is walking past.
+ if(d)for(let side of [-1,1]){
+  for(let row=0;row<2;row++)for(let x=-a+3;x<a-2;x+=7.3){
+   const v=Math.sin(x*1.37+row*7.13+side*2),xx=x+(row%2?1.75:0);
+   box(xx,side*(b+1.15),.45+row*2.73,Math.min(6.85,a-xx+3),1.1+.26*v,2.56,shade(stone,.92+.13*v),0,13)
+  }
+  for(let row=0;row<2;row++)for(let y=-b+3;y<b-2;y+=6.9)
+   box(side*(a+1.14),y+(row%2?.7:0),.45+row*2.73,1.25,6.35,2.55,shade(stone,.94+.12*Math.sin(y+row)),0,13)
+ }
+ if(p<=.35)return;
+ const rise=stage(p,.35,.645);
+ box(0,0,h*rise/2,w,l,h*rise,plaster,0,stoneWall?13:12);
+ if(p<.65)return;
+ // In larger houses these exposed joists support a continuous upper storey.
+ const beams=[4.4,h-1.35];if(h>35)beams.push(h*.53);
+ for(let z of beams)box(0,0,z,w+1.5,l+1.5,2.25,oak);
+ for(let x of [-a,a])for(let y of [-b,b])box(x,y,h*.5,2.65,2.65,h,oak);
+ for(let side of [-1,1]){
+  const y=b*side;
+  for(let f of [-.56,0,.56]){
+   if(f!==0||side<0)box(a*f,y,h*.5,2.0,2.15,h,oak)
+  }
+  // Braced wall frames alternate across faces, not just roof gables.
+  for(let sign of [-1,1]){
+   const x=a*.46*sign;
+   casement(x+sign*2,y,h*.61,6.4,9.2,side,d,side===1&&sign<0);
+   rod([a*sign,y+side*.9,5],[a*.63*sign,y+side*.9,h*.47],1.05,pine,1.05,4);
+   rod([a*.59*sign,y+side*.9,h*.48],[a*sign,y+side*.9,h-2],1.0,oak,1.0,4);
+   if(d===2){
+    box(a*.78*sign,y+side*.9,h*.88,.6,1.13,1.15,iron);
+    box(a*.56*sign,y+side*.95,4.0,1.18,.72,1.03,iron)
    }
   }
-  port(0,b,2.2,k==='store'?18:12,Math.min(h-5,20),d);
-  gable(0,0,h,w+8,l+9,r,roof,d,fill,stage(p,.67,.935))
+  casement(a*side,0,h*.56,6.7,10,2*side,d);
+  for(let y of [-b*.49,b*.49]){
+   box(a*side,y,h*.5,2.1,1.84,h,oak);
+   rod([a*side+side*.65,y*.8,5],[a*side+side*.65,y*1.65,h-4],1.1,pine,1.1,4)
+  }
+  if(h>41&&d)for(let q of [-.64,.64])casement(a*side,b*q,h*.80,4.0,6.0,2*side,d)
  }
+ port(0,b,3,k==='store'?18:12,Math.min(h-5,20),d);
+ gable(0,0,h,w+8,l+9,r,roof,d,plaster,stage(p,.67,.935));
+ if(d&&p>.94){
+  // Projecting rafter ends against the dark eaves.
+  for(let x=-a;x<=a;x+=8.4)for(let sign of [-1,1])box(x,(b+2.4)*sign,h-.85,1.72,6.2,1.55,oak)
+  if(k==='home'||k==='inn'){
+   // Small thresholds and household details, with restrained scale.
+   for(let i=0;i<3;i++)box(0,b+2.5+i*1.7,.9-i*.25,14.4+i*.5,3.0,1.4,stone,0,13);
+   if(d===2){
+    for(let sign of [-1,1]){
+     box(sign*(a*.6),b+1.9,h*.31,10,3.0,1.25,oak);
+     for(let j=0;j<3;j++)M.gem(sign*a*.6+(j-1)*2.7,b+2.35,h*.31+1.4,1.0,.87,1.2,0x6d7750,5,4)
+    }
+   }
+  }
+ }
+}
  function turret(x,y,r,h,d,roof,t){
   pole(x,y,-3,h+3,r,stone);
   pole(x,y,h-6,7,r+1.7,base);pole(x,y,h-3,3,r+2.1,chalk);
@@ -508,21 +554,21 @@ const masonry=(()=>{
    return
   }
   let type={
-   home:[62,32,29,21,[0x963d29,0xb86a33,straw,0x9b4729,0x965134][o.skin%5]||straw,0xe0c8a3],
-   farm:[57,33,28,24,0xc48b3b,0xca995d],
-   wood:[48,29,24,19,0x694132,0xa36642],
-   store:[66,35,42,23,verm,0xc1854d],
+   home:[62,32,34,27,[0x65493b,0x785c45,straw,0x694f40,0x544840][o.skin%5]||straw,[0xd6ceba,0xc9c1aa,0xbbac93,0xcbbda8][(o.id||0)%4]],
+   farm:[57,33,28,24,0x998052,0xcbbda8],
+   wood:[48,29,26,22,0x654b3c,0xbbac93],
+   store:[66,35,42,29,0x755343,0xc9c1aa],
    barracks:[73,37,38,22,slate,stone],
-   forge:[52,34,29,17,0x4b5156,0x9e6f56],
-   inn:[76,36,37,24,0x7d423c,0xe2bf8b],
-   workshop:[56,33,26,18,0x3d6460,0xc7aa76]
+   forge:[52,34,30,24,0x55504a,0xc9c1aa],
+   inn:[76,36,40,30,0x674a3a,0xd6ceba],
+   workshop:[56,33,29,24,0x696150,0xcbbda8]
   }[k];
   if(!type)return;
   let [w,l,h,r,col,fill]=type;
   const lv=o.lv||1;
   // Additional floors use actual distinct wall, timber band and roof geometry
   // instead of upscaling the early house. Tile roofs darken as the guild grows.
-  if(lv>1){h+=lv===3?25:13;if(k==='home')col=lv===3?0x2e445b:slate;
+  if(lv>1){h+=lv===3?25:13;if(k==='home')col=lv===3?0x484440:slate;
    if(['wood','farm','store','workshop'].includes(k))col=lv===3?slate:0x7c5140;
    if(k==='inn'&&lv===3)col=slate;
   }
@@ -786,7 +832,7 @@ const masonry=(()=>{
  function rWhere(k){return k==='store'?23:20}
  function site(o,z,p,d,t){
   let k=o.k;
-  M.base(o.x,o.y,z,0,o.lv>1?1.12:1);
+  M.base(o.x,o.y,z,(o.rot||0)*Math.PI*.5,o.lv>1?1.12:1);
   if(p<.955&&k!=='well'){
    const wide=k==='shrine'||k==='hall'||k==='inn'||k==='towncentre',high=k==='mill'||k==='tower';
    skeleton(wide?92:high?34:57,wide?40:32,high?57:31,high?17:21,p,d)

@@ -112,9 +112,9 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
    const [w,b]=wallSize(f);resolveContact(h,f.x,f.y,w,b,rad)
   }
   for(let b of sites){
-   if(Math.abs(h.x-b.x)>133||Math.abs(h.y-b.y)>96)continue;
+   if(Math.abs(h.x-b.x)>133||Math.abs(h.y-b.y)>133)continue;
    let size=(b.k==='hall'||b.k==='towncentre'?78:b.k==='shrine'?61:b.k==='tower'?30:b.k==='mill'?34:39)*(b.lv>1?1.14:1);
-   resolveContact(h,b.x,b.y,size,size*.41,rad)
+   const [w,depth]=typeof plotBounds13==='function'?plotBounds13(b):[size,size*.41];resolveContact(h,b.x,b.y,w,depth,rad)
   }
   for(let o of local){
    if(o.tree&&o.s>49)resolveContact(h,o.x,o.y,0,0,rad+o.s*.035);

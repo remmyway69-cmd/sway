@@ -121,9 +121,57 @@ function blocked(s,k,x,y){
  if(!can(s,plans[k][3]))return 'Need '+costs(plans[k][3]);
  if(spare(s)<1)return 'Free a worker in the ledger';return ''
 }
-function build(s,k,x,y){
+// Quarter turns are encoded as 0-3 and retained in saves and co-op state.
+function plotTurn13(b){return Number.isInteger(b?.rot)&&b.rot>=0&&b.rot<4?b.rot:0}
+function plotBounds13(b){
+ const w=(b.k==='hall'||b.k==='towncentre'?78:b.k==='shrine'?61:b.k==='tower'?30:b.k==='mill'?34:39)*(b.lv>1?1.14:1),h=w*.46;
+ return plotTurn13(b)%2?[h,w]:[w,h]
+}
+function plotOffset13(b,x,y){
+ const turn=plotTurn13(b),a=[1,0,-1,0][turn],c=[0,1,0,-1][turn];
+ return {x:b.x+x*a-y*c,y:b.y+x*c+y*a}
+}
+function plotPlan13(k,a,b,rot=0,multi=false){
+ if(!multi)return [{x:b.x,y:b.y,rot}];
+ const spacing=k==='towncentre'?176:128,dx=b.x-a.x,dy=b.y-a.y;
+ let cols=Math.min(4,Math.round(Math.abs(dx)/spacing)+1),rows=Math.min(4,Math.round(Math.abs(dy)/spacing)+1);
+ const result=[];
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)result.push({x:a.x+i*spacing*(dx<0?-1:1),y:a.y+j*spacing*(dy<0?-1:1),rot});
+ return result
+}
+function rotationConflict13(s,k,x,y,rot){
+ const [w,h]=plotBounds13({k,rot,lv:1});
+ return s.sites.some(b=>{
+  if(!rot&&!plotTurn13(b))return false;
+  const [a,c]=plotBounds13(b);return Math.abs(x-b.x)<w+a+8&&Math.abs(y-b.y)<h+c+8
+ })
+}
+function quotePlots13(s,k,points){
+ if(!Array.isArray(points)||!points.length||points.length>16||k==='hall'||!Object.prototype.hasOwnProperty.call(plans,k))return {error:'Invalid building batch.'};
+ const price={};for(const [r,c] of Object.entries(plans[k][3]))price[r]=c*points.length;
+ if(!can(s,price))return {error:'Need '+costs(price),price};
+ if(spare(s)<points.length)return {error:'Need '+points.length+' free workers',price};
+ // Dry-run on copied stocks and plot records. No resources, serials, staff,
+ // orders or saved state are changed if even one plot is invalid.
+ const copy={...s,sites:s.sites.map(b=>({...b})),inv:{...s.inv},npcOrders:s.npcOrders&&{...s.npcOrders},npcWildOrders:s.npcWildOrders&&{...s.npcWildOrders}};
+ for(let i=0;i<points.length;i++){
+  const p=points[i];
+  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isInteger(p.rot)||p.rot<0||p.rot>3)return {error:'Invalid building location or rotation.',price};
+  const why=build(copy,k,p.x,p.y,p.rot);
+  if(why)return {error:'Plot '+(i+1)+' · '+why,price}
+ }
+ return {error:'',price}
+}
+function buildBatch13(s,k,points){
+ const q=quotePlots13(s,k,points);if(q.error)return q.error;
+ for(const p of points){const why=build(s,k,p.x,p.y,p.rot);if(why)throw Error('Preflight mismatch: '+why)}
+ return ''
+}
+function build(s,k,x,y,rot=0){
+ if(!Number.isInteger(rot)||rot<0||rot>3)return 'Invalid building rotation';
  let why=blocked(s,k,x,y);if(why)return why;
- change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:k==='towncentre'?10:5.5);s.sites.push(b);if(s.remains)s.remains=s.remains.filter(o=>dist(o,b)>75);assign(s);return ''
+ if(rotationConflict13(s,k,x,y,rot))return 'Rotated footprint overlaps another building';
+ change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:k==='towncentre'?10:5.5);if(rot)b.rot=rot;s.sites.push(b);if(s.remains)s.remains=s.remains.filter(o=>dist(o,b)>75);assign(s);return ''
 }
 function upgrade(s,b){
  const q=typeof buildingUpgradeQuote==='function'?buildingUpgradeQuote(s,b):typeof module!=='undefined'?require('./upgrade12.js').buildingUpgradeQuote(s,b):null;
@@ -534,7 +582,7 @@ function step(s,dt,fx=()=>{}){
  if(s.realm?.ready||s.over)return;
  if(s.time>=10-1e-9){s.time-=10;s.day++;daily(s)}
 }
-if(typeof module!=='undefined')module.exports={newGame,step,build,assign,number,keep,muster,reply,cap,upgrade,trade,raid,check,walk,wet,bridge,spare,season,plans,blocked,workers,active,beds};
+if(typeof module!=='undefined')module.exports={newGame,step,build,assign,number,keep,muster,reply,cap,upgrade,trade,raid,check,walk,wet,bridge,spare,season,plans,blocked,workers,active,beds,plotPlan13,quotePlots13,buildBatch13,plotBounds13,plotOffset13};
 
 // The short standalone scenario uses the same combat, command and supply rules.
 function pitchedBattle(seed=47312){

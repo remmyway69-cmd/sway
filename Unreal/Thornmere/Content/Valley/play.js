@@ -1,7 +1,7 @@
 const realmLink=new URLSearchParams(location.search).get('mode');
 const battleLink=new URLSearchParams(location.search).get('mode')==='battle';
 let s=newGame(),paused=false,speed=1,unitID=0,plotID=0,hover=0,panel='',modal='',buildKey='',cursor=null,follow=null;
-let outcomeCue12='',battleHorn12=false;
+let outcomeCue12='',battleHorn12=false,plotRot13=0,multiPlot13=false;
 let audio=null,music=true,nature=true,muted=false,volume=.55,oldCam=null,minute=0,keys={},stored=battleLink?'thornmere.3.skirmish.':'thornmere.3.',lastStamp=0,simTime=0;
 function tone(hz,d=.28,gain=.055,type='sine',delay=0){
  if(!audio||muted||!volume)return;gain*=volume;
@@ -21,11 +21,13 @@ function restore(key){
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
 function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
-function enter(game){simTime=0;outcomeCue12='';battleHorn12=false;musterSeat12=0;s=game;stored=prefix(game);prepareJourney();if(typeof wildlife12==='function')wildlife12(s);begin3();raidCamps(s);scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center(keep,1.0);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
+function enter(game){simTime=0;outcomeCue12='';battleHorn12=false;musterSeat12=0;s=game;stored=prefix(game);prepareJourney();if(typeof identityLoad13==='function'){identityLoad13(s);identityHeader13()}if(typeof wildlife12==='function')wildlife12(s);begin3();raidCamps(s);scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center(keep,1.0);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
 function openModal(k){
- modal=k;el('modal').classList.toggle('survey',k==='survey');keys={};drag=null;el('veil').hidden=!k;let html='';
+ modal=k;el('modal').classList.toggle('survey',k==='survey');el('modal').classList.toggle('creatorModal13',k==='character13');el('modal').classList.toggle('mainModal13',k==='main13');keys={};drag=null;el('veil').hidden=!k;let html='';
  if(!k)return;
- if(k==='survey')html=openSurvey();
+ if(k==='main13')html=mainMenuHTML13();
+ else if(k==='character13')html=creatorHTML13();
+ else if(k==='survey')html=openSurvey();
  else if(k==='import'){
  let b=backupGame;html='<small>Restore a backup</small><h2>'+province(b.realm.i).name+' · Day '+b.day+'</h2><p>Restoring replaces the dynasty autosave and retry checkpoint. Your manual save stays available.</p>'+btn('Restore this campaign','importNow',false,'primary')+btn('Cancel','menu',false,'primary')
  }else if(k==='badfile'){
@@ -38,7 +40,7 @@ function openModal(k){
  }
  else if(k==='menu'){
   html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'The Bell Siege':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
-  for(let [a,b] of [['Return to valley','resume'],...(!s.realm?[['The Hundred Shires · Long campaign','long']]:[]),['Save campaign','save'],...(s.realm&&has('spring')?[['Restart this year','load:spring']]:[]),...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
+  for(let [a,b] of [['Return to valley','resume'],['Main menu','main13'],['Create lord & army','character13'],...(!s.realm?[['The Hundred Shires · Long campaign','long']]:[]),['Save campaign','save'],...(s.realm&&has('spring')?[['Restart this year','load:spring']]:[]),...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
   html+='<div class="actions">'+(s.realm?btn('Export backup','export'):'')+btn('Import dynasty','importFile')+'</div>';
   html+='<div class="actions">'+btn(music?'Music on':'Music off','music',music)+btn(nature?'Nature on':'Nature off','nature',nature)+btn(muted?'Muted':'Sound on','sound',!muted)+'</div><small id="playing"></small><label for="loudness">Volume</label><input type="range" id="loudness" min="0" max="100" value="'+Math.round(volume*100)+'"><p>Manual saves stay in this browser or game profile. Dawn saves update each day.</p>'
  }else if(k==='new'){
@@ -55,13 +57,13 @@ function openModal(k){
   if(s.realm&&has('spring'))html+=btn('Retry from the last spring','load:spring',false,'primary');
   html+=btn('New reign','new',false,'primary');if(has('manual'))html+=btn('Restore manual save','load:manual',false,'primary')
  }
- el('modal').innerHTML=html;
+ el('modal').innerHTML=html;if(k==='character13')mountCreator13();
  if(k==='survey'){cartography(el('chart'),true);el('chart').onclick=surveyClick}
  if(k==='menu')el('loudness').oninput=e=>{volume=Number(e.target.value)/100;storePreferences()}
 }
 function updateZoom(amount,x=sx/2,y=sy/2){
- if(exploring){cam.z=clamp(cam.z*amount,1.1,8.5);confine();return}
- const a=point(x,y);cam.z=clamp(cam.z*amount,.20,8.5);confine();const b=point(x,y);cam.x+=a.x-b.x;cam.y+=a.y-b.y;confine()
+ if(exploring){cam.z=clamp(cam.z*amount,view3.street?2.6:1.1,view3.street?6.8:8.5);confine();return}
+ const a=point(x,y);cam.z=clamp(cam.z*amount,.20,8.5);confine();if(view3.vista)orient();const b=point(x,y);cam.x+=a.x-b.x;cam.y+=a.y-b.y;confine()
 }
 function selectUnit(u,focus){
  if(!u)return;
@@ -76,6 +78,7 @@ function issue(key){
  if(typeof weaponIssue==='function'&&weaponIssue(key))return;
  if(key==='skyToggle'){skyToggle();return}if(key==='skyZone'){skyCycle();return}
  let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
+ if(typeof identityIssue13==='function'&&identityIssue13(cmd,arg))return;
  if(special3(cmd,arg))return;
  if(travelAction(cmd))return;
  if(exploring&&(cmd in navs||['home','marker','story','alert','find','select'].includes(cmd)))endWalk();
@@ -176,8 +179,10 @@ function interact(o,right,repeat,individual=false){
  if(buildKey){
   if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)){const why=placeRoad12(s,buildKey,drag?.lay||o,o,crossWall);if(why){note(why);return}dirty=true;landStamp='';foley('build',o.x,o.y);note('Road queued · spare workers build it');if(!repeat){buildKey='';openPanel('')}else refresh(true);return}
   if(works[buildKey]){layDefences(o,repeat);return}
-  const why=build(s,buildKey,o.x,o.y);if(why){note(why);return}
-  clearTrees(o.x,o.y,90);dirty=true;foley('hammer',o.x,o.y);
+  const batch=plotPlan13(buildKey,drag?.lay||o,o,plotRot13,multiPlot13),why=buildBatch13(s,buildKey,batch);
+  if(why){note(why);return}
+  for(const p of batch)clearTrees(p.x,p.y,90);
+  dirty=true;foley('hammer',o.x,o.y);note(batch.length+' building'+(batch.length===1?'':'s')+' queued'+(paused?' · Space to resume':''));
   if(!repeat){buildKey='';openPanel('')}else refresh(true);
   return
  }
@@ -207,12 +212,12 @@ canvas.onpointerdown=e=>{
  if(e.button===1)e.preventDefault();
  canvas.setPointerCapture(e.pointerId);
  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
-  turn:e.button===1,angle:turnTo,tilt:tiltTo,lay:['wall','stonewall','stakes','track','paved'].includes(buildKey)&&e.button===0?point(e.clientX,e.clientY):null}
+  turn:e.button===1||view3.street&&e.button===0&&e.altKey,angle:turnTo,tilt:tiltTo,lay:(['wall','stonewall','stakes','track','paved'].includes(buildKey)||multiPlot13&&Object.hasOwn(plans,buildKey))&&e.button===0?point(e.clientX,e.clientY):null}
 };
 canvas.onpointermove=e=>{
  if(drag?.turn&&e.buttons){
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
-  drag.move=true;turnTo=drag.angle+x*.005;tiltTo=clamp(drag.tilt-y*.003,.43,1.30);
+  drag.move=true;turnTo=drag.angle+x*.005;tiltTo=clamp(drag.tilt-y*.003,view3.street?-.20:view3.vista?.20:.43,view3.street?.56:1.30);
  }else if(drag&&e.buttons&&!exploring&&!buildKey){
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
   if(Math.hypot(x,y)>5)drag.move=true;
@@ -238,7 +243,7 @@ document.addEventListener('keydown',e=>{
  if(k==='escape'&&exploring&&!modal){endWalk();return}
  if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
- if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+ if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',u:'vista13',t:'weapon',k:'wildlife',y:'heraldry',h:'hud',z:'rotate',l:'multiPlot13',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
  let dt=Math.min(.15,(ms-lastStamp)/1000);lastStamp=ms;now=ms/1000;
@@ -292,6 +297,7 @@ atlas.onload=()=>{layout();initRenderer();initUI();loadPreferences();loadArt();
  if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
  else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
  else {enter(newGame());if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
+ if(!realmLink||new URLSearchParams(location.search).get('menu')==='1')openModal('main13');
  if(typeof netReady==='function')netReady();
  requestAnimationFrame(frame)};
 atlas.onerror=()=>note('Missing valley.webp. Open the fully extracted game folder.');

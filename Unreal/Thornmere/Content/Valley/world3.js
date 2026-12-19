@@ -21,6 +21,43 @@ function pin3(o){
  updateInspector()
 }
 function closeUp(o){return o===follow||o===s.hero&&exploring}
+function streetMode13(on){
+ view3.street=!!on&&exploring;view3.vista=false;const vb=el('vista13');if(vb)vb.classList.remove('active');
+ if(view3.street){
+  const h=s.hero;
+  turnTo=view3.yaw=Number.isFinite(h.heading)?-Math.PI*.5-h.heading:-Math.PI*.5;
+  tiltTo=view3.pitch=.095;center(h,4.3)
+ }else{
+  tiltTo=view3.pitch=.827;pitchIndex=0;
+  if(exploring)center(s.hero,4.3)
+ }
+ const b=el('street13');if(b){b.classList.toggle('active',view3.street);b.textContent=view3.street?'Overhead · V':'Street · V'}
+ document.body.classList.toggle('street13',view3.street);lastDraw='';
+ orient()
+}
+function vistaMode13(){
+ if(exploring)endWalk();unpin3();view3.vista=!view3.vista;view3.street=false;
+ tiltTo=view3.pitch=view3.vista?.35:.827;pitchIndex=0;
+ el('vista13')?.classList.toggle('active',view3.vista);
+ if(view3.vista)cam.z=Math.max(.85,Math.min(cam.z,1.7));confine();orient();lastDraw=''
+}
+function skyDome13(){
+ if(!perspective13()||view3.software)return;
+ const [x,y,z]=view3.eye,R=view3.vista?4200:2160;
+ const point=(a,b)=>[x+R*Math.cos(b)*Math.cos(a),y+R*Math.cos(b)*Math.sin(a),z+R*Math.sin(b)];
+ M.base();
+ for(let i=0;i<32;i++)for(let j=0;j<9;j++){
+  const a=i*Math.PI/16,A=(i+1)*Math.PI/16,b=-.34+j*.215,B=b+.215;
+  const p=point(a,b),q=point(A,b),r=point(A,B),t=point(a,B);
+  M.face(p,q,r,0x759ec1,15);M.face(p,r,t,0x759ec1,15)
+ }
+}
+function nearDetail13(o,defaultDetail){
+ if(!perspective13())return defaultDetail;
+ if(view3.vista)return defaultDetail;
+ const d=Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1]);
+ return d<180?2:d<390?1:0
+}
 function camera3(dt){
  let v=view3;
  v.yaw+=(turnTo-v.yaw)*(1-Math.exp(-dt*14));v.pitch+=(tiltTo-v.pitch)*(1-Math.exp(-dt*10));
@@ -35,7 +72,7 @@ function camera3(dt){
  confine();orient()
 }
 function begin3(){
- follow=prevFollow=null;turnTo=view3.yaw=-.29;tiltTo=view3.pitch=.827;pitchIndex=0;
+ follow=prevFollow=null;view3.street=false;view3.vista=false;el('vista13')?.classList.remove('active');document.body.classList.remove('street13');const streetButton=el('street13');if(streetButton){streetButton.classList.remove('active');streetButton.textContent='Street · V'};turnTo=view3.yaw=-.29;tiltTo=view3.pitch=.827;pitchIndex=0;
  s.hero.style=Number.isInteger(s.hero.style)&&s.hero.style>=0&&s.hero.style<4?s.hero.style:0;
  s.warSeed??=(Math.random()*4294967296)>>>0;
  if(!s.forts)s.forts=[];if(s.hero&&!s.hero.weapon)s.hero.weapon='sword';
@@ -46,9 +83,12 @@ function special3(cmd,arg){
  switch(cmd){
  case 'fortify':endWalk();unpin3();clearPick();buildTab='forts';panel='build';el('panel').scrollTop=0;refresh(true);break;
  case 'buildTab':buildTab=arg;buildKey='';el('panel').scrollTop=0;refresh(true);break;
- case 'rotate':crossWall=!crossWall;break;
+ case 'rotate':if(buildKey&&Object.hasOwn(plans,buildKey)){plotRot13=(plotRot13+1)%4;refresh(true);note('Building angle '+plotRot13*90+'°')}else if(panel==='build'&&buildTab==='town'){plotRot13=(plotRot13+1)%4;refresh(true)}else crossWall=!crossWall;break;
+ case 'multiPlot13':multiPlot13=!multiPlot13;if(panel==='build')refresh(true);note(multiPlot13?'Multi-build: drag a rectangle (up to 16 plots)':'Single building placement');break;
  case 'turnL':case 'turnR':turnTo+=(cmd==='turnL'?-1:1)*Math.PI/6;break;
- case 'pitch':pitchIndex=(pitchIndex+1)%3;tiltTo=[.827,.488,1.234][pitchIndex];break;
+ case 'vista13':vistaMode13();break;
+ case 'street13':if(!exploring)startWalk();else streetMode13(!view3.street);break;
+ case 'pitch':if(view3.vista){pitchIndex=(pitchIndex+1)%3;tiltTo=[.35,.55,.78][pitchIndex];break}if(exploring){streetMode13(!view3.street);break}pitchIndex=(pitchIndex+1)%3;tiltTo=[.827,.488,1.234][pitchIndex];break;
  case 'heraldry':{
   s.hero.style=((s.hero.style||0)+1)%heraldry.length;note('Heraldry · '+heraldry[s.hero.style]);if(!exploring)startWalk();else walkHint();break
  }
@@ -151,7 +191,18 @@ function drawSoldiers3(){
   for(let j=0;j<3;j++){
    let a=[j*4,j*wave*.45,40-j*.6],b=[j*4+4,(j+1)*wave*.45,39.4-j*.6],
     d=[a[0],a[1],a[2]-8],e=[b[0],b[1],b[2]-8];
-   M.face(a,b,d,u.red?0xb22520:0x075680);M.face(d,e,b,u.red?0xdc3921:0x177597)
+   M.face(a,b,d,u.red?0xb22520:typeof identityColor13==='function'?identityColor13('primary',0x075680):0x075680);M.face(d,e,b,u.red?0xdc3921:typeof identityColor13==='function'?identityColor13('primary',0x177597):0x177597)
+  }
+  const house=!u.red&&typeof identityFor13==='function'&&identityFor13();
+  if(house){
+   const color=identityColor13('accent',0xd4bb82),at=(x,z,side)=>[x,x*wave*.1125+side*.24,40-x*.15-z];
+   for(const side of [-1,1]){
+    const line=(x,z,X,Z,w=.65)=>{const d=Math.hypot(X-x,Z-z)||1,dx=-(Z-z)*w/d,dz=(X-x)*w/d;const a=at(x+dx,z+dz,side),b=at(X+dx,Z+dz,side),c=at(X-dx,Z-dz,side),e=at(x-dx,z-dz,side);M.face(a,b,c,color);M.face(a,c,e,color)};
+    if(house.crest===0){line(4,4,8,4,1.2);line(6,2,6,6,1.2)}
+    else if(house.crest===1){line(3,4,6,1.8);line(6,1.8,9,4);line(3,6.5,6,4.3);line(6,4.3,9,6.5)}
+    else if(house.crest===2){line(6,1,6,7);line(3,3.5,9,3.5)}
+    else{line(6,1,6,7);line(3.5,2,6,4);line(8.5,2,6,4);line(3.5,4.4,6,6);line(8.5,4.4,6,6)}
+   }
   }
  }
  const level=zoom<.65||all.length>550&&zoom<.95?-1:zoom<(view3.software?1.6:1.2)?0:zoom<2.8?1:2;
@@ -165,7 +216,7 @@ function drawSoldiers3(){
   let z=groundZ(f.x,f.y);
   if(fallen>4)z-=(fallen-4)*14;
   if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
-  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,f===follow?2:level===2&&all.length>300&&Math.hypot(f.x-cam.x,f.y-cam.y)>160?1:level,f.index+f.unit.id);
+  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,f===follow?2:view3.street?(Math.hypot(f.x-view3.eye[0],f.y-view3.eye[1])<125?2:Math.hypot(f.x-view3.eye[0],f.y-view3.eye[1])<270?1:Math.hypot(f.x-view3.eye[0],f.y-view3.eye[1])<500?0:-1):level===2&&all.length>300&&Math.hypot(f.x-cam.x,f.y-cam.y)>160?1:level,f.index+f.unit.id);
   if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
   f.lastPhase=f.phase
  }
@@ -198,20 +249,20 @@ function works3D(detail){
  for(let b of s.sites){
   if(!onScene(b.x,b.y,177))continue;
   let z=groundZ(b.x,b.y),p=b.build?1-b.build/(b.k==='home'?3.2:b.k==='towncentre'?10:5.5):b.breaking?clamp((b.breaking-.19)/1.02,0,1):1;
-  if(b.k!=='hall'||s.hall)building3D(b,z,p,detail,animClock);
+  if(b.k!=='hall'||s.hall)building3D(b,z,p,nearDetail13(b,detail),animClock);
   if(b.build||b.breaking){
    if(b.staff||b.breaking)for(let side of [-1,1]){
-    let x=b.x+side*45,y=b.y+22;
+    let pos=plotOffset13(b,side*45,22),x=pos.x,y=pos.y;
     let time=b.breaking?2.4-b.breaking:(b.k==='home'?3.2:b.k==='towncentre'?10:5.5)-b.build;
     if(b.breaking&&time>1.55)continue;
-    actor3D(side<0?'wright':'porter',x,y,groundZ(x,y),side<0?0:Math.PI,14,'hammer',(time/.716+(side<0?.45:0))%1,Math.max(1,detail))
+    actor3D(side<0?'wright':'porter',x,y,groundZ(x,y),(side<0?0:Math.PI)+plotTurn13(b)*Math.PI*.5,14,'hammer',(time/.716+(side<0?.45:0))%1,Math.max(1,detail))
    }
   }
  }
  for(let b of s.forts||[]){
   if(!onScene(b.x,b.y,95))continue;
   let z=groundZ(b.x,b.y),p=1-b.build/works[b.kind].time;
-  fort3D(b,z,p,detail,animClock);
+  fort3D(b,z,p,nearDetail13(b,detail),animClock);
   if(b.build){
    let a=b.cross?Math.PI:Math.PI*1.5;
    let x=b.x-15*Math.cos(a),y=b.y-15*Math.sin(a);
@@ -228,7 +279,7 @@ function works3D(detail){
    else M.box(x,y,2,31,4,4,0x734529,g()*5)
   }
  }
- for(let b of raidCamps(s))if(onScene(b.x,b.y,180))camp3D(b,groundZ(b.x,b.y),detail,animClock);
+ for(let b of raidCamps(s))if(onScene(b.x,b.y,180))camp3D(b,groundZ(b.x,b.y),nearDetail13(b,detail),animClock);
  for(let b of farPosts)if(b.id<12&&onScene(b.x,b.y,160)){
   const k=['market','tower','shrine','mill'][b.id%4];
   building3D({...b,k,lv:1,open:true,wind:animClock*.48},groundZ(b.x,b.y),1,detail,animClock)
@@ -237,12 +288,12 @@ function works3D(detail){
  if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
 }
 function scene3(dt){
- M.begin();landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
+ M.begin();skyDome13();landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
  works3D(detail);
  for(let o of walkers){
   if(!onScene(o.x,o.y,40))continue;
-  let z=groundZ(o.x,o.y),d=closeUp(o)?2:detail;
+  let z=groundZ(o.x,o.y),d=closeUp(o)?2:nearDetail13(o,detail);
   const pose=typeof wildPose12==='function'&&o.wildAction?wildPose12(o):null;
   actor3D(o.kind,o.x,o.y,z,o.heading,o.size,pose?.clip||o.clip,pose?.phase??o.phase,d,o.i,o.trade,pose?.weapon||'sword');
   if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
@@ -260,7 +311,10 @@ function scene3(dt){
   if(typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey))roadPreview12(s,buildKey,drag?.lay||cursor,cursor,crossWall);
   else if(works[buildKey]){
    for(let f of chainPlan(cursor))fort3D({...f,build:0,hp:works[f.kind].hp},groundZ(f.x,f.y),1,1,animClock)
-  }else building3D({...cursor,k:buildKey,id:s.serial+1,lv:1,wind:0},groundZ(cursor.x,cursor.y),1,1,animClock)
+  }else{
+   for(const p of plotPlan13(buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13))
+    building3D({...p,k:buildKey,id:s.serial+1,lv:1,wind:0},groundZ(p.x,p.y),1,0,animClock)
+  }
  }
  render3(M.data(),earth3,landRevision)
 }
@@ -276,6 +330,15 @@ function ring3(o,r,color){
 }
 function worldHUD(){
  const c=ctx;badges=[];
+ if(view3.street){
+  for(const o of walkers){
+   if(!onScene(o.x,o.y,20)||Math.hypot(o.x-s.hero.x,o.y-s.hero.y)>110)continue;
+   const [X,Y]=project(o.x,o.y,groundZ(o.x,o.y)+o.size*2.15);
+   if(Math.hypot(X-sx*.5,Y-sy*.5)<sy*.27&&X>0&&X<sx&&Y>0&&Y<sy)
+    badge3(X,Y,o.name||o.trade||'Villager','#25302bc9','#ede1c4',11)
+  }
+  return
+ }
  for(let u of [...s.army,...s.foes]){
   let [x,y]=project(u.x,u.y,groundZ(u.x,u.y)+49);
   if(x<-20||y<-14||x>sx+20||y>sy+24){
@@ -337,7 +400,8 @@ function worldHUD(){
  }
  if(buildKey&&cursor&&!exploring){
   const road=typeof isRoadPlan12==='function'&&isRoadPlan12(buildKey)?quoteRoad12(s,buildKey,drag?.lay||cursor,cursor,crossWall):null;
-  let plan=works[buildKey]?chainPlan(cursor):null,why=road?road.reason:plan?quoteWorks(s,plan):blocked(s,buildKey,cursor.x,cursor.y);
+  let plan=works[buildKey]?chainPlan(cursor):null,plots=!plan&&!road?plotPlan13(buildKey,drag?.lay||cursor,cursor,plotRot13,multiPlot13):null,quote=plots?quotePlots13(s,buildKey,plots):null,
+      why=road?road.reason:plan?quoteWorks(s,plan):quote.error;
   let pos=project(cursor.x,cursor.y),col=why?'#ff9775':'#ffda84';
   if(plan){
    for(let f of plan){
@@ -345,8 +409,14 @@ function worldHUD(){
     path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(f.x+x,f.y+y)),col,2)
    }
    if(buildKey==='keg')ring3(cursor,128,'#ff9a57aa');if(buildKey==='ballista')ring3(cursor,s.weather==='Mist'?290:430,'#b7e1b3a0')
+  }else if(plots){
+   for(const b of plots){
+    const [w,h]=plotBounds13({...b,k:buildKey});
+    path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(b.x+x,b.y+y)),col,2);
+    const front=plotOffset13(b,0,h+8);ring3(front,4,col)
+   }
   }else ring3(cursor,56,col);
-  badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(road?roadPlans12[buildKey].name+' · '+costs(road.price)+' · '+road.seconds.toFixed(1)+'s':plan?plan.length+' × '+works[buildKey].name:'Build '+plans[buildKey][0]),'#14221ef2',col,14)
+  badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(road?roadPlans12[buildKey].name+' · '+costs(road.price)+' · '+road.seconds.toFixed(1)+'s':plan?plan.length+' × '+works[buildKey].name:plots.length+' × '+plans[buildKey][0]+' · '+costs(quote.price||{})),'#14221ef2',col,14)
  }
 }
 function paint(dt,elapsed){
@@ -354,7 +424,7 @@ function paint(dt,elapsed){
  refreshLand();camera3(dt);
  for(let e of treeFalls)if(!e.landed&&animClock-e.t>=.96){e.landed=true;foley('wood',e.o.x,e.o.y);burst(e.o.x,e.o.y,'step')}
  treeFalls=treeFalls.filter(e=>animClock-e.t<3.3);
- let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
+ let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,view3.street,view3.vista,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,typeof plotRot13==='undefined'?0:plotRot13,typeof multiPlot13==='undefined'?false:multiPlot13,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t,typeof sky==='undefined'?0:sky.stamp,typeof netRenderStamp==='function'?netRenderStamp():0].join('/');
  if(signature!==lastDraw||elapsed){scene3(elapsed);lastDraw=signature}
  const c=ctx;
  c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,sx,sy);
