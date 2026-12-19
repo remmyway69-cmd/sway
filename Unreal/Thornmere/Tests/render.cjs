@@ -133,7 +133,7 @@ async function pageHarness(mode){
  setGraphics20(graphicsPresets20.low);assert.equal(graphics20.fps,30);assert.equal(canvas.height,720);setGraphics20(graphicsPresets20.high);
  innerWidth=3440;innerHeight=1440;resize();assert.equal(canvas.width,3440);assert.equal(canvas.height,1440);
  innerWidth=1280;innerHeight=720;resize();
- issue('main13');assert.equal(location.href,'menu.html?v=22');
+ issue('main13');assert.equal(location.href,'menu.html?v=23');
  issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
  assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
  issue('resume');assert(!modal);

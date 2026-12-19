@@ -1,6 +1,22 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=22) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=22) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=22) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=22)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=23) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=23) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=23) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=23)
+
+## V23 · Timber & Steel
+
+- **Original village architecture:** rustic cottages and working buildings now have individually shaped lapped logs, cross-cut ends, framed apertures, shingle courses and weathered materials; advanced buildings retain more elaborate half-timbered or masonry forms. Covered timber watchtowers have real gallery rails, exposed braces and access ladders. Construction stages and existing footprints remain.
+- **Character roles:** 11 distinct professional villager clothing/equipment kits, dedicated archer, pike guard and axeman silhouettes, two-handed weapon grips, visible quivers and fletching, and a rebuilt mounted horse with shaped anatomy, stifle/hock articulation, hooves, saddlecloth, tack and reins. Near actors retain fitted and smooth assets; far soldiers use economical rig silhouettes.
+- **Animals:** 32 original body/head mesh sets for deer, wolves, boars, hares, cattle, pigs, sheep and goats, at two geometry levels. Existing wildlife hunt/harvest, health and death rules remain. Domestic stock grazes and wanders beside farms as visual decoration; it is not yet a breeding or livestock production system.
+- **Props:** ten original editable Blender meshes covering handcarts, open/covered/logging wagons and trough/rack, with two LODs each. Stable parking locations avoid roads, buildings, crop rows, trees and wet ground. These carts are visual props, not controllable vehicles.
+- **Landscape and rendering:** distant terrain uses cached, stitched low-detail heightfield rings sampled from the same seeded world; richer forest crowns, branches and shrub volumes use shared wind-pose instances. Flower species and seasonal blooms, real horizontal timber grain, endgrain rings, cedar relief, fur shading and lighting refinements use the existing GPU pipeline without growing vertex stride. Existing terrain/navigation and graphics settings retained.
+- **Animation:** controller-driven distance phase, planted feet and a short sequential recovery step for braking, blended into idle; existing spring secondary motion, anticipation, action keys and terrain contacts remain. This is hybrid authored/procedural motion, not a captured motion-matching database, full cloth or photoreal scanned characters.
+- **Compatibility:** V23 is a visual/animation update retaining the V22 gameplay state and co-op/PvP wire protocol. Use the new V23 URL to load the correct script revision; both friends should refresh to V23.
+
+Editable new source meshes: [ThornmereProps23.blend](Art/ThornmereProps23.blend) and [ThornmereFauna23.blend](Art/ThornmereFauna23.blend). Deterministic Blender exporters: [BlenderProps23.py](Art/BlenderProps23.py), [BlenderFauna23.py](Art/BlenderFauna23.py). These are all original geometry rather than imported or copied commercial miniature/village assets.
+
+[Actual game-render character preview](Art/V23-CharacterPreview.webp) · [Actual game-render farm preview](Art/V23-FarmPreview.webp) (3440 × 1440 capture, downsampled for sharing).
+
+Tests: `node Tests/motion23.cjs`, `roles23.cjs`, `fauna23.cjs`, `props23.cjs`, `terrain23.cjs`, `forest23.cjs`, `materials23.cjs`, `architecture18.cjs`, and both index script-order boots. Full 3440 × 1440 geometry/render captures are available using the existing Tests/Tools pipeline; GPU timing depends on the actual machine.
 
 ## V22 · Living Realms
 
@@ -88,7 +104,7 @@ Regression: `node Tests/living20.cjs`, `node Tests/actors12.cjs`, `node Tests/wi
 - **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=22&online=coop) · [**PvP V19**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=22&online=pvp)
+[**Co-op V23**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=23&online=coop) · [**PvP V23**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=23&online=pvp)
 
 ## V14 · Foundations and Frontiers
 

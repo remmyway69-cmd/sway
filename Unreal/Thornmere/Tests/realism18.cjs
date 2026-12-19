@@ -57,7 +57,9 @@ function verify(){
   assert((packed[3]>>>24)>=32&&(packed[3]>>>24)<96);
   let n=normal(packed[3]>>>24);assert(n[0]>.90);
   M.instance15(smooth,2,3,4,Math.PI*.5,2);out=M.data();ink=new Uint32Array(out.buffer,out.byteOffset,out.length);
-  assert.equal(ink[3]&0xffffff,0xffffff);n=normal(ink[3]>>>24);assert(n[1]>.85,'CPU-expanded normal rotates with instance');
+  // V23 reserves textile blue LSB for fur. The rest of RGB and the
+  // authored cloth/fur flag still survive exactly when rotating instances.
+  assert.equal(ink[3]&0xffffff,packed[3]&0xffffff);assert.equal(ink[3]&0xffffff,0xfeffff);n=normal(ink[3]>>>24);assert(n[1]>.85,'CPU-expanded normal rotates with instance');
   M.begin();const high=M.template15(()=>face(7,[0,0,-1]));packed=new Uint32Array(high.buffer,high.byteOffset,high.length);
   assert.equal(packed[3]>>>0,0xffffffff,'test a packed NaN float bit-pattern');
   M.append15(high);out=M.data();ink=new Uint32Array(out.buffer,out.byteOffset,out.length);

@@ -29,13 +29,17 @@ function buildingDesign18(o){
   if(k==='inn'&&lv===3)roof=0x797775;
  }
  const thatch=lv===1&&(k==='farm'||house&&variant===0||k==='wood'&&variant%2===0);
+ const logWall=lv===1&&(rural||house&&variant<3);
+ const cedar=lv===1&&!thatch&&(logWall||k==='store'||k==='workshop');
+ if(logWall)fill=[0x80654e,0x92775a,0x6b594a,0x9b7d59,0x78614b][variant];
+ if(cedar)roof=[0x81705d,0x76604b,0x77746a,0x90725d,0x726957][variant];
  const hip=lv===1&&(rural||house&&variant===0)?w*.12:house&&variant===3?w*.085:0;
  const jetty=domestic&&lv>1?Math.min(2.3,1.4+r(7)*.8):0;
  const stoneLow=k==='forge'||k==='barracks'||lv===3&&domestic;
  const frame=[0x6c5543,0x69513c,0x786250,0x735444,0x634e3e][variant];
  const doorX=(house&&variant%3===1?-1:house&&variant%3===2?1:0)*w*.17;
  const chimneyX=(variant%2===0?1:-1)*w*.25;
- return {w,l,h,rise,roof,fill,variant,thatch,hip,jetty,stoneLow,frame,doorX,chimneyX,lv};
+ return {w,l,h,rise,roof,fill,variant,thatch,hip,jetty,stoneLow,frame,doorX,chimneyX,lv,logWall,cedar};
 }
 const masonry=(()=>{
  const tau=Math.PI*2,oak=0x6e5948,pine=0x8b7255,honey=0xaa9170,ash=0x514034,
@@ -68,13 +72,13 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
  function gable(x,y,z,w,l,h,k,d,fill=chalk,f=1,design=null){
   // Continuous roof sections: stone/tile gables or clipped hip with a deep
   // reed eave. Roof structure remains recognizable even at the lowest LOD.
-  const a=x-w*.5,b=x+w*.5,q=l*.5,hip=design?.hip||0,thatch=!!design?.thatch,tag=thatch?19:14;
+  const a=x-w*.5,b=x+w*.5,q=l*.5,hip=design?.hip||0,thatch=!!design?.thatch,tag=thatch?19:design?.cedar?22:14;
   const edgeU=hip?.55:1,offset=design?.offset||0,trim=design?.frame||oak;
   // End hip is only on the upper portion of the sloping roof.
   const inset=(u)=>hip*Math.max(0,(u-edgeU)/(1-edgeU||1));
   const px=(m,u)=>a+inset(u)+(w-2*inset(u))*m;
   const P=(side,u,m,hOffset=0)=>[px(m,u),y+side*q*(1-u)+offset*u,z+h*u+hOffset];
-  const fillTag=design?.stoneLow&&!design?.jetty?13:design?12:matFor(fill);
+  const fillTag=design?.logWall?11:design?.stoneLow&&!design?.jetty?13:design?12:matFor(fill);
   for(let side of [-1,1]){
    const end=x+side*(w/2-3.2);
    // Gable envelope is clipped to the actual roof profile (no plaster poking
@@ -111,7 +115,20 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
      const u=steps[j-1],v=steps[j];if(v-u<.001)continue;
      const shade18=thatch?(j%3===0?.98:1.015):(j%3===0?.965:1.03);
      quad(P(side,u,0),P(side,u,1),P(side,v,1),P(side,v,0),shade(k,shade18),tag);
-     if(d&&j<steps.length-1&&!thatch)quad(P(side,v-.012,0,.16),P(side,v-.012,1,.16),P(side,v,1,.13),P(side,v,0,.13),shade(k,.89),tag);
+     if(d===1&&j<steps.length-1&&!thatch)quad(P(side,v-.012,0,.16),P(side,v-.012,1,.16),P(side,v,1,.13),P(side,v,0,.13),shade(k,.89),tag);
+     // Shingle courses have real thickness and staggered joints, not
+     // repeated boxes sitting above a roof. Limit this geometry to close LOD.
+     if(d===2&&!thatch){
+      const cols=Math.max(5,Math.min(9,Math.ceil(w/9.5))),shift=(j%2)*.5;
+      for(let m=-1;m<cols;m++){
+       const A=Math.max(0,(m+shift)/cols+.003),B=Math.min(1,(m+1+shift)/cols-.003);
+       if(B-A<.014)continue;
+       const wave=Math.sin((j*17+m*13+side)*2.48),v0=Math.min(v-.002,u+.008+.004*wave);
+       const show=shade(k,.91+.15*(.5+.5*wave)),bevel=.40+.08*wave;
+       quad(P(side,v0,A,bevel),P(side,v0,B,bevel),P(side,v,B,.125),P(side,v,A,.125),show,tag);
+       quad(P(side,v0,A,.024),P(side,v0,B,.024),P(side,v0,B,bevel),P(side,v0,A,bevel),shade(show,.76),tag)
+      }
+     }
      if(thatch&&j===1){
       // Rounded eave bundle, gently irregular reed ends and dark underside.
       const thickness=1.75;
@@ -260,6 +277,67 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    for(let i=1;i<8;i++)box(a,b+18-11*i/8,i*h*.86/8,7,1,1,honey)
   }
  }
+ // Traditional notched timber envelope. Each horizontal course is
+ // separated at the actual door and window, with retained corner endgrain.
+ // Draw only exposed log sides at distance; structural volume closes seams.
+ function logHouse23(w,l,h,r,roof,fill,p,d,k,design){
+  const a=w/2,b=l/2,frame=design.frame||oak,doorX=design.doorX||0;
+  const doorH=Math.min(h-5,19.2),doorW=k==='store'?15:11.8;
+  const winW=Math.min(8,w*.14),winH=Math.min(8.6,h*.32),winZ=h*.57;
+  const rows=Math.max(4,Math.ceil((h-3)/(d===2?4.4:d===1?5.1:7.0)));
+  const dy=(h-3)/rows,rad=dy*.536,sides=d===2?8:d===1?6:4;
+  const seed=(design.variant||0)*13;
+  box(0,0,(h+2)*.5,w-rad*.92,l-rad*.92,h-2,shade(fill,.61),0,20);
+  function course(orient,fixed,z,lo,hi,width,holes,row,side){
+   const intervals=[[lo,hi]];
+   for(const [center,half,zlo,zhi] of holes){
+    if(z+rad<=zlo||z-rad>=zhi)continue;
+    for(let j=intervals.length-1;j>=0;j--){
+     const [L,H]=intervals[j],A=Math.max(L,center-half),B=Math.min(H,center+half);
+     if(B<=A)continue;
+     intervals.splice(j,1,...(A-L>.4?[[L,A]]:[]),...(H-B>.4?[[B,H]]:[]))
+    }
+   }
+   const shadeLog=shade(fill,.89+.19*(.5+.5*Math.sin(seed+row*5.31+side*.65+orient)));
+   // Only the visible half of each course is tessellated. The backing wall
+   // seals the envelope; omit hidden cylinder halves and buried end caps.
+   const pt=(v,t)=>{
+    const normal=side*width*Math.cos(t),Z=z+width*Math.sin(t);
+    return orient?[fixed+normal,v,Z]:[v,fixed+normal,Z]
+   };
+   const bands=d===2?5:d===1?3:2;
+   for(const [L,H] of intervals){
+    for(let j=0;j<bands;j++){
+     const t=-Math.PI*.5+Math.PI*j/bands,u=-Math.PI*.5+Math.PI*(j+1)/bands;
+     const col=shade(shadeLog,.92+.08*Math.cos((t+u)*.5)+.06*Math.sin((t+u)*.5));
+     quad(pt(L,t),pt(H,t),pt(H,u),pt(L,u),col,20);
+     if(d&&L===lo){const C=orient?[fixed,L,z]:[L,fixed,z];face(C,pt(L,u),pt(L,t),shade(shadeLog,1.24),21)}
+     if(d&&H===hi){const C=orient?[fixed,H,z]:[H,fixed,z];face(C,pt(H,t),pt(H,u),shade(shadeLog,1.18),21)}
+    }
+   }
+  }
+  const frontWindows=[-a*.61,a*.61].filter(x=>Math.abs(x-doorX)>(doorW+winW)/2+1.1),
+        backWindows=[-a*.47,a*.47];
+  for(let row=0;row<rows;row++){
+   const z=3+(row+.5)*dy,ext=row%2?rad*.52:rad*1.18;
+   for(const side of [-1,1]){
+    let windows=side===1?frontWindows:backWindows;
+    const holes=windows.map(x=>[x,winW*.49,winZ-winH*.48,winZ+winH*.48]);
+    if(side===1)holes.push([doorX,doorW*.49,2.9,3+doorH]);
+    course(0,side*(b-rad*.36),z,-a-ext,a+ext,rad,holes,row,side);
+    course(1,side*(a-rad*.36),z,-b-(rad*1.64-ext),b+(rad*1.64-ext),rad,[[0,winW*.48,winZ-winH*.48,winZ+winH*.48]],row,side)
+   }
+  }
+  // Window sills/door jambs sit proud of the rounded timber face.
+  for(const side of [-1,1]){
+   for(const x of side===1?frontWindows:backWindows)casement(x,side*(b+rad*.56),winZ,winW,winH,side,d,false,1,frame);
+   casement(side*(a+rad*.56),0,winZ,winW,winH,side*2,d,false,1,frame);
+   if(d)for(let x=-a+5;x<a;x+=d===2?8.5:14)box(x,side*(b+1.5),h-.7,1.62,4.7,1.1,frame,0,11)
+  }
+  port(doorX,b+rad*.52,3,doorW,doorH,d,shade(frame,1.12));
+  for(let i=0;i<2;i++)box(doorX,b+rad*.45+2.8+i*2.9,1.65-i*.62,doorW+3+i*1.5,4.0,1.45,base,0,13);
+  gable(0,0,h,w+10,l+10,r,roof,d,fill,stage(p,.67,.935),design);
+ }
  function cottage(w,l,h,r,roof,fill,p,d,k,design=null){
   const a=w/2,b=l/2,stoneWall=fill===stone||fill===0x98978a,plaster=stoneWall?stone:fill;
   const frame=design?.frame||oak,stoneLow=stoneWall||design?.stoneLow,jetty=design?.jetty||0,cut=(design?.lv>1||h>46)?h*.52:h,roofSide=b+jetty;
@@ -274,9 +352,10 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
    }
   }
   if(p<=.35)return;
+  if(design?.logWall&&p>=.65)return logHouse23(w,l,h,r,roof,fill,p,d,k,design);
   const rise=stage(p,.35,.645),built=h*rise;
   const lower=Math.min(built,cut);
-  box(0,0,lower*.5,w,l,lower,stoneLow?shade(stone,1.02):plaster,0,stoneLow?13:12);
+  box(0,0,lower*.5,w,l,lower,stoneLow?shade(stone,1.02):plaster,0,design?.logWall?20:stoneLow?13:12);
   if(built>cut)box(0,0,(built+cut)*.5,w,l+2*jetty,built-cut,plaster,0,stoneWall?13:12);
   if(p<.65)return;
   const two=cut<h;
@@ -725,19 +804,46 @@ function quad(a,b,c,d,k,mat=matFor(k)){face(a,b,c,k,mat);face(c,d,a,k,mat)}
   if(k==='tower'){
    if(o.lv>1){stoneWatchtower(o,d,t,p);return}
    const h=73*stage(p,.21,.64);if(!h)return;
-   for(let x of [-1,1])for(let y of [-1,1]){
-    let a=[x*16,y*16,0],b=[x*11,y*11,h];rod(a,b,2.87,pine,2.12,5);
-    rod(a,[-b[0],b[1],h],1.56,oak,1.56,4);rod(a,[b[0],-b[1],h],1.56,oak,1.56,4)
-   }
-   box(0,0,6,35,35,14,base);
-   if(p>.64){
-    for(let i of [28,52,71])box(0,0,i,i===71?39:32,i===71?39:32,3.32,oak);
-    for(let sign of [-1,1]){
-     box(0,sign*18,77,38,2,10,honey);box(sign*18,0,77,2,38,10,honey);
-     for(let side of [-1,1])box(15*side,15*sign,83,2.5,2.5,23,oak)
+   box(0,0,3,35,35,8,base,0,13);
+   const cabin=Math.min(53,h),sides=d===2?8:d?6:4,courses=d===2?12:d?9:7,delta=53/courses;
+   box(0,0,(cabin+4)*.5,28,28,Math.max(.1,cabin-4),0x51453b,0,20);
+   for(let j=0;j<courses;j++){
+    const z=4+j*delta+delta*.5;if(z>cabin)break;
+    const reach=j%2?17.3:19.0,R=delta*.53,col=shade(pine,.79+.23*(.5+.5*Math.sin(j*5.8+(o.id||0))));
+    for(let side of [-1,1]){
+     rod([-reach,side*14.4,z],[reach,side*14.4,z],R,col,R,sides,20);
+     rod([side*14.4,-(36.3-reach),z],[side*14.4,36.3-reach,z],R,col,R,sides,20);
+     if(d)rod([reach+.05,side*14.4,z],[reach+.16,side*14.4,z],R*.85,shade(col,1.23),R*.85,sides,21)
     }
    }
-   if(p>.81){spire(0,0,94,29,23,verm,d);pennon(0,0,116,14,t,teal)}
+   for(let x of [-1,1])for(let y of [-1,1]){
+    rod([x*15,y*15,4],[x*15,y*15,h],1.9,oak,1.7,6,11);
+    if(p>.65){
+     rod([x*15,y*15,54],[x*15,y*15,94],1.65,pine,1.65,5,11);
+     rod([x*15,y*15,88],[x*9,y*15,94],.94,pine,.94,4,11)
+    }
+   }
+   if(p>.65){
+    // Overhanging covered watch gallery; narrow balusters and bracing.
+    box(0,0,53,40,40,3.5,oak,0,11);
+    box(0,0,55,34,34,1.7,shade(pine,.91),0,11);
+    for(let side of [-1,1]){
+     for(let z of [58,70]){box(0,side*18.2,z,38,2,1.7,honey,0,11);box(side*18.2,0,z,2,38,1.7,honey,0,11)}
+     for(let j=-15;j<=15;j+=d===2?4.8:8){
+      box(j,side*18.2,64,1.35,1.35,12,pine,0,11);
+      // Leave a ladder opening on +X. The platform remains inside the plot.
+      if(side<0||Math.abs(j)>4)box(side*18.2,j,64,1.35,1.35,12,pine,0,11)
+     }
+     rod([side*12,side*13,39],[side*20,side*19,52],1.3,oak,1.3,5,11);
+    }
+    // Timber access ladder (not a new navigable interior).
+    for(const y of [-3.6,3.6])rod([18,y,2],[18.5,y,55],.72,oak,.72,5,11);
+    for(let z=4;z<=55;z+=4)rod([18.1,-3.6,z],[18.1,3.6,z],.53,honey,.53,5,11);
+   }
+   if(p>.81){
+    gable(0,0,94,46,46,23,0x827261,d,0,stage(p,.81,.97),{cedar:true,frame:oak});
+    if(p>.97)pennon(0,0,116,14,t,teal)
+   }
    return
   }
   if(k==='shrine'){

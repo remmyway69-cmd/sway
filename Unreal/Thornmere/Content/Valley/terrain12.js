@@ -51,16 +51,18 @@ function terrainTitle12(x,y){
  const [alpine,arid,fen]=terrainWeights12(x,y);
  return alpine>.62?'Alpine range':arid>.57?'Sandstone badlands':fen>.5?'Fenland':'Rolling highlands'
 }
-function terrainPaint12(x,y,z,grit,patches){
+function terrainPaint12(x,y,z,grit,patches,slope=0,hollow=0){
  const [alpine,arid,fen]=terrainWeights12(x,y);
  const slopeColor=terrainSmooth((z-120)/150);
  const darkRidge=terrainSmooth(grit*.55+patches*.4+.42);
- const exposed=alpine*slopeColor*(.7+.3*darkRidge);
+ const fracture=terrainSmooth((slope-.08)/.32),shale=.5+.5*Math.sin(z*.29+x*.0042-y*.0038+Math.sin(y*.011)*1.9);
+ const exposed=terrainSmooth(alpine*slopeColor*(.57+.27*darkRidge)+fracture*alpine*.30);
  const sand=arid*(1-exposed);
  const bog=fen*(1-exposed)*(1-sand);
  const strata=.5+.5*Math.sin(z*.12+Math.sin(x*.006+y*.003)*2);
- const ice=terrainSmooth((z-323)/113)*alpine;
- return {exposed,sand,bog,ice,strata}
+ const ice=terrainSmooth((z-323)/113)*alpine*(1-fracture*.64);
+ const alluvial=terrainSmooth((hollow-.25)/.6)*(1-fracture)*(1-exposed)*(1-sand)*(.3+.7*fen);
+ return {exposed,sand,bog,ice,strata,shale,alluvial}
 }
 function caveRock12(x,y,z,rx,ry,height,c,detail,yaw,seed){
  // A layered, irregular rock shell has an angular lower skirt and weathered

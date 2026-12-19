@@ -6,7 +6,7 @@ const dir=process.env.CAPTURE_DIR||path.join(require('node:os').tmpdir(),'thornm
 const terrainScenes=(process.env.SCENE18||'street,vista,rain').split(',');
 const cutout=process.env.TEXTURED18!=='0',instances=process.env.INSTANCED18!=='0';
 fs.mkdirSync(dir,{recursive:true});
-const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','seed22','ecology22','ore22','forestry22','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','blenderAssets21','assets21','motion21','interiors21','architecture','detail15','animation22','armor22','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','world3'];
+const files=['archive','points','terrain12','towncentres12','upgrade12','escort12','roads12','seed22','ecology22','ore22','forestry22','sim','physics14','traveller','landscape','atlas','wilds','journey','wildlife12','progression12','weapons','motion','climate','terrain3','engine3','blenderAssets21','blenderProps23','blenderFauna23','assets21','motion21','interiors21','architecture','detail15','animation22','armor22','actors3d','npcorders','village','particles3','forest3','camps3','wildart12','props23','world3'];
 const src=files.map(k=>fs.readFileSync(path.join(root,k+'.js'),'utf8')).join('\n');
 const width20=Number(process.env.WIDTH20)||1920,height20=Number(process.env.HEIGHT20)||1080;
 const world=createCanvas(width20,height20);
@@ -99,6 +99,19 @@ if(terrainScenes.includes('portrait')){
  // Actual live actors, facing the lens in the game's street camera.
  walkers.push({kind:'porter',i:617,trade:'courier',x:s.hero.x-10,y:s.hero.y+22,heading:0,size:15.6,clip:'idle',phase:.15,path:[]});
  frame('portrait')
+}
+if(terrainScenes.includes('village23')){
+ // An established starter village with first-tier houses. This test uses
+ // the same actual world draw pipeline, not a separate promotional scene.
+ s=newGame(1);s.hero=newTraveller();resetMotion();seedWilds();indexWilds();refreshLand();
+ for(let i=0;i<20;i++){step(s,.05,combatFX);animate(.05);liveVillage(.05)}
+ const farm=s.sites.find(b=>b.k==='farm');
+ s.hero.x=farm.x+83;s.hero.y=farm.y+105;s.hero.heading=-2.2;s.hero.stepping=false;
+ cam.x=s.hero.x;cam.y=s.hero.y;cam.z=4.5;
+ view3.street=true;view3.vista=false;view3.firstPerson20=false;view3.eyeReady20=false;
+ view3.yaw=Math.atan2(s.hero.x-farm.x,s.hero.y-farm.y);view3.pitch=.10;confine();orient();exploring=true;
+ console.log('village carts '+propsLayout23(s).length+', livestock '+livestockPlan23(s).length);
+ frame('village23')
 }
 if(terrainScenes.includes('interior')){
  const hall=s.sites.find(b=>b.k==='hall'),r=roomSpec21(s,hall);Object.assign(s.hero,roomWorld21(r,r.door,r.out));roomToggle21(s,s.hero);

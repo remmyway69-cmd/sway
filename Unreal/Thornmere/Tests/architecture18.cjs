@@ -28,10 +28,10 @@ function verify(){
   assert.deepEqual(design,buildingDesign18(o),'stable geometry seed');
   for(const p of [.21,.46,.67,.83,1])for(const d of [0,1,2]){
    const a=capture(o,p,d);
-   assert(a.count>0&&a.count<4000,'bounded home structural geometry');
+   assert(a.count>0&&a.count<(d===2?4800:d===1?2600:1500),'bounded home structural geometry');
    if(p===1){
-    assert(a.mat.has(design.thatch?19:14),'roof surface has correct thatch or tile material');
-    assert(a.mat.has(11)&&a.mat.has(12)&&a.mat.has(13),'timber, plaster and real stone');
+    assert(a.mat.has(design.thatch?19:design.cedar?22:14),'roof surface has correct thatch or tile material');
+    assert(a.mat.has(11)&&a.mat.has(design.logWall?20:12)&&a.mat.has(13),'timber, plaster and real stone');
     if(d===0)variants.push([a.max,a.count,...a.data.filter((n,i)=>i%4===2).slice(0,160)]);
    }
   }

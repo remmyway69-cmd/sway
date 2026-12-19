@@ -11,6 +11,7 @@ const faunArt12=(()=>{
   const dead=clip==='fall',t=dead?cl(p):((p%1)+1)%1,run=clip==='run',walk=clip==='walk'||run,feed=clip==='feed';
   const id=Math.abs(a.id|0),seed=(Math.imul(id+71,2246822519)>>>0),u=(seed%121)/120,v=((seed>>>12)%111)/110;
   const scale=(Number.isFinite(a.size)&&a.size>0?a.size:19)*(kind==='hare'?.83:.88+u*.23);
+  const graze=sim?.graze??Number(feed),mix=(a,b)=>a+(b-a)*graze;
   const z=groundZ(a.x,a.y),heading=a.heading||0;
   M.base(a.x,a.y,z,heading,scale);
   const fallProgress=dead?(typeof hybridAction22==='function'?hybridAction22('fall',t).crash:smooth((t-.12)/.72)):0;
@@ -60,21 +61,50 @@ const faunArt12=(()=>{
    }
    for(let k=0;k<sides;k++)skin(last[k],last[(k+1)%sides],right,tint(Math.cos((k+.5)*tau/sides)<-.38?belly:c,.98))
   }
+  function faunPart23(part,anchor,tilt,coat,under,mark=0x55483f){
+   if(detail<1||typeof assetLocal21!=='function'||typeof blenderFauna23==='undefined')return false;
+   const C=Math.cos(tilt),S=Math.sin(tilt),mapper=(ink)=>{
+    if(ink===0x9d8065)return coat;if(ink===0xc7b69e)return under;
+    if(ink===0x6f5947)return tint(coat,.72);if(ink===0x8d735b)return tint(coat,.91);
+    if(ink===0xae9174)return tint(coat,1.09);if(ink===0x53463d)return mark;return ink
+   };
+   const transform=p=>pose(shift(anchor,p[0]*C-p[2]*S,p[1],p[0]*S+p[2]*C));
+   return assetLocal21('faun23_'+kind+'_'+part+'_'+(detail>=2?'h':'m'),transform,M.face,M.smoothFace,mapper)
+  }
   function realHead21(name,head,tilt,coat,under){
+   if(faunPart23('head',head,tilt,coat,under))return true;
    if(detail<2||typeof assetLocal21!=='function')return false;
    const C=Math.cos(tilt),S=Math.sin(tilt);
    return assetLocal21(name,p=>pose(shift(head,p[0]*C-p[2]*S,p[1],p[0]*S+p[2]*C)),M.face,M.smoothFace,(ink)=>ink===0x9d8065?coat:ink===0xc7b69e?under:ink)
   }
+  // Variable-radius continuous neck; no exposed cylindrical neck seam.
+  function neck23(A,B,width,c,belly,bulge=1){
+   const dx=B[0]-A[0],dz=B[2]-A[2],l=Math.hypot(dx,dz)||1,C=dx/l,S=dz/l,N=detail>=2?10:detail?8:5;
+   let prior=null;
+   for(let i=0;i<=4;i++){
+    const f=i/4,R=width*(1-.45*f+.13*Math.sin(f*tau*.5))*bulge,ring=[];
+    const x=A[0]+dx*f,y=A[1]+(B[1]-A[1])*f,z=A[2]+dz*f;
+    for(let j=0;j<N;j++){const w=j*tau/N;ring.push([x-S*R*.94*Math.sin(w),y+R*Math.cos(w)*.77,z+C*R*.94*Math.sin(w)])}
+    if(prior)for(let j=0;j<N;j++){const k=(j+1)%N;quad(prior[j],prior[k],ring[k],ring[j],Math.sin((j+.5)*tau/N)<-.37?belly:c)}
+    prior=ring
+   }
+  }
+  function headPos23(H,pitch,x=0,y=0,z=0){const c=Math.cos(pitch),s=Math.sin(pitch);return shift(H,x*c-z*s,y,x*s+z*c)}
   function pupil(P,side,r=.043){
    gem(P,r,r*.44,r,0x1e1c18,detail?5:4);
    if(detail>=2)gem(shift(P,.009,.019*side,.012),r*.24,r*.13,r*.24,0xe1d7bd,4)
   }
   // Tapered leaf earpiece folds in the middle and uses a separate inner tint.
   function ear(A,B,side,width,c,inner){
-   const mid=[(A[0]+B[0])*.5,(A[1]+B[1])*.5,(A[2]+B[2])*.5];
-   const L=shift(mid,-width,0,-width*.16),R=shift(mid,width,0,width*.11),rib=shift(mid,0,side*width*.2,.006);
-   face(A,L,B,c);face(A,B,R,tint(c,.78));
-   if(detail){face(shift(A,0,side*.005,.026),shift(L,width*.19,side*.007,.015),rib,inner);face(rib,shift(R,-width*.2,side*.007,.008),shift(B,0,side*.007,-width*.19),inner)}
+   const mid=[A[0]+(B[0]-A[0])*.55,A[1]+(B[1]-A[1])*.55,A[2]+(B[2]-A[2])*.55];
+   const L=shift(mid,-width,0,-width*.14),R=shift(mid,width,0,width*.10),rib=shift(mid,0,side*width*.30,.005);
+   // Curved rim, inner concha and rear pinna thickness.
+   face(A,L,rib,c);face(L,B,rib,tint(c,.90));face(B,R,rib,tint(c,.95));face(R,A,rib,c);
+   if(detail){
+    const back=shift(mid,0,-side*width*.13,-.01),IL=shift(L,width*.19,side*.011,.018),IR=shift(R,-width*.16,side*.011,-.008),IT=shift(B,0,side*.013,-width*.21),IA=shift(A,0,side*.013,width*.37);
+    face(A,R,back,tint(c,.76));face(R,B,back,c);face(B,L,back,tint(c,.88));face(L,A,back,c);
+    face(IA,IL,rib,inner);face(IL,IT,rib,tint(inner,.82));face(IT,IR,rib,inner);face(IR,IA,rib,tint(inner,.9))
+   }
   }
   // During contact, the foot travels back beneath its hip at constant
   // velocity. During swing, cubic easing resets the stride and lifts it.
@@ -97,13 +127,32 @@ const faunArt12=(()=>{
    const q=t+(run?(fore?.13:.58)+(y>0?.13:0):(fore?(y>0?.44:0):(y>0?.66:.22)));
    const [dx,lift]=walk?stride(q,run?.43:.68,(run?1.08:.62)*h,(run?.25:.15)*h):[0,0];
    const buckle=dead?smooth(t/.42):0,tremor=dead?Math.sin(t*21+y*4)*(1-fallProgress)*.05:0;
-   const hip=[x,y,Z-.10*buckle*h],hoof=[x+(fore?.07:-.035)*h+dx+(fore?-.24:.23)*buckle*h,y*(1+.25*buckle),.065*h+lift+.18*buckle*h+tremor],joint=hinge(hip,hoof,Math.hypot(Z-.04*h,dx)*.53,fore?-.64:.88);
+   const hip=[x,y,Z-.10*buckle*h],hoof=[x+(fore?.07:-.035)*h+dx+(fore?-.24:.23)*buckle*h,y*(1+.25*buckle),.065*h+lift+.18*buckle*h+tremor];
+   if(!dead&&detail>0){
+    const C=Math.cos(heading),S=Math.sin(heading),key=(fore?'f':'r')+(y>0?'l':'r');
+    let X=a.x+(hoof[0]*C-hoof[1]*S)*scale,Y=a.y+(hoof[0]*S+hoof[1]*C)*scale;
+    if(walk&&sim?.feet){
+     const stance=((q%1)+1)%1<(run?.43:.68),prior=sim.feet[key];
+     if(stance&&prior?.stance){
+      const px=((prior.x-a.x)*C+(prior.y-a.y)*S)/scale,py=(-(prior.x-a.x)*S+(prior.y-a.y)*C)/scale;
+      if(Math.abs(px-x)<.43*h&&Math.abs(py-y)<.17*h){hoof[0]=px;hoof[1]=py;X=prior.x;Y=prior.y}
+     }
+     sim.feet[key]={x:X,y:Y,stance}
+    }
+    hoof[2]+=cl((groundZ(X,Y)-z)/scale,-.18,.22)
+   }
+   const joint=hinge(hip,hoof,Math.hypot(Z-.04*h,dx)*.53,fore?-.64:.88);
    const fet=[joint[0]+(hoof[0]-joint[0])*.72,y,joint[2]+(hoof[2]-joint[2])*.73];
    bone(hip,joint,(fore?.084:.114)*h,coat,.055*h);
    if(detail&&!fore)gem(shift(hip,-.02,0,-.045),.13*h,.095*h,.16*h,coat);
    bone(joint,detail?fet:hoof,.058*h,low,.041*h);
    if(detail)bone(fet,hoof,.042*h,low,.04*h);
-   gem(shift(hoof,.032*h,0,-.023*h),.08*h,.05*h,.052*h,dark,4);
+   if(kind==='wolf'){
+    gem(shift(hoof,.035*h,0,-.025*h),.092*h,.070*h,.048*h,low,detail?6:4);
+    if(detail>=2)for(let j=-1;j<=1;j++){gem(shift(hoof,.099*h,j*.036*h,-.034*h),.025*h,.026*h,.020*h,low,4);bone(shift(hoof,.111*h,j*.036*h,-.035*h),shift(hoof,.129*h,j*.036*h,-.04*h),.009*h,dark,.003*h,3)}
+   }else if(detail){
+    for(let j of [-1,1])gem(shift(hoof,.041*h,j*.027*h,-.020*h),.076*h,.024*h,.048*h,dark,5);
+   }else gem(shift(hoof,.032*h,0,-.023*h),.08*h,.05*h,.052*h,dark,4);
    if(boar&&detail>=2)face(shift(hoof,.07*h,0,-.04*h),shift(hoof,.10*h,0,-.025*h),shift(hoof,.03*h,0,.035*h),0xc0ae98)
   }
   function tail(A,B,c,r){
@@ -112,15 +161,14 @@ const faunArt12=(()=>{
   }
   if(kind==='deer'){
    const tan=[0xa57442,0x956238,0xb88953,0xc19a64][seed%4],warm=tint(tan,.85),cream=0xddd0aa,dark=0x372e27,body=1.0+bob-(run?.045:0);
-   shell([-.05,0,body],.71,.254,.313,tan,cream,walk?.035*nod:0);
+   if(!faunPart23('body',[0,0,body],walk?.035*nod:0,tan,cream)){shell([-.05,0,body],.71,.254,.313,tan,cream,walk?.035*nod:0);
    shell([.46,0,body+.055],.36,.227,.296,warm,cream,.18);
-   shell([-.48,0,body-.023],.34,.23,.28,tan,cream);
+   shell([-.48,0,body-.023],.34,.23,.28,tan,cream)}
    if(detail)gem([-.68,0,body+.05],.11,.17,.19,cream,6);
    for(let side of [-1,1])for(let end of [-1,1])leg(end*.48,side*.159,body-.05,end>0,tan,tint(tan,.8),dark,1,false);
    let neckTop,head,pitch;
-   if(feed){neckTop=[.71,0,.86+.055*nod];head=[.99,.016*nod,.57+.053*nod];pitch=-.88}
-   else{neckTop=[.64,0,body+.40+.035*nod];head=[.82,.021*nod,body+.56+.028*nod];pitch=run?-.18:.20}
-   bone([.37,0,body+.11],neckTop,.21,warm,.109,detail?8:5);
+   neckTop=[mix(.63,.78),0,mix(body+.39,.72)+.035*nod];head=[mix(.79,1.05),.021*nod,mix(body+.56,.43)+.035*nod];
+   pitch=mix(run?-.18:.20,-.84);neck23([.41,0,body+.09],neckTop,.22,warm,cream);neck23(neckTop,head,.133,warm,cream,.90);
    const detailed=realHead21('deerhead',head,pitch,tan,cream);
    if(!detailed)shell(head,.249,.136,.169,tan,cream,pitch);
    const muzzle=[head[0]+.235*Math.cos(pitch),head[1],head[2]+.235*Math.sin(pitch)-.028];
@@ -128,11 +176,11 @@ const faunArt12=(()=>{
    if(!detailed)gem(shift(muzzle,.12*Math.cos(pitch),0,.12*Math.sin(pitch)),.064,.074,.057,dark,5);
    for(let side of [-1,1]){
     if(!detailed)pupil(shift(head,.073,.122*side,.044),side,.042);
-    ear(shift(head,-.13,side*.079,.105),shift(head,-.225+tailWave*.10,side*(.242+.02*nod),.30),side,.079,tan,0xb58d68);
+    ear(headPos23(head,pitch,-.13,side*.079,.105),headPos23(head,pitch,-.225+tailWave*.10,side*(.242+.02*nod),.30),side,.079,tan,0xb58d68);
     // About half the adult herd has branched antlers. The silhouette and
     // number of tines differ with the animal's fixed seed.
     if(seed%3!==0){
-     const A=shift(head,-.054,side*.058,.139),B=shift(head,-.14,side*.17,.375),C=shift(head,-.29,side*.29,.61);
+     const A=headPos23(head,pitch,-.054,side*.058,.139),B=headPos23(head,pitch,-.14,side*.17,.375),C=headPos23(head,pitch,-.29,side*.29,.61);
      bone(A,B,.029,0xceba95,.022,4);bone(B,C,.022,0xc6b18c,.006,4);
      bone(B,shift(B,.17,side*.045,.19),.019,0xd7c4a0,.005,4);
      if(detail){bone(shift(B,-.08,side*.06,.11),shift(C,.13,side*.067,.015),.015,0xd4c4a2,.004,4);if(id%2)bone(shift(C,.06,-side*.045,-.13),shift(C,-.044,side*.024,.13),.014,0xd3c0a0,.004,4)}
@@ -149,19 +197,19 @@ const faunArt12=(()=>{
   }
   if(kind==='boar'){
    const coat=[0x645042,0x59473a,0x88705a,0x483b35][seed%4],skin=0x9a7964,dark=0x352c29,body=.65+bob;
-   shell([.04,0,body],.68,.285,.34,coat,tint(coat,.82),-.09);
+   if(!faunPart23('body',[0,0,body],walk?.028*nod:0,coat,tint(coat,.82))){shell([.04,0,body],.68,.285,.34,coat,tint(coat,.82),-.09);
    shell([.35,0,body+.10],.44,.292,.39,tint(coat,.88),coat,.20);
-   shell([-.40,0,body-.02],.37,.238,.254,coat);
+   shell([-.40,0,body-.02],.37,.238,.254,coat)}
    for(let side of [-1,1])for(let end of [-1,1])leg(end*.39,side*.182,body-.05,end>0,coat,tint(coat,.79),dark,.67,true);
-   const head=[.65,0,body+(feed?-.19:.019)+.023*nod],snout=shift(head,.30,0,-.113);
-   const detailed=realHead21('boarhead',head,0,coat,skin);
+   const pitch=mix(.015,-.25),head=[.65,0,body+mix(.019,-.15)+.023*nod],snout=headPos23(head,pitch,.30,0,-.113);
+   const detailed=realHead21('boarhead',head,pitch,coat,skin);
    if(!detailed)shell(head,.32,.204,.243,coat,tint(coat,.91),-.30);
    if(!detailed)shell(snout,.245,.127,.117,tint(coat,.85),skin,-.14,detail?8:6);
    if(!detailed)gem(shift(snout,.204,0,-.027),.059,.132,.085,0x75564f,detail?7:5);
    if(detail&&!detailed)for(let side of [-1,1])gem(shift(snout,.249,side*.055,-.024),.014,.025,.02,dark,4);
    for(let side of [-1,1]){
     if(!detailed)pupil(shift(head,.128,.17*side,.057),side,.043);
-    ear(shift(head,-.101,.103*side,.145),shift(head,-.19,side*.238,.333+.018*nod),side,.085,coat,0x9d745d);
+    ear(headPos23(head,pitch,-.101,.103*side,.145),headPos23(head,pitch,-.19,side*.238,.333+.018*nod),side,.085,coat,0x9d745d);
     if(detail){const A=shift(snout,.01,.116*side,-.058),B=shift(snout,.111,.142*side,-.025),C=shift(snout,.135,.159*side,.091);bone(A,B,.035,0xe3d7b9,.025,5);bone(B,C,.026,0xf0dfbd,.004,5)}
    }
    if(detail)for(let j=0;j<(detail>=2?12:7);j++){
@@ -174,15 +222,15 @@ const faunArt12=(()=>{
   }
   if(kind==='hare'){
    const fur=[0x998261,0x877865,0xbeae91,0x7e7363][seed%4],belly=0xe6d8ba,hop=walk?Math.sin(Math.PI*t)**2*(run?.21:.077):0,body=.31+hop;
-   shell([-.04,0,body],.38,.163,.204,fur,belly,walk?-.12*Math.sin(t*tau):0);
-   shell([-.24,0,body-.011],.22,.18,.218,fur);
-   const head=[.26,0,body+.087-(feed?.07:0)],muzzle=shift(head,.15,0,-.035);
-   const detailed=realHead21('harehead',head,.06,fur,belly);
+   if(!faunPart23('body',[0,0,body],walk?-.12*Math.sin(t*tau):0,fur,belly)){shell([-.04,0,body],.38,.163,.204,fur,belly,walk?-.12*Math.sin(t*tau):0);
+   shell([-.24,0,body-.011],.22,.18,.218,fur)}
+   const pitch=mix(.06,-.23),head=[.26,0,body+.087-.07*graze],muzzle=headPos23(head,pitch,.15,0,-.035);
+   const detailed=realHead21('harehead',head,pitch,fur,belly);
    if(!detailed)shell(head,.185,.133,.153,fur,tint(fur,1.10),.06);
    if(!detailed)shell(muzzle,.089,.086,.071,belly,belly);
    if(!detailed)gem(shift(muzzle,.076,0,.007),.035,.044,.028,0x6e5146,5);
    for(let side of [-1,1]){
-    const root=shift(head,-.07,side*.066,.104),earEnd=shift(head,-.10-(run?.17:0)+.046*nod,side*.128,.46-(run?.065:0));
+    const root=headPos23(head,pitch,-.07,side*.066,.104),earEnd=headPos23(head,pitch,-.10-(run?.17:0)+.046*nod,side*.128,.46-(run?.065:0));
     ear(root,earEnd,side,.064,fur,0xbb9388);
     if(!detailed)pupil(shift(head,.064,side*.121,.028),side,.036);
     const extension=walk?.18*Math.sin(t*tau+.3*side):0;
@@ -198,23 +246,55 @@ const faunArt12=(()=>{
    gem([-.40,0,body+.074],.093,.09,.099,belly,detail?7:5);
    return
   }
+  // Farm livestock use the same foot plant, body inertia, grazing, and tail
+  // system as wildlife. Their world placement is decorative only.
+  if(['sheep','cow','pig','goat'].includes(kind)){
+   const isCow=kind==='cow',isPig=kind==='pig',isSheep=kind==='sheep',fur=isCow?[0xab8a6a,0xa19b89,0x96633f][seed%3]:isPig?[0xc28e7d,0xba927e,0x8c695a][seed%3]:isSheep?[0xc6c1ad,0xbab6a2,0x9e9686][seed%3]:[0xae9d80,0xb59973,0x7e6953][seed%3],under=isPig?0xd4a898:isCow?0xd2c4ac:0xdad0bd,dark=0x443b34;
+   const body=(isCow?.91:isPig?.56:isSheep?.64:.73)+bob,sx=isCow?.81:isPig?.65:isSheep?.62:.66,wide=isCow?.35:isPig?.28:isSheep?.32:.23,high=isCow?.40:isPig?.31:isSheep?.35:.28;
+   if(!faunPart23('body',[0,0,body],walk?.025*nod:0,fur,under,isCow?0x574034:0x68523b))shell([0,0,body],sx,wide,high,fur,under);
+   const legH=isCow?.94:isPig?.54:isSheep?.62:.77,span=isCow?.61:isPig?.41:isSheep?.43:.46;
+   for(let side of [-1,1])for(let end of [-1,1])leg(end*span,side*wide*.63,body-.06,end>0,isSheep?tint(fur,.7):fur,tint(fur,.77),dark,legH,isPig);
+   const head=[mix(sx*.92,sx+.36),.018*nod,mix(body+(isPig?.035:isCow?.26:.23),isCow?.49:isPig?.35:.27)+.025*nod];
+   const pitch=mix(isPig?-.04:.12,isCow?-.72:isPig?-.33:-.56),nbase=[sx*.63,0,body+.055];
+   neck23(nbase,head,isCow?.24:isPig?.18:isSheep?.17:.15,fur,under);
+   const detailed=faunPart23('head',head,pitch,fur,under,isCow?0x574034:0x66523e);
+   const headScale=isCow?.21:isPig?.17:.13;
+   if(!detailed){shell(head,headScale*1.48,headScale,headScale*1.08,fur,under,pitch);shell(headPos23(head,pitch,headScale*1.5,0,-headScale*.3),headScale*.65,headScale*.6,headScale*.55,under,under,pitch)}
+   const earSide=isCow?.18:isPig?.14:.11;
+   for(let side of [-1,1]){
+    if(!detailed)pupil(headPos23(head,pitch,.055,side*headScale*.96,.052),side,.026);
+    ear(headPos23(head,pitch,-.07,side*earSide,.10),headPos23(head,pitch,isPig?.025:-.17,side*(earSide+(isCow?.16:.11)),isPig?.23:.14+.018*nod),side,isCow?.098:isPig?.09:.055,fur,0xb29483);
+    if(kind==='goat'||(isCow&&seed%3!==1)){
+     const A=headPos23(head,pitch,-.07,side*.065,.13),B=headPos23(head,pitch,isCow?-.14:-.20,side*(isCow?.24:.14),isCow?.19:.30),C=headPos23(head,pitch,isCow?.015:-.34,side*(isCow?.30:.15),isCow?.29:.41);
+     bone(A,B,isCow?.056:.033,0xbca990,.025,6);bone(B,C,.025,0xd4c2a0,.004,5);
+    }
+   }
+   if(kind==='goat')tail(headPos23(head,pitch,.17,0,-.10),headPos23(head,pitch,.10,0,-.30-.018*nod),tint(fur,.69),.050);
+   if(isCow){
+    const A=[-sx,0,body+.17],B=[-sx-.16,tailWave*.32,body-.08],C=[-sx-.15,tailWave*.74,body-.52];bone(A,B,.038,fur,.025,5);bone(B,C,.025,fur,.019,5);gem(C,.046,.048,.09,dark,5);
+    if(detail&&seed%3===0)gem([-.28,0,body-.37],.18,.137,.092,0xba8c7b,6)
+   }else if(isPig){
+    const A=[-sx,0,body+.07],B=[-sx-.10,tailWave*.28,body+.12],C=[-sx-.14,.03+tailWave*.30,body+.23],D=[-sx-.055,.06+tailWave*.24,body+.24];bone(A,B,.029,fur,.022,5);bone(B,C,.022,fur,.017,5);bone(C,D,.017,fur,.010,5)
+   }else tail([-sx,0,body+.10],[-sx-.16,tailWave*.25,body+(isSheep?.02:.22)],fur,.054);
+   return
+  }
   // Grey wolf: low long torso, angled hocks, a thick ruff and pointed ears.
   const coat=[0x82786c,0x716d67,0x9a9382,0x5f605c][seed%4],belly=0xc0b7a5,back=tint(coat,.78),dark=0x403b37,body=.72+bob;
-  shell([-.035,0,body],.65,.226,.28,coat,belly,walk?.06*nod:0);
+  if(!faunPart23('body',[0,0,body],walk?.06*nod:0,coat,belly)){shell([-.035,0,body],.65,.226,.28,coat,belly,walk?.06*nod:0);
   shell([.38,0,body+.03],.34,.25,.285,back,belly,.25);
-  shell([-.43,0,body-.04],.31,.224,.23,coat,belly);
+  shell([-.43,0,body-.04],.31,.224,.23,coat,belly)}
   for(let side of [-1,1])for(let end of [-1,1])leg(end*.42,side*.143,body-.07,end>0,coat,tint(coat,.75),dark,.76,false);
-  const neckHead=[.63,0,body+(feed?-.15:.25)+.025*nod],head=shift(neckHead,.146,0,.072);
-  bone([.34,0,body+.075],neckHead,.23,back,.166,6);
-  shell(neckHead,.28,.226,.27,coat,belly,.3);
-  const detailed=realHead21('wolfhead',head,feed?-.23:.08,coat,belly);
-  if(!detailed)shell(head,.26,.16,.18,coat,belly,feed?-.23:.08);
-  const muzzle=shift(head,.23,0,-.048);
+  const neckHead=[.63+.11*graze,0,body+mix(.25,-.27)+.025*nod],head=shift(neckHead,.146,0,.072),pitch=mix(.08,-.37);
+  neck23([.33,0,body+.075],neckHead,.24,back,belly);
+  shell(neckHead,.20,.193,.21,coat,belly,.3);
+  const detailed=realHead21('wolfhead',head,pitch,coat,belly);
+  if(!detailed)shell(head,.26,.16,.18,coat,belly,pitch);
+  const muzzle=headPos23(head,pitch,.23,0,-.048);
   if(!detailed)shell(muzzle,.202,.106,.101,belly,belly,-.08,detail?8:6);
   if(!detailed)gem(shift(muzzle,.158,0,-.016),.065,.079,.06,0x272723,5);
   for(let side of [-1,1]){
    if(!detailed)pupil(shift(head,.092,side*.145,.053),side,.04);
-   ear(shift(head,-.103,side*.088,.126),shift(head,-.124,side*.161,.344+.018*nod),side,.091,back,0x9a8276);
+   ear(headPos23(head,pitch,-.103,side*.088,.126),headPos23(head,pitch,-.124,side*.161,.344+.018*nod),side,.091,back,0x9a8276);
    if(detail>=2){face(shift(neckHead,-.23,side*.15,.058),shift(neckHead,.14,side*.23,.07),shift(neckHead,-.13,side*.26,-.19),tint(coat,.83));if(run)gem(shift(muzzle,.06,side*.054,-.092),.069,.035,.025,0xa85954,4)}
   }
   const A=[-.58,0,body+.11],B=[-.83,tailWave*.25,body+.055],C=[-1.02,tailWave*.6,body-(run?-.04:.12)];
@@ -223,6 +303,76 @@ const faunArt12=(()=>{
  return model
 })();
 function animal3D12(animal,detail=1,sim=null){faunArt12(animal,detail,sim)}
+// Render-only blend and contact states. Keep them outside host/world state;
+// every new snapshot is free to alter wildlife without stale world writes.
+const faunaMemory23=new WeakMap();
+function wildlifeVisual23(a,dt,detail){
+ let m=faunaMemory23.get(a);
+ if(!m){m={graze:Number(a.clip==='feed'),feet:{},x:a.x,y:a.y};faunaMemory23.set(a,m)}
+ const target=Number(a.clip==='feed'),step=Math.max(0,Math.min(.12,dt||0));
+ m.graze=Number.isFinite(a.graze23)?a.graze23:m.graze+(target-m.graze)*(1-Math.exp(-step*5.4));
+ if(!(a.clip==='walk'||a.clip==='run')||Math.hypot(a.x-m.x,a.y-m.y)>40)m.feet={};
+ m.x=a.x;m.y=a.y;
+ const sim=detail>=1&&typeof simAnimal22==='function'?simAnimal22(a,dt):null;
+ return {...sim,graze:m.graze,feet:m.feet}
+}
+// Render-only domestic stock, placed in safe, open farm margins; no inventory,
+// simulation, hunting targets, save state, or road navigation changes.
+let farmStockCache23={world:null,revision:null,stamp:null,check:-Infinity,groups:[]};
+function livestockPlan23(g){
+ const revision=typeof landRevision==='undefined'?g.sites.length:landRevision,now=typeof performance!=='undefined'?performance.now():Date.now();
+ const same=farmStockCache23.world===g&&farmStockCache23.revision===revision;
+ if(same&&now-farmStockCache23.check<500)return farmStockCache23.groups;
+ const stamp=[revision,g.day,(g.sites||[]).map(b=>[b.id,b.k,b.x,b.y,b.rot,b.lv,!!b.build,!!b.breaking].join('.')).join(','),typeof roadStamp12==='function'?roadStamp12(g):''].join('/');
+ if(same&&stamp===farmStockCache23.stamp){farmStockCache23.check=now;return farmStockCache23.groups}
+ const groups=[],occupied=[],kinds=['sheep','cow','pig','goat'];
+ const fields=typeof fieldQuery==='function'?fieldQuery:null,props=typeof propsLayout23==='function'?propsLayout23(g):[];
+ const propIndex=typeof propsIndex23==='function'?propsIndex23():null;
+ if(propIndex)for(const p of props)propIndex.add(p.bounds);
+ const sites=typeof spatial==='function'?spatial(g.sites):null;
+ for(const b of g.sites){
+  if(b.k!=='farm'||b.build||b.breaking)continue;
+  for(const [j,kind] of [kinds[(b.id|0)%4],kinds[((b.id|0)+1)%4]].entries()){
+   const scale=kind==='cow'?24:kind==='sheep'?18:kind==='goat'?17:18,groupRadius=kind==='cow'?27:23;
+   for(let candidate of [[-78,4],[78,4],[-56,-47],[57,-47],[0,-77],[0,76],[-55,49],[55,49]]){
+    const q=typeof plotOffset13==='function'?plotOffset13(b,...candidate):{x:b.x+candidate[0],y:b.y+candidate[1]},safe=groupRadius+4;
+    if(typeof borderland!=='undefined'&&(q.x<borderland.left+safe||q.x>borderland.right-safe||q.y<borderland.top+safe||q.y>borderland.bottom-safe))continue;
+    if(typeof wet==='function'&&[q,[q.x+safe,q.y],[q.x-safe,q.y],[q.x,q.y+safe],[q.x,q.y-safe]].some(p=>wet(p.x??p[0],p.y??p[1])))continue;
+    if(typeof roadClear12==='function'&&roadClear12(g,q.x,q.y,safe))continue;
+    if((sites?sites(q.x,q.y,120,120):g.sites||[]).some(o=>o.id!==b.id&&Math.hypot(q.x-o.x,q.y-o.y)<safe+(o.k==='hall'||o.k==='towncentre'?78:34)))continue;
+    if((g.forts||[]).some(f=>typeof wallGap==='function'&&wallGap(q,f)<safe))continue;
+    if(typeof poolQuery22==='function'&&poolQuery22(q.x,q.y,safe+90,safe+90).some(o=>Math.hypot(o.x-q.x,o.y-q.y)<safe+o.radius))continue;
+    if(propIndex?propIndex.hit({l:q.x-safe,r:q.x+safe,t:q.y-safe,b:q.y+safe}):props.some(p=>q.x+safe>p.bounds.l&&q.x-safe<p.bounds.r&&q.y+safe>p.bounds.t&&q.y-safe<p.bounds.b))continue;
+    if(fields&&fields(q.x,q.y,safe+80,safe+80).some(f=>Math.hypot(q.x-f.x,q.y-f.y)<safe+72*f.z))continue;
+    if(occupied.some(p=>Math.hypot(q.x-p.x,q.y-p.y)<safe+p.r))continue;
+    if(typeof treeQuery==='function'&&treeQuery(q.x,q.y,safe,safe).some(o=>Math.hypot(q.x-o.x,q.y-o.y)<safe))continue;
+    occupied.push({...q,r:groupRadius});
+    groups.push({x:q.x,y:q.y,r:kind==='cow'?9:8,angle:(b.id*1.319+j*2.7)%6.283,a:{id:b.id*4+j+1110,kind,size:scale,clip:'feed',phase:0,x:q.x,y:q.y,heading:0}});
+    break
+   }
+  }
+ }
+ farmStockCache23={world:g,revision,stamp,check:now,groups};return groups
+}
+function drawLivestock23(g,dt=0){
+ if(!g?.sites)return;
+ let near=0;
+ for(const p of livestockPlan23(g)){
+  if(!onScene(p.x,p.y,57))continue;
+  const t=(typeof animClock==='number'?animClock:g.clock||0)+p.a.id*.83,loop=Math.floor(t/13),local=t-loop*13,u=Math.min(1,local/7),progress=u*u*(3-2*u);
+  const angle=p.angle+progress*Math.PI*2;
+  let a=p.a;a.x=p.x+p.r*Math.cos(angle);a.y=p.y+p.r*Math.sin(angle);a.heading=angle+Math.PI*.5;
+  a.clip=local<7?'walk':'feed';
+  // Loop locomotion phase derives from distance, not an unrelated clock.
+  a.phase=a.clip==='walk'?((loop+progress)*p.r*2*Math.PI/(a.size*.70))%1:(local*.46)%1;
+  a.graze23=a.clip==='feed'?Math.min(1,(local-7)*1.2,(13-local)*1.2):0;
+  const zoomed=typeof perspective13==='function'&&perspective13(),distance=zoomed?Math.hypot(p.x-view3.eye[0],p.y-view3.eye[1]):Infinity;
+  const high=near<8&&((zoomed&&distance<125)||zoom>2.2);
+  const d=high&&((view3.loadBudget22??1)>.78)?2:zoom>.85?1:0;
+  if(d===2)near++;
+  animal3D12(a,d,wildlifeVisual23(a,dt,d))
+ }
+}
 
 // Silver river fish. The mesh breaches the actual water plane only while
 // feeding/jumping, and small world-space wakes show movement in the river.
@@ -256,14 +406,15 @@ function ripple12(x,y,r,t,color=0xabc6bf,z=-3.68,steps=12){
 function drawWildlife12(g,dt=0){
  if(typeof wildlife12!=='function'||!g)return;
  const data=wildlife12(g);if(!data)return;
- const lod=zoom<.78?0:zoom<2.25?1:2,activeHarvest=new Set();
+ const lod=zoom<.78?0:zoom<2.25?1:2,activeHarvest=new Set();let highWild23=0;
  for(const h of [g.hero,...(data.workers||[])])if(h?.wildAction?.kind==='harvest')activeHarvest.add(h.wildAction.target.id);
  for(let a of data.animals||[]){
   if(!a||a.spent===true&&!activeHarvest.has(a.id)||a.dead&&a.clip!=='fall'||!Number.isFinite(a.x+a.y)||!onScene(a.x,a.y,55))continue;
   if(zoom<.60&&(a.kind==='hare'||a.kind==='rabbit'))continue;
   const distance=typeof view3!=='undefined'&&view3.street?Math.hypot(a.x-view3.eye[0],a.y-view3.eye[1]):Infinity;
-  const d=typeof graphics20!=='undefined'&&graphics20.actors===0?Math.min(1,lod):distance<85?3:distance<200?2:Math.min(lod,(view3.loadBudget22??1)<.7?1:2);
-  animal3D12(a,d,d>=1&&typeof simAnimal22==='function'?simAnimal22(a,dt):null)
+  let d=typeof graphics20!=='undefined'&&graphics20.actors===0?Math.min(1,lod):distance<85?3:distance<200?2:Math.min(lod,(view3.loadBudget22??1)<.7?1:2);
+  if(d>=2&&highWild23++>=8)d=1;
+  animal3D12(a,d,wildlifeVisual23(a,dt,d))
  }
  if(zoom<.79)return;
  for(let f of data.fish||[]){

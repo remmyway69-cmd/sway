@@ -11,11 +11,17 @@ function bytes21(s){
 }
 function modelAsset21(name){
  if(decodedAssets21.has(name))return decodedAssets21.get(name);
- const raw=typeof blenderAssets21!=='undefined'&&blenderAssets21[name];if(!raw)return null;
+ const catalogs=[
+  [typeof blenderAssets21!=='undefined'?blenderAssets21:null,typeof blenderPalette21!=='undefined'?blenderPalette21:null],
+  [typeof blenderProps23!=='undefined'?blenderProps23:null,typeof blenderPropsPalette23!=='undefined'?blenderPropsPalette23:null],
+  [typeof blenderFauna23!=='undefined'?blenderFauna23:null,typeof blenderFaunaPalette23!=='undefined'?blenderFaunaPalette23:null]
+ ];let raw=null,palette=null;
+ for(const [catalog,colors] of catalogs)if(catalog&&catalog[name]){raw=catalog[name];palette=colors;break}
+ if(!raw||!palette)return null;
  const vb=bytes21(raw.vertices),tb=bytes21(raw.triangles),V=new DataView(vb.buffer),T=new DataView(tb.buffer),pts=[],norm=[],faces=[];
  for(let i=0;i<vb.length;i+=6){pts.push([V.getInt16(i,true)/1000,V.getInt16(i+2,true)/1000,V.getInt16(i+4,true)/1000]);norm.push([0,0,0])}
  for(let i=0;i<tb.length;i+=8){
-  const a=T.getUint16(i,true),b=T.getUint16(i+2,true),c=T.getUint16(i+4,true),m=blenderPalette21[T.getUint8(i+6)],smooth=!!T.getUint8(i+7);
+  const a=T.getUint16(i,true),b=T.getUint16(i+2,true),c=T.getUint16(i+4,true),m=palette[T.getUint8(i+6)],smooth=!!T.getUint8(i+7);
   if(!pts[a]||!pts[b]||!pts[c]||!m)throw Error('Invalid Blender asset '+name);
   const u=pts[b].map((x,k)=>x-pts[a][k]),v=pts[c].map((x,k)=>x-pts[a][k]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
@@ -32,8 +38,8 @@ function assetLocal21(name,transform,flat,smooth,col=x=>x){
  const pts=m.pts.map(transform),origin=transform([0,0,0]);let normals=null;const inks=new Map();
  if(smooth)normals=m.norm.map(n=>{const p=transform(n).map((x,k)=>x-origin[k]),l=Math.hypot(...p)||1;return p.map(x=>x/l)});
  for(const [a,b,c,ink,mat,soft] of m.faces){
-  const key=ink*16+mat;let color=inks.get(key);if(color===undefined){color=col(ink,mat);inks.set(key,color)}
-  if(soft&&smooth&&mat>=7&&mat<=10)smooth(pts[a],pts[b],pts[c],normals[a],normals[b],normals[c],color,mat);
+  const key=ink*32+mat;let color=inks.get(key);if(color===undefined){color=col(ink,mat);inks.set(key,color)}
+  if(soft&&smooth&&((mat>=7&&mat<=10)||mat===23))smooth(pts[a],pts[b],pts[c],normals[a],normals[b],normals[c],color,mat);
   else flat(pts[a],pts[b],pts[c],color,mat)
  }
  return true

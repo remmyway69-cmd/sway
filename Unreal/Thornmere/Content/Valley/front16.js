@@ -18,7 +18,7 @@ document.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{
  const field=$('mapSeedInput22'),value=field.value.trim(),seed=typeof parseMapSeed22==='function'?parseMapSeed22(value):null;
  if(value&&seed===null){field.setCustomValidity('Enter a whole number from 0 to 4294967295.');field.reportValidity();return}
  field.setCustomValidity('');
- location.href='./?mode=realm&v=22&start='+b.dataset.start+(seed===null?'':'&seed='+seed)
+ location.href='./?mode=realm&v=23&start='+b.dataset.start+(seed===null?'':'&seed='+seed)
 });
 $('mapSeedInput22').oninput=()=> $('mapSeedInput22').setCustomValidity('');
 $('rollSeed22').onclick=()=>{$('mapSeedInput22').value=String(randomMapSeed22());$('mapSeedInput22').setCustomValidity('')};

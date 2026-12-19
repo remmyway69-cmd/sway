@@ -180,13 +180,17 @@ const M=(()=>{
   const x=n[0]*C-n[1]*S,y=n[0]*S+n[1]*C,z=n[2];
   const l=Math.abs(x)+Math.abs(y)+Math.abs(z)||1;let u=x/l,v=y/l;
   if(z<0){const a=u;u=(1-Math.abs(v))*(a<0?-1:1);v=(1-Math.abs(a))*(v<0?-1:1)}
-  const base=mat===8?32:mat===9?96:mat===10?160:224,tall=mat===7?3:7;
+  const base=mat===8||mat===23?32:mat===9?96:mat===10?160:224,tall=mat===7?3:7;
   return base+Math.round((u*.5+.5)*7)+8*Math.round((v*.5+.5)*tall)
  }
  function smoothFace(a,b,c,na,nb,nc,col,mat){
-  if(!view3.directLighting15||![7,8,9,10].includes(mat)){face(a,b,c,col,mat);return}
+  if(!view3.directLighting15||![7,8,9,10,23].includes(mat)){face(a,b,c,col,mat);return}
   if(len+12>=buf.length){let bigger=new Float32Array(buf.length*2);bigger.set(buf);buf=bigger;colors=new Uint32Array(buf.buffer)}
-  const rgb=((col>>>16)&255)|(col&0xff00)|((col&255)<<16);
+  let rgb=((col>>>16)&255)|(col&0xff00)|((col&255)<<16);
+  // Wool/fur shares textile normal quantisation. One blue-channel LSB is
+  // reserved to distinguish the two; all authored colour channels remain
+  // accurate within 1/255 and the packed vertex size is unchanged.
+  if(mat===8||mat===23)rgb=(rgb&~0x10000)|(mat===23?0x10000:0);
   const emit=(p,n)=>{const q=local(p);vertex(q[0],q[1],q[2],rgb|(smoothInk18(n,mat)<<24))};
   emit(a,na);emit(b,nb);emit(c,nc)
  }
@@ -205,18 +209,31 @@ const M=(()=>{
     E=put(x-u-a,y-v-b,l),F=put(x+u-a,y+v-b,l),G=put(x+u+a,y+v+b,l),H=put(x-u+a,y-v+b,l);
   quad(E,F,G,H,col,mat);quad(A,B,F,E,col,mat);quad(B,C,G,F,col,mat);quad(C,D,H,G,col,mat);quad(D,A,E,H,col,mat)
  }
+ // Cut end grain is attached to the rod's own cross-section, not repeated
+ // at arbitrary world coordinates. The extra UV data uses the same 16-byte
+ // vertex layout as foliage; software lighting retains the ordinary colour.
+ function woodCap23(a,b,c,uvA,uvB,col){
+  if(len+12>=buf.length){let grow=new Float32Array(buf.length*2);grow.set(buf);buf=grow;colors=new Uint32Array(buf.buffer)}
+  const shade=Math.max(45,Math.min(235,Math.round(((col>>>16)&255)*.87+((col>>>8)&255)*.13)));
+  const emit=(p,uv)=>{const U=Math.round((uv[0]*.5+.5)*255),V=Math.round((uv[1]*.5+.5)*255);vertex(p[0],p[1],p[2],U|(V<<8)|(shade<<16)|(25<<24))};
+  emit(a,uvA);emit(b,uvB);emit(c,[0,0])
+ }
  function rod(a,b,r,col,end=r,n=5,mat=0){
   let dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.sqrt(dx*dx+dy*dy+dz*dz);
   if(!l||l<1e-5)return;
   dx/=l;dy/=l;dz/=l;
   const v=Math.sqrt(dx*dx+dy*dy),ux=v?-dy/v:1,uy=v?dx/v:0;
-  const A=local(a),B=local(b);let p,q;
+  const A=local(a),B=local(b),endGrain=view3.directLighting15&&(mat===20||mat===21),sideMat=mat===21?20:mat;let p,q,lastUV;
   n=Math.max(3,Math.min(32,n|0));
   for(let i=0;i<=n;i++){
    const cs=LUT[n][i%n],u=cs[0],m=cs[1],x=u*ux-m*uy*dz,y=u*uy+m*ux*dz,z=m*v;
    const P=put(a[0]+x*r,a[1]+y*r,a[2]+z*r),Q=put(b[0]+x*end,b[1]+y*end,b[2]+z*end);
-   if(i){triangle(p,P,Q,col,mat);if(end>0){triangle(Q,q,p,col,mat);triangle(q,Q,B,col,mat)}if(dz<.999)triangle(P,p,A,col,mat)}
-   p=P;q=Q
+   if(i){
+    triangle(p,P,Q,col,sideMat);
+    if(end>0){triangle(Q,q,p,col,sideMat);if(endGrain)woodCap23(q,Q,B,lastUV,cs,col);else triangle(q,Q,B,col,mat)}
+    if(dz<.999){if(endGrain)woodCap23(P,p,A,cs,lastUV,col);else triangle(P,p,A,col,mat)}
+   }
+   p=P;q=Q;lastUV=cs
   }
  }
  function gem(x,y,z,rx,ry,rz,col,n=6,mat=0){
@@ -273,7 +290,10 @@ const M=(()=>{
 })();
 
 // Material byte: 0 mesh, 1 terrain, 2 emissive, 3 water, 4 foliage, 5 bark, 6 grass,
-// 7 metal, 8 textile, 9 leather, 10 skin.
+// 7 metal, 8 textile, 9 leather, 10 skin, 11 timber, 12 plaster, 13 stone,
+// 14 tile, 15 sky, 16/17 leaves/needles, 18 rock, 19 thatch,
+// 20 horizontal timber, 21 sawn timber, 22 cedar, 23 wool/fur, 24 petals,
+// 25 packed end-grain UV + shade. Tags 32+ encode smooth vertex normals.
 // A normalized byte attribute preserves true RGB color in WebGL. The shader
 // expands only the fourth component back to its integer material identifier.
 function gpuRenderer(surface){
@@ -312,7 +332,7 @@ function gpuRenderer(surface){
   float ntag=floor(col.a*255.+.5);mat18=ntag;smoothNormal18=vec3(0.);
   if(ntag>=32.){
    float base=ntag<96.?32.:ntag<160.?96.:ntag<224.?160.:224.;
-   mat18=base==32.?8.:base==96.?9.:base==160.?10.:7.;
+   mat18=base==32.?(mod(floor(col.b*255.+.5),2.)>.5?23.:8.):base==96.?9.:base==160.?10.:7.;
    float idx=ntag-base,divisor=base==224.?3.:7.;
    vec2 oct=vec2(mod(idx,8.)/7.,floor(idx/8.)/divisor)*2.-1.;
    vec3 n=vec3(oct,1.-abs(oct.x)-abs(oct.y));
@@ -374,7 +394,7 @@ function gpuRenderer(surface){
     texture(depthMap,q+vec3(unit*vec2(-.88,.88),0.))+
     texture(depthMap,q+vec3(unit*vec2(.88,.88),0.)));
   // Only mixed-depth penumbras need the additional wide taps.
-  if(lit>.02&&lit<.98){
+  if(textureQuality20<1.8&&lit>.02&&lit<.98){
    float wide=.25*(texture(depthMap,q+vec3(2.1*unit.x,0.,0.))+
     texture(depthMap,q+vec3(-2.1*unit.x,0.,0.))+
     texture(depthMap,q+vec3(0.,2.1*unit.y,0.))+
@@ -438,8 +458,11 @@ function gpuRenderer(surface){
    // footprint exceeds the current pixel fade to avoid distant shimmering.
    vec2 fp=fwidth(pos.xy);float span=max(fp.x,fp.y);
    float coarse=(noise2(pos.xy*.13)-.5)*.16;
-   float turf=(noise2(pos.xy*.72)-.5)*.13*(1.-smoothstep(.7,2.3,span));
-   float fine=(noise2(pos.xy*2.2)-.5)*.105*(1.-smoothstep(.24,.68,span));
+   float turf=0.,fine=0.;
+   // Derivative gating avoids evaluating detail octaves that contribute
+   // exactly zero at RTS distances; filtering is unchanged when visible.
+   if(span<2.3)turf=(noise2(pos.xy*.72)-.5)*.13*(1.-smoothstep(.7,2.3,span));
+   if(span<.68)fine=(noise2(pos.xy*2.2)-.5)*.105*(1.-smoothstep(.24,.68,span));
    // Visible at landscape scale instead of vanishing with grass microdetail.
    float vegetation=smoothstep(-.018,.062,rgb.g-rgb.r);
    if(textured18){
@@ -457,25 +480,29 @@ function gpuRenderer(surface){
    rgb*=1.+coarse+turf+fine+macro*(.38+.62*vegetation);
    // Pebbles and worn mineral grains at street scale, in world coordinates.
    float dirt=1.-smoothstep(-.025,.07,rgb.g-rgb.r);
-   vec2 groundUV=pos.xy*1.9;float grit=noise2(groundUV);
+   vec2 groundUV=pos.xy*1.9;float grit=microMask>.001?noise2(groundUV):.5;
    float coarseSoil=noise2(pos.xy*.28);
    float pebble=smoothstep(.72,.91,grit)*microMask;
    rgb*=1.+dirt*((coarseSoil-.5)*.29+(grit-.5)*.20*microMask);
    rgb=mix(rgb,rgb*1.32,pebble*dirt*.64);
-   float soil=noise2(pos.xy*.50);
-   rgb+=vec3(.021,.018,.012)*soil*(1.-smoothstep(.7,2.1,span));
+   float soil=(span<2.1||microMask>.001)?noise2(pos.xy*.50):.5;
+   if(span<2.1)rgb+=vec3(.021,.018,.012)*soil*(1.-smoothstep(.7,2.1,span));
    rgb*=mix(vec3(1.),vec3(1.13,.94,.73),season20.y*vegetation*.7);
    rgb=mix(rgb,rgb*vec3(1.45,.94,.52),season20.z*vegetation*.78);
-   float snowCover=smoothstep(.18,.79,season20.w+.22*(noise2(pos.xy*.06)-.5));
-   rgb=mix(rgb,vec3(.81,.856,.86)*(.83+.17*noise2(pos.xy*.26)),snowCover*(.58+.33*vegetation));
+   if(season20.w>.06){
+    float snowCover=smoothstep(.18,.79,season20.w+.22*(noise2(pos.xy*.06)-.5));
+    rgb=mix(rgb,vec3(.81,.856,.86)*(.83+.17*noise2(pos.xy*.26)),snowCover*(.58+.33*vegetation));
+   }
    // Shallow, irregular saturated soil patches and sky reflections in rain.
-   float puddle=smoothstep(.51,.79,noise2(pos.xy*.075))*wetness;
+   float puddle=wetness>.001?smoothstep(.51,.79,noise2(pos.xy*.075))*wetness:0.;
    rgb*=1.-.23*wetness-.10*puddle;
    rgb=mix(rgb,vec3(.38,.47,.49),puddle*.20);
    rough=.85-.64*puddle;specular=.012+.16*puddle;
    // Low amplitude height-field relief is derived in metres, not screen space.
-   vec2 bump=vec2(noise2(pos.xy*.5+vec2(.28,0.))-soil,noise2(pos.xy*.5+vec2(0.,.28))-soil);
-   normal=normalize(normal+vec3(bump*.22*microMask,0.));
+   if(microMask>.001){
+    vec2 bump=vec2(noise2(pos.xy*.5+vec2(.28,0.))-soil,noise2(pos.xy*.5+vec2(0.,.28))-soil);
+    normal=normalize(normal+vec3(bump*.22*microMask,0.));
+   }
   }else if(material==4.){
    // Layered mottled foliage with individual leaflet-shaped flecks. The grain
    // follows the world rather than the camera, and fades in distant canopies.
@@ -627,6 +654,92 @@ function gpuRenderer(surface){
    rgb*=.69+.37*reed+.25*surfacePatch18;
    if(textured18)rgb*=texMod18(tile18(4.,roof/vec2(29.,72.)).rgb,vec3(.439,.361,.282),.40);
    rough=.94-.17*wetness;
+  }else if(material==20.){
+   // The photographic board grain runs vertically within the atlas tile;
+   // map that axis along the horizontal wood fibres of logs and lintels.
+   vec2 side=length(normal.xy)>.055?normalize(normal.xy):vec2(0.,1.);
+   vec2 axis=vec2(side.y,-side.x);axis=axis.x<-.001||abs(axis.x)<.001&&axis.y<0.?-axis:axis;
+   vec2 uv=vec2(pos.z+dot(pos.xy,side)*.28,dot(pos.xy,axis));
+   float warp=noise2(uv*vec2(.075,.026))-.5;
+   float ridge=noise2(vec2(uv.x*.68+warp*1.25,uv.y*.041));
+   float split=smoothstep(.13,.32,ridge);
+   float knots=noise2(uv*vec2(.12,.036));
+   if(textured18)rgb*=texMod18(tile18(4.,uv/vec2(16.,64.)).rgb,vec3(.439,.361,.282),.79);
+   rgb*=mix(.70,1.11,split)*(.87+.22*knots)*(1.-.18*wetness);
+   if(microMask>.015){
+    float fine=noise2(vec2(uv.x*1.8+warp*2.4,uv.y*.10));
+    rgb*=1.+(fine-.5)*.31*microMask;
+    normal=normalize(normal+vec3(side*(ridge-.5)*.065,(fine-.5)*.23)*microMask);
+   }
+   rough=.92-.24*wetness;specular=.012+.025*wetness;
+  }else if(material==21.||material==25.){
+   // For rod end caps the stored UV carries true radial coordinates centered
+   // on the individual log. Other sawn faces retain procedural wood grain.
+   vec2 uv=abs(normal.z)>.83?pos.xy:vec2(abs(normal.x)>abs(normal.y)?pos.y:pos.x,pos.z);
+   vec2 p=material==25.?leafUV18*2.-1.:vec2(uv.x*.12,uv.y*.14);
+   float radial=length(p*vec2(1.,.93)+vec2(.055,-.035)),distortion=noise2(p*4.0);
+   if(material==25.)rgb=vec3(.77,.56,.34)*(.78+.58*tint.b);
+   float cycles=material==25.?15.:.84;
+   float phase=radial*cycles+distortion*.55+sin(radial*12.)*.46;
+   float ring=smoothstep(.058,.30,fract(phase))*(1.-smoothstep(.63,.91,fract(phase)));
+   float show=material==25.?1.-smoothstep(.13,.38,max(length(fwidth(p)),.0001)):microMask*.27;
+   if(material==21.&&textured18)rgb*=texMod18(tile18(4.,uv/vec2(36.,43.)).rgb,vec3(.439,.361,.282),.30);
+   float growth=noise2(p*2.6),weather=noise2(uv*.11);
+   rgb*=.94+.13*growth;
+   rgb*=mix(1.,.85+.16*ring,show)*(.94+.14*weather);
+   float sapwood=material==25.?smoothstep(.66,.91,radial):.0;
+   rgb=mix(rgb*mix(vec3(1.03,.94,.84),vec3(1.),smoothstep(.18,.75,radial)),rgb*vec3(1.14,1.07,.87),sapwood*.66);
+   // Fine radial checks remain in place when a log rolls or is stacked.
+   if(material==25.&&show>.03){
+    float ray=atan(p.y,p.x+.0001);
+    float crack=smoothstep(.76,.91,noise2(vec2(ray*9.,1.1)))*smoothstep(.27,.85,radial);
+    rgb*=1.-.25*crack*show;
+   }
+   rgb*=1.-.14*wetness;rough=.89-.22*wetness;specular=.015+.015*wetness;
+  }else if(material==22.){
+   // Narrow hand-split cedar shingles: actual wood atlas grain with irregular
+   // staggered courses, weather streaks, dark joints and exposed split ends.
+   vec3 n=normal.z<0.?-normal:normal;
+   vec2 slope=length(n.xy)>.001?normalize(n.xy):vec2(0.,1.);
+   vec2 across=vec2(slope.y,-slope.x);
+   vec2 uv=vec2(dot(pos.xy,across),dot(pos.xy,slope)*n.z-pos.z*length(n.xy));
+   float row=floor(uv.y/3.15),rowOffset=mod(row,2.)*.5;
+   vec2 card=vec2(uv.x/4.45+rowOffset,uv.y/3.15);
+   vec2 id=floor(card),f=fract(card);
+   float shake=hash2(id),fibre=noise2(uv*vec2(.93,.07)),moss=noise2(uv*.076);
+   float joint=smoothstep(.018,.07,min(f.x,1.-f.x))*smoothstep(.015,.15,f.y);
+   float visible=1.-smoothstep(1.1,3.5,footprint);
+   if(textured18)rgb*=texMod18(tile18(4.,uv/vec2(19.,48.)).rgb,vec3(.439,.361,.282),.66);
+   rgb*=.82+.27*shake+.19*fibre;
+   rgb*=mix(1.,.48+.52*joint,visible);
+   float weathered=smoothstep(.52,.88,moss);
+   float green=smoothstep(.75,.90,moss);
+   rgb=mix(rgb,rgb*vec3(.81,.91,1.03),weathered*.38);
+   rgb=mix(rgb,rgb*vec3(.66,.80,.55),green*.39);
+   rgb*=1.-.19*wetness;
+   if(microMask>.015)normal=normalize(normal+vec3(across*(fibre-.5)*.27*microMask,0.));
+   rough=.94-.33*wetness;specular=.014+.035*wetness;
+  }else if(material==23.){
+   // Layered wool and animal guard hair. Widely spaced under-fleece noise
+   // survives far LOD; individual threads blend away below pixel size.
+   vec2 uv=vec2(pos.x+pos.y*.73,pos.z+pos.x*.12);
+   float coat=noise2(uv*.35),tuft=noise2(uv*vec2(.87,.20));
+   rgb*=.83+.21*coat+.11*tuft;
+   if(microMask>.02){
+    float hairs=noise2(uv*vec2(9.,2.3));
+    rgb*=1.+(hairs-.5)*.27*microMask;
+    normal=normalize(normal+vec3(.11*(tuft-.5),.04*(coat-.5),.07*(hairs-.5))*microMask);
+   }
+   float sheen=pow(1.-max(dot(normal,eye),0.),3.1);
+   rgb+=rgb*(.10*sheen)*(1.-.63*wetness);
+   rough=.97-.20*wetness;specular=.014+.02*wetness;translucent=.065;
+  }else if(material==24.){
+   // Petal pigment is not a luminous sprite. Veins and thin tissue pick up
+   // sunlight while the base hue persists under shade and during storms.
+   float tone=noise2(vec2(pos.x+pos.z*.83,pos.y-pos.z*.39)*.76);
+   rgb*=.89+.21*tone;
+   if(microMask>.03)rgb*=.96+.10*noise2(pos.xy*3.+pos.z)*microMask;
+   rough=.83-.30*wetness;specular=.026+.035*wetness;translucent=.18;
   }else if(material==0.){
    // Subtle general mesh patina. Do not wash flat-dyed geometry with high
    // contrast noise; material tags provide more specific surface treatments.
@@ -637,16 +750,19 @@ function gpuRenderer(surface){
   if(material!=2.){
    float lit=shadowFactor();
    float diffuse=max(0.,dot(normal,light));
-   float skyAccess=.52+.48*max(normal.z,0.);
+   float skyAccess=.45+.55*max(normal.z,0.);
+   skyAccess*=1.-.22*max(-normal.z,0.);
    float skyEnergy=skyFill18>.01?skyFill18:.38;
    float solar=atmosphere18.w>0.?atmosphere18.w:shadowPower;
-   vec3 ambient=mix(vec3(.75,.84,1.0),vec3(.92,.94,.98),cloudCover)*skyEnergy*skyAccess;
-   ambient+=vec3(.090,.079,.057)*(1.-max(normal.z,0.))*(.45+.55*solar);
+   vec3 ambient=mix(vec3(.76,.87,1.0),vec3(.94,.95,.98),cloudCover)*skyEnergy*skyAccess;
+   // Ground bounce is warm and diffuse, but leaves overhangs and eaves
+   // darker than open upward-facing surfaces (no uniform grey fill).
+   ambient+=vec3(.107,.088,.061)*(1.-max(normal.z,0.))*(.48+.52*solar);
    float sunlight=solar*mix(1.,lit,clamp(shadowPower*.98,0.,1.));
-   sunlight*=mix(1.,.78+.22*smoothstep(.34,.70,noise2(pos.xy*.002+vec2(stamp*.001,stamp*.0004))),cloudCover);
+   if(cloudCover>.025)sunlight*=mix(1.,.78+.22*smoothstep(.34,.70,noise2(pos.xy*.002+vec2(stamp*.001,stamp*.0004))),cloudCover);
    float warm=1.-smoothstep(.08,.6,realSun.z);
-   vec3 directTint=mix(vec3(1.14,1.04,.86),vec3(1.30,.83,.52),warm);
-   vec3 direct=directTint*(.075+diffuse*.96)*sunlight;
+   vec3 directTint=mix(vec3(1.13,1.06,.91),vec3(1.30,.84,.54),warm);
+   vec3 direct=directTint*(.038+diffuse*1.075)*sunlight;
    vec3 halfway=normalize(eye+light);
    float highlight=pow(max(0.,dot(normal,halfway)),mix(86.,9.,rough));
    vec3 linear=max(vec3(0.),rgb*rgb)*(ambient+direct);

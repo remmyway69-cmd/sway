@@ -5,6 +5,30 @@
 function forestHash18(o){return Math.imul(Math.round(o.x*31+o.y*131),2654435761)>>>0}
 function forestSeed18(variant,tree){return (Math.imul(variant+31,0x9e3779b9)^Math.imul(tree,0x7feb352d))>>>0}
 function forestYaw18(hash){return ((hash>>>12)%360)*Math.PI/180}
+// A compact set of anatomical forms is shared at every camera distance.
+// Height, orientation and wind differ per stand, but the tree does not
+// change species or abruptly lose an entire canopy when zooming out.
+function forestVariant23(hash){return hash%6}
+function forestSeason23(o,hash=forestHash18(o)){
+ if(Number.isInteger(o.q23))return o.q23;
+ if(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'){
+  // Deciduous trees shed leaves at staggered thresholds during the smooth
+  // seasonal transition, rather than retaining chunky green winter cores.
+  // All variants are bare at deep winter; conifers keep their needles.
+  if(o.tree!==14&&sky.season20?.[3]>(.44+.40*forestVariant23(hash)/5))return 3;
+  return 0
+ }
+ return season(s)
+}
+function sharedWind23(detail,clock,variant){
+ const count=detail===-2?1:detail===-1?4:detail===0?6:8,
+       step=((Math.floor(clock*4)%count)+count)%count;
+ const strength=typeof sky!=='undefined'?Math.max(0,Math.min(2,Math.round(sky.wind*2-0.1))):1;
+ const a=step*2*Math.PI/count+variant*1.73;
+ // The farthest forms are stationary below resolvable wind detail. Medium
+ // groups cycle smoothly through shared small-amplitude local flex poses.
+ return {step,strength,gust:(.29+.39*strength)*(.82+.18*Math.sin(a)),clock:a/3.1}
+}
 // Locally generated trees. The trunk, side branches and leaf clusters share
 // a single hinge at the cut. Each crown flexes according to its height.
 const woodland3=(()=>{
@@ -24,9 +48,9 @@ const woodland3=(()=>{
  function tree(o,z,detail,t,fall,dir){
   const pine=o.tree===14,hash=forestHash18(o);
   const cutout=typeof view3!=='undefined'&&view3.cutout18&&typeof M.uvFace==='function';
-  const seed=o.seed17===undefined?(cutout?forestSeed18(hash%12,o.tree):hash):o.seed17>>>0;
+  const seed=o.seed17===undefined?(cutout?forestSeed18(forestVariant23(hash),o.tree):hash):o.seed17>>>0;
   const u=(seed&255)/255,v=((seed>>>8)&255)/255,w=((seed>>>16)&255)/255;
-  const q=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s)),winter=q===3;
+  const q=forestSeason23(o,hash),winter=q===3;
   // Species variation is deterministic, so a tree retains its identity
   // across camera LOD changes, seasons, reloads and multiplayer sessions.
   const tall=!pine&&(o.tree===16||w>.72),birch=tall&&u<.43;
@@ -38,8 +62,8 @@ const woodland3=(()=>{
     (Math.min(255,Math.max(0,(c&255)*f+b))|0)
   }
   const colors=baseColors.map((c,i)=>tone(c,.93+.14*w,birch?7:(u-.5)*10,fir?1:(v-.5)*8,pine?5:(w-.5)*10));
-  const hscale=tall?1.14:fir?1.11:.96+.095*w;
-  const height=o.s*.67,spread=(pine?.214:tall?.223:.291)*(.81+.37*v)*(fir?.85:1),high=detail===2,ultra=detail===-2,far=detail<0;
+  const hscale=tall?1.14+v*.08:fir?1.11:.91+.14*w;
+  const height=o.s*.67,spread=(pine?.225:tall?.230:.315)*(.86+.32*v)*(fir?.83:1),high=detail===2,ultra=detail===-2,far=detail<0;
   if(detail<0)detail=0;
   // Local X is aligned with the fall vector only when the tree is cut.
   const naturalYaw=cutout&&o.seed17===undefined?forestYaw18(hash):0;
@@ -47,9 +71,9 @@ const woodland3=(()=>{
   const yawC=Math.cos(deltaYaw),yawS=Math.sin(deltaYaw);
   M.base(o.x,o.y,z,baseYaw,height);
   const climate=typeof sky!=='undefined'&&typeof windAt==='function';
-  const time=climate?sky.t:t,gust=climate?windAt(o.x,o.y):.67+.28*Math.sin(t*1.7+.02*o.x);
+  const time=o.pose23?.clock??(climate?sky.t:t),gust=o.pose23?.gust??(climate?windAt(o.x,o.y):.67+.28*Math.sin(t*1.7+.02*o.x));
   const phase=w*tau,flutter=.007*Math.sin(time*3.1+phase),wind=.043*gust+flutter;
-  const wx=climate?sky.dx:1,wy=climate?sky.dy:.23;
+  const wx=o.pose23?1:climate?sky.dx:1,wy=o.pose23 ? .23 : climate ? sky.dy : .23;
   const vx=cutout?wx*Math.cos(baseYaw)+wy*Math.sin(baseYaw):wx,
         vy=cutout?wy*Math.cos(baseYaw)-wx*Math.sin(baseYaw):wy;
   const a=Math.max(0,Math.min(1,fall)),tilt=(pine?1.408:1.332)*a;
@@ -58,7 +82,7 @@ const woodland3=(()=>{
   // Bend the rooted trunk smoothly, with a separate leaf-level flutter.
   function pt(x,y,h,leaf=false){
    if(cutout&&fall){const px=x*yawC-y*yawS;y=x*yawS+y*yawC;x=px}
-   const flex=h*h*(1-a),fl=leaf?(x*2+y+h)*flutter*(1-a):0;
+   const flex=Math.max(0,h)**2*(1-a),fl=leaf?(x*2+y+h)*flutter*(1-a):0;
    x+=flex*(wind*vx+(u-.5)*.082)+fl;
    y+=flex*(wind*vy+(w-.5)*.055)-fl*.65;
    h*=hscale;
@@ -151,32 +175,43 @@ const woodland3=(()=>{
   // physically dense canopy when tiny leaf cards are below pixel size. The
   // core profiles stay inside the leaf silhouette, unlike the old oversized
   // faceted foliage shells. They also soften abrupt density jumps across LOD.
-  function innerLobe18(x,y,h,rx,ry,rh,n,spin){
-   const circles=rings[n],rows=[];
-   for(let k=0;k<2;k++)rows.push(circles.map(([cs,sn],i)=>{
-    const a=spin+tau*i/n,rad=(k===0?.79:.88)*(.84+.27*variation18(i*31+Math.round(spin*80)+k*17));
-    return pt(x+Math.cos(a)*rx*rad,y+Math.sin(a)*ry*rad,h+rh*(k===0?-.31:.31)+.11*rh*Math.sin(a*2+k),true)
+  function innerLobe18(x,y,h,rx,ry,rh,n,spin,rich=false){
+   // Ellipsoidal branch masses with overlapping lobes, true depth and a
+   // naturally uneven leaf edge. Higher LODs split the same volume into
+   // more smoothly contoured sections, not different spherical blobs.
+   const rows=[],profile=rich?[[-.73,.47],[-.33,.89],[.12,1],[.54,.70]]:[[-.38,.84],[.34,.90]];
+   for(let k=0;k<profile.length;k++)rows.push(Array.from({length:n},(_,i)=>{
+    const a=spin+tau*i/n+.18*(k%2),p=profile[k],id=i*31+Math.round(spin*80);
+    const hollow=.78+.30*variation18(id)+.08*Math.sin(a*3+spin);
+    const ripple=rich?(.91+.18*variation18(id+k*17)):1.;
+    return pt(x+Math.cos(a)*rx*p[1]*hollow*ripple+.13*rx*p[0]*Math.sin(spin),
+     y+Math.sin(a)*ry*p[1]*hollow*ripple+.13*ry*p[0]*Math.cos(spin),
+     h+rh*p[0]+(.08+.06*rich)*rh*Math.sin(a*2+spin+k*.7),true)
    }));
-   const top=pt(x+rx*.13*Math.sin(spin),y+ry*.16*Math.cos(spin),h+rh,true),bottom=pt(x,y,h-rh*.82,true);
+   const top=pt(x+rx*.13*Math.sin(spin),y+ry*.16*Math.cos(spin),h+rh,true),bottom=pt(x,y,h-rh*.92,true);
    for(let i=0;i<n;i++){
-    const j=(i+1)%n,sh=(i+seed)%4===0?colors[0]:colors[1];
-    leafFace(rows[0][j],rows[0][i],bottom,colors[0]);
-    leafFace(rows[0][i],rows[0][j],rows[1][j],sh);
-    leafFace(rows[1][j],rows[1][i],rows[0][i],sh);
-    leafFace(rows[1][i],rows[1][j],top,colors[(i+seed)%3===0?1:2])
+    const j=(i+1)%n,bias=.91+.18*variation18(i*59+Math.round(spin*79));
+    const toneAt=(f,bright)=>tone(colors[f],bias+(bright?.045:0),0,0,0);
+    leafFace(rows[0][j],rows[0][i],bottom,toneAt(0,false));
+    for(let k=1;k<rows.length;k++){
+     const shade=k===1?((i+seed)%4===0?0:1):k===rows.length-1?1:1;
+     leafFace(rows[k-1][i],rows[k-1][j],rows[k][j],toneAt(shade,false));
+     leafFace(rows[k][j],rows[k][i],rows[k-1][i],toneAt(shade,k>1))
+    }
+    leafFace(rows[rows.length-1][i],rows[rows.length-1][j],top,toneAt((i+seed)%3!==0?2:1,true))
    }
   }
   function pineCore18(lod){
    const n=lod===0?5:lod===1?6:lod===2?7:8,levels=lod===0?4:lod===1?5:lod===2?6:8,rows=[];
    // A connected, irregular tapered crown with sloping, drooping lateral
    // boughs. No stacked separated rings, no near-parallel flat slabs.
-   const radius=spread*(lod<2?.72:.59);
+   const radius=spread*(lod<2?.83:.65);
    for(let k=0;k<levels;k++){
     const f=k/(levels-1),h=.224+.698*f;
-    const r=radius*Math.pow(Math.max(.075,1.-f),fir?.94:.77);
+    const r=radius*Math.pow(Math.max(.075,1.-f),fir?.94:.77)*(1.0+.10*Math.sin(k*2.7+phase));
     rows.push(Array.from({length:n},(_,j)=>{
      const a=phase+j*tau/n+k*.36;
-     const rr=r*(.73+.45*variation18(j*41+k*13+781));
+     const rr=r*(.76+.46*variation18(j*41+k*13+781));
      const dz=(variation18(j*37+k*17+631)-.5)*.095*(1-f)+.024*Math.sin(a*2+k);
      return pt(Math.cos(a)*rr+.017*Math.sin(k*2.1+phase),Math.sin(a)*rr+.009*Math.cos(k+phase),h+dz,true)
     }))
@@ -202,7 +237,7 @@ const woodland3=(()=>{
    if(pine){
     pineCore18(lod);
     if(lod>=3)barkRod(fork,pt(.014,-.008,.923),.023,barkShade,.002,lod===4?5:3);
-    const whorls=lod===0?4:lod===1?5:lod===2?6:lod===3?7:8;
+    const whorls=lod===0?5:lod===1?6:lod===2?7:lod===3?8:9;
     for(let i=0;i<whorls;i++){
      const f=i/(whorls-1),h=(fir?.232:.255)+f*.64;
      const rad=spread*Math.pow(Math.max(.12,1.-f*.88),fir?1.10:.83)*(.82+.28*variation18(i+713));
@@ -218,7 +253,7 @@ const woodland3=(()=>{
        barkRod(root,lod===4?joint:tip,.013*(1-f*.67),barkShade,.004*(1-f*.6),3);
        if(lod===4)barkRod(joint,tip,.0058*(1-f*.6),barkShade,.0017,3)
       }
-      const width=r*(lod<2?1.29:1.38)+.025,span=r*(fir?.67:.83)+.049;
+      const width=r*(lod<2?1.43:1.40)+.025,span=r*(fir?.79:.94)+.049;
       const centerX=dx*r*.54,centerY=dy*r*.54,brightness=31+20*variation18(id+6)+(5*f);
       // The upper frond is tilted off horizontal to reveal needle shape from
       // strategy views. The second, nearly vertical frond supplies silhouette
@@ -226,6 +261,9 @@ const woodland3=(()=>{
       card18(centerX,centerY,layerH+.007,az,lod===0?.68+(variation18(id+12)-.5)*.8:1.08+(variation18(id+12)-.5)*.58,width,span,brightness,true);
       if(lod>=2||lod===1&&(i+j)%2===0||lod===0&&i<whorls-1)card18(dx*r*.69,dy*r*.69,tipH+.024,az+.30*(variation18(id+93)-.5),.31+(variation18(id+16)-.5)*.8,width*.85,span*.93,brightness-5,true);
       if(lod>=3){
+       // Heavy lower needle bunches have shaded solid cores behind their
+       // cutout tips: the longest boughs become pendant, rounded volumes.
+       if((i+j)%2===0&&i<4)innerLobe18(dx*r*.59,dy*r*.59,layerH+.005,r*.37,r*.36,r*.20,5,az,lod===4);
        const sign=j%2?1:-1,turn=az+sign*.81,tw=r*.42;
        const tx=dx*r*.57+Math.cos(turn)*tw*.74,ty=dy*r*.57+Math.sin(turn)*tw*.74;
        if(lod===4&&j%2===0&&i<5)barkRod(pt(dx*r*.52,dy*r*.52,layerH),pt(tx,ty,layerH+.009),.0034,barkShade,.0015,3);
@@ -242,30 +280,40 @@ const woodland3=(()=>{
    }
    const leaderH=tall?.92:.86;
    barkRod(fork,pt(.025,-.013,lod<2?leaderH*.80:leaderH),.024,barkShade,.003,lod===4?5:3);
-   for(let i=0;i<7;i++){
+   for(let i=0;i<8;i++){
     const id=100+i*11;
-    if(lod===0&&i===5||lod===0&&i===6||lod===1&&i===6)continue;
+    if(lod===0&&(i===5||i===6||i===7)||lod===1&&(i===6||i===7))continue;
     const az=phase+i*2.399963+(variation18(id)-.5)*.28;
-    const dx=Math.cos(az),dy=Math.sin(az),r=spread*(.48+.42*variation18(id+1));
-    const rootH=.30+i*.052+variation18(id+2)*.06;
-    const h=Math.min(.84,rootH+.24+.08*variation18(id+3));
+    const dx=Math.cos(az),dy=Math.sin(az),r=spread*(.56+.49*variation18(id+1))*(tall?.84:1.);
+    const rootH=.29+i*.052+variation18(id+2)*.07;
+    const h=Math.min(.88,rootH+.19+.13*variation18(id+3));
     const ex=dx*r*.50,ey=dy*r*.50,tx=dx*r,ty=dy*r;
     const elbow=pt(ex,ey,(rootH+h)*.48+.03),tip=pt(tx,ty,h);
     if(lod>=2||i<3)barkRod(pt(0,0,rootH),lod>=3?elbow:tip,.018*(1-i*.055),barkShade,.0065,lod===4?4:3);
     if(lod>=3)barkRod(elbow,tip,.009,barkShade,.003,3);
-    const length=(tall?.248:.285)+variation18(id+4)*.075;
+    const length=(tall?.230:.285)+variation18(id+4)*.080;
     // A clustered solid interior for each broadleaf limb, while the leaves
     // remain individual cutout silhouettes at the crown perimeter.
-    if(lod>=2||i===0||i===2||i===4||lod===1&&i===3){
-     const radius=length*(lod<2?.46:lod===2?.43:.39),vertical=length*(.43+.09*variation18(id+8));
-     innerLobe18(tx*.92,ty*.92,h+.02,radius,radius*(tall?.83:.94),vertical,lod<2?4:lod===2?5:7,az)
+    {
+     const radius=length*(lod<2?.52:lod===2?.48:.43),vertical=length*(.39+.13*variation18(id+8));
+     innerLobe18(tx*.92,ty*.92,h+.02,radius,radius*(tall?.79:.94),vertical,lod<2?5:lod===2?5:6,az,lod>=4);
+     // Some broad limbs bifurcate into two neighboring elliptical masses.
+     // At close and medium range their branch splits break the uniform
+     // shape while the overlapping far crown still fills from all angles.
+     if(lod>=3&&(lod===4?i%2===0:i%3===0)){
+      for(const sign of (lod===4?[-1,1]:[1])){
+       const k=az+sign*.89,rx=tx+Math.cos(k)*length*.53,ry=ty+Math.sin(k)*length*.53,rh=h+(.025+sign*.013);
+       if(lod===4)barkRod(elbow,pt(rx*.91,ry*.91,rh-.018),.0075,barkShade,.002,4);
+       innerLobe18(rx*.93,ry*.93,rh,length*.29,length*.25,length*.30,5,k,lod===4)
+      }
+     }
     }
-    const n=lod===0?2:lod===1?3:lod===2?4:lod===3?5:11;
+    const n=lod===0?3:lod===1?4:lod===2?5:lod===3?7:13;
     for(let j=0;j<n;j++){
      const jj=id*17+j,turn=az+j*2.39996+variation18(jj)*.54;
-     const rr=j===0?0:spread*(.10+.16*variation18(jj+4));
+     const rr=j===0?0:spread*(.13+.23*variation18(jj+4));
      const xx=tx+Math.cos(turn)*rr,yy=ty+Math.sin(turn)*rr,hh=h+.015+(variation18(jj+7)-.32)*.12;
-     const wide=length*(lod===0?1.20:lod===1?1.08:lod>=4?.61:.93)*( .87+.26*variation18(jj+8));
+     const wide=length*(lod===0?1.22:lod===1?1.10:lod>=4?.68:.95)*( .87+.26*variation18(jj+8));
      const tilt=j===0?1.20:j===1?.36: (variation18(jj+12)-.5)*2.91;
      const brightness=32+22*variation18(jj+9)+8*(hh-.58);
      if(lod===4&&j>1&&j%4===0)barkRod(tip,pt(xx,yy,hh-.012),.0034,barkShade,.0009,3);
@@ -274,8 +322,8 @@ const woodland3=(()=>{
    }
    // A high central dome of leafy terminal branches joins the separate
    // branch lobes. Vary the density rather than hiding holes with solid balls.
-   innerLobe18(0,0,leaderH-.095,spread*.63,spread*.61,.155,lod<2?5:7,phase+.71);
-   const n=lod===0?4:lod===1?6:lod===2?8:lod===3?10:19;
+   innerLobe18(0,0,leaderH-.095,spread*.72,spread*.67,.165,lod<2?5:7,phase+.71,lod>=4);
+   const n=lod===0?5:lod===1?7:lod===2?9:lod===3?12:24;
    for(let i=0;i<n;i++){
     const az=phase+i*2.399963,r=spread*(.08+.39*variation18(i+1000)),h=leaderH-.055+(variation18(i+987)-.52)*.14;
     const x=Math.cos(az)*r,y=Math.sin(az)*r,size=(.23+.07*variation18(i+321))*(lod<2?1.17:lod>=4?.66:1.);
@@ -283,9 +331,28 @@ const woodland3=(()=>{
     card18(x,y,h,az+.31,tilt,size,size*.84,39+21*variation18(i+117),i%2)
    }
   }
+  // A continuous bark trunk follows a tapered, uneven cross-section and
+  // merges into the branch fork. Buttress ridges taper away above the soil.
+  function stem23(forkH){
+   const levels=[[-.019,pine?.053:.069],[.071,pine?.041:.053],[.218,pine?.030:.036],[forkH-.06,.027],[forkH,.023]],n=9,rows=[];
+   for(let k=0;k<levels.length;k++){
+    const [h,r]=levels[k];
+    rows.push(Array.from({length:n},(_,i)=>{
+     const az=phase+i*tau/n,baseFlare=k<2?.19:0,
+     rr=r*(.89+.22*variation18(i+127)+baseFlare*(.5+.5*Math.sin(i*3.1+phase)));
+     return pt(Math.cos(az)*rr+.014*(u-.5)*Math.sin(h*tau),Math.sin(az)*rr,h)
+    }))
+   }
+   for(let k=1;k<rows.length;k++)for(let i=0;i<n;i++){
+    const j=(i+1)%n,c=tone(bark,.84+.26*variation18(i+90),0,0,0);
+    M.face(rows[k-1][i],rows[k-1][j],rows[k][j],c,5);
+    M.face(rows[k][j],rows[k][i],rows[k-1][i],c,5)
+   }
+  }
   let low=pt(0,0,-.019),lower=pt(.014*(u-.5),0,.218),fork=pt(0,0,pine?.57:.413);
   if(fall)barkRod([0,0,-.01],[0,0,.064],.047,bark,.036,5);
-  if(!detail&&far)barkRod(low,fork,pine?.033:.044,bark,.023,4);
+  if(high&&cutout)stem23(pine?.57:.413);
+  else if(!detail&&far)barkRod(low,fork,pine?.033:.044,bark,.023,4);
   else{
    barkRod(low,lower,pine?.037:.053,bark,pine?.030:.036,detail?7:5);
    barkRod(lower,fork,pine?.03:.036,bark,.023,detail?6:4)
@@ -431,52 +498,87 @@ const woodland3=(()=>{
 const treeMeshes15=new Map();let treeMeshBytes15=0;
 // Shared distant species models: real solid meshes, independent heights and
 // rotation, seasonal colors. Near and falling trees retain their unique rig.
-const speciesMeshes17=new Map();
+const speciesMeshes17=new Map();let speciesBytes23=0;
 function speciesTree17(o,z,detail,t){
- const hash=forestHash18(o),variant=hash%12,q=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s));
- const key=[q,o.tree,variant,detail,Boolean(view3.cutout18)].join('/');
+ const hash=forestHash18(o),variant=forestVariant23(hash),q=forestSeason23(o,hash),clock=typeof sky!=='undefined'?sky.t:t;
+ const pose23=sharedWind23(detail,clock,variant),key=[q,o.tree,variant,detail,Boolean(view3.cutout18),pose23.step,pose23.strength].join('/');
  let mesh=speciesMeshes17.get(key);
  if(!mesh){
   const seed=forestSeed18(variant,o.tree);
-  mesh=M.template15(()=>woodland3({x:0,y:0,s:1/.67,tree:o.tree,seed17:seed},0,detail,0,0,0));
-  if(speciesMeshes17.size>=216)speciesMeshes17.delete(speciesMeshes17.keys().next().value);
-  speciesMeshes17.set(key,mesh)
- }
+  mesh=M.template15(()=>woodland3({x:0,y:0,s:1/.67,tree:o.tree,seed17:seed,q23:q,pose23},0,detail,t,0,0));
+  while(speciesMeshes17.size&&(speciesBytes23+mesh.byteLength>24*1024*1024||speciesMeshes17.size>=640)){
+   const victim=speciesMeshes17.keys().next().value;speciesBytes23-=speciesMeshes17.get(victim).byteLength;speciesMeshes17.delete(victim)
+  }
+  speciesMeshes17.set(key,mesh);speciesBytes23+=mesh.byteLength
+ }else{speciesMeshes17.delete(key);speciesMeshes17.set(key,mesh)}
  M.instance15(mesh,o.x,o.y,z,forestYaw18(hash),o.s*.67)
 }
 function tree3D(o,z,detail,t,fall=0,dir=0){
  if(fall||typeof view3==='undefined'||!view3.directLighting15)return woodland3(o,z,detail,t,fall,dir);
- if((detail<0||detail===0&&(view3.detailBudget20||1)<.87)&&view3.gpuInstances17)return speciesTree17(o,z,detail,t);
+ // All distant and medium trees now share the model stream. The highest
+ // detail, falling trees and the immediately inspected canopy use the
+ // unquantized world-wind deformation and unique geometry cache.
+ if(detail<=1&&view3.gpuInstances17)return speciesTree17(o,z,detail,t);
  const clock=typeof sky!=='undefined'?sky.t:t,rate=detail===-2?.65:detail<0?2:detail===0?5:detail===1?8:18,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
- let entry=treeMeshes15.get(o);
- if(!entry||entry.q!==(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s))||entry.clock!==phase||entry.z!==z||entry.detail!==detail||entry.cutout!==Boolean(view3.cutout18)){
+ let entry=treeMeshes15.get(o),q=forestSeason23(o);
+ if(!entry||entry.q!==q||entry.clock!==phase||entry.z!==z||entry.detail!==detail||entry.cutout!==Boolean(view3.cutout18)){
   const mesh=M.template15(()=>woodland3(o,z,detail,t,0,dir));
   if(entry){treeMeshBytes15-=entry.mesh.byteLength;treeMeshes15.delete(o)}
-  while(treeMeshes15.size&&(treeMeshBytes15+mesh.byteLength>24*1024*1024||treeMeshes15.size>=2500)){
+  while(treeMeshes15.size&&(treeMeshBytes15+mesh.byteLength>16*1024*1024||treeMeshes15.size>=480)){
    const victim=treeMeshes15.keys().next().value;treeMeshBytes15-=treeMeshes15.get(victim).mesh.byteLength;treeMeshes15.delete(victim)
   }
-  entry={q:(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s)),z,clock:phase,detail,mesh,cutout:Boolean(view3.cutout18)};treeMeshes15.set(o,entry);treeMeshBytes15+=mesh.byteLength
+  entry={q,z,clock:phase,detail,mesh,cutout:Boolean(view3.cutout18)};treeMeshes15.set(o,entry);treeMeshBytes15+=mesh.byteLength
  }
  M.append15(entry.mesh)
 }
 
 // Low hedges, saplings and undergrowth use the same real foliage silhouette
 // as tree crowns, scaled down rather than rendered as opaque gems.
-function shrub18(o,z,detail,t){
- if(typeof view3==='undefined'||!view3.cutout18||typeof M.uvFace!=='function')return false;
- const size=o.s,hash=forestHash18(o),yaw=forestYaw18(hash),q=(typeof view3!=='undefined'&&view3.directLighting15&&typeof sky!=='undefined'?0:season(s));
+const shrubMeshes23=new Map();
+function shrubGeometry23(o,z,detail,t,canonical=false){
+ const size=o.s,hash=o.hash23??forestHash18(o),yaw=canonical?0:forestYaw18(hash),q=forestSeason23(o,hash);
  M.base(o.x,o.y,z,yaw,size);
- const n=detail>1?13:detail?9:6,wind=typeof sky!=='undefined'&&typeof windAt==='function'?.008*windAt(o.x,o.y):0;
+ const n=detail>1?20:detail?12:8,wind=o.wind23??(typeof sky!=='undefined'&&typeof windAt==='function'?.012*windAt(o.x,o.y):0);
  const rnd=i=>((Math.imul((hash^(i*0x7feb352d)),0x9e3779b9)>>>16)&4095)/4095;
+ const shade=[0x324d2d,0x4b6538,0x687b42],bark=0x6a5847;
+ const bend=(x,y,h,i)=>[x+wind*Math.sin(t*2+i*.51)*h,y+wind*.4*Math.cos(t*2+i*.77)*h,h];
+ function solid(x,y,h,r,ry,rh,id){
+  const n=detail>0?6:5,A=[],B=[],a=rnd(id)*6.28,top=bend(x-.12*r,y,h+rh,id),base=bend(x,y,Math.max(.015,h-rh*.8),id);
+  for(let i=0;i<n;i++){
+   const q=a+i/n*Math.PI*2,rr=.79+.35*rnd(id+i*37);
+   A.push(bend(x+Math.cos(q)*r*.84*rr,y+Math.sin(q)*ry*.84*rr,h-rh*.28,id));
+   B.push(bend(x+Math.cos(q+.16)*r*rr,y+Math.sin(q+.16)*ry*rr,h+rh*.21,id))
+  }
+  for(let i=0;i<n;i++){
+   const j=(i+1)%n;
+   M.face(A[j],A[i],base,shade[0],4);
+   M.face(A[i],A[j],B[j],shade[0],4);M.face(B[j],B[i],A[i],shade[1],4);
+   M.face(B[i],B[j],top,shade[(i+id)%3===0?1:2],4)
+  }
+ }
+ if(q!==3){
+  // A low central sunlit mound and several lobed lateral shoots conceal
+  // the card framework, while irregular gaps still expose real branches.
+  solid(0,0,.17,.18,.16,.14,19);
+  const lobes=detail>1?5:detail?4:3;
+  for(let i=0;i<lobes;i++){
+   const a=i*2.39996+rnd(i+871)*.39,r=.10+.08*rnd(i+151);
+   solid(Math.cos(a)*r,Math.sin(a)*r,.13+.08*rnd(i+51),.125,.115,.09+.02*rnd(i+33),i+23)
+  }
+ }
  for(let i=0;i<n;i++){
-  const d=i*2.399963,r=i===0?0:.10+.13*rnd(i+19),h=.13+.17*rnd(i+37);
-  const x=Math.cos(d)*r+wind*Math.sin(t*2+i*.51),y=Math.sin(d)*r;
+  const d=i*2.399963,r=i===0?0:.09+.20*rnd(i+19),h=.13+.19*rnd(i+37);
+  const [x,y]=bend(Math.cos(d)*r,Math.sin(d)*r,h,i);
   if(q===3){
-   if(detail||i<5)M.rod([0,0,-.01],[x,y,h],.012,0x6a5847,.0025,3,5);
+   if(detail||i<5){
+    const tip=[x,y,h],elbow=[x*.54,y*.54,h*.45];
+    M.rod([0,0,-.01],elbow,.014,bark,.007,4,5);M.rod(elbow,tip,.007,bark,.002,3,5);
+    if(detail)for(const sign of [-1,1])M.rod(elbow,[x+Math.cos(d+sign*.78)*.05,y+Math.sin(d+sign*.78)*.05,h+.04],.004,bark,.0013,3,5)
+   }
    continue
   }
   if(detail&&i%3===0)M.rod([0,0,-.01],[x,y,h],.01,0x695640,.0025,3,5);
-  const w=(.26+.15*rnd(i+2))*(detail>1?.85:1),v=w*.91,a=d+.23,tilt=i%3===0?1.2:i%3===1?.31:-1.16;
+  const w=(.24+.16*rnd(i+2))*(detail>1?.74:1),v=w*(.70+.25*rnd(i+7)),a=d+.23,tilt=i%3===0?1.2:i%3===1?.31:-1.16;
   const ax=Math.cos(a)*w*.5,ay=Math.sin(a)*w*.5;
   const bx=-Math.sin(a)*Math.sin(tilt)*v*.5,by=Math.cos(a)*Math.sin(tilt)*v*.5,bz=Math.cos(tilt)*v*.5;
   const A=[x-ax-bx,y-ay-by,Math.max(.01,h-bz)],B=[x+ax-bx,y+ay-by,Math.max(.01,h-bz)];
@@ -484,6 +586,21 @@ function shrub18(o,z,detail,t){
   M.uvFace(A,B,C,[0,0],[1,0],[1,1],shade,16);
   M.uvFace(C,D,A,[1,1],[0,1],[0,0],shade,16)
  }
+ return true
+}
+function shrub18(o,z,detail,t){
+ if(typeof view3==='undefined'||!view3.cutout18||typeof M.uvFace!=='function')return false;
+ if(detail>0||!view3.gpuInstances17||typeof M.template15!=='function')return shrubGeometry23(o,z,detail,t);
+ const hash=forestHash18(o),variant=forestVariant23(hash)%3,q=forestSeason23(o,hash),clock=typeof sky!=='undefined'?sky.t:t,
+       pose=sharedWind23(-1,clock,variant),key=q+'/'+variant+'/'+pose.step+'/'+pose.strength;
+ let mesh=shrubMeshes23.get(key);
+ if(!mesh){
+  const hash23=forestSeed18(variant,15);
+  mesh=M.template15(()=>shrubGeometry23({x:0,y:0,s:1,hash23,q23:q,wind23:pose.gust*.012},0,0,pose.clock,true));
+  if(shrubMeshes23.size>=72)shrubMeshes23.delete(shrubMeshes23.keys().next().value);
+  shrubMeshes23.set(key,mesh)
+ }
+ M.instance15(mesh,o.x,o.y,z,forestYaw18(hash),o.s);
  return true
 }
 

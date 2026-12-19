@@ -46,7 +46,7 @@ function vistaMode13(){
 }
 function skyDome13(){
  if(!perspective13()||view3.software)return;
- const [x,y,z]=view3.eye,R=view3.vista?6200:2160;
+ const [x,y,z]=view3.eye,R=9580;
  const point=(a,b)=>[x+R*Math.cos(b)*Math.cos(a),y+R*Math.cos(b)*Math.sin(a),z+R*Math.sin(b)];
  M.base();
  for(let i=0;i<32;i++)for(let j=0;j<9;j++){
@@ -266,11 +266,21 @@ const poseMemory20=new WeakMap();
 function poseActor20(o,clip,phase,dt,scale=o.size||16.5,angle=o.heading??0,ik=true){
  let p=poseMemory20.get(o);const move=['walk','run','carry'].includes(clip);
  if(!p){p={blend:move?1:0,run:clip==='run'?1:0,phase,clip};poseMemory20.set(o,p)}
- const k=1-Math.exp(-Math.max(0,dt)*9),velocity=Number.isFinite(o.vx+o.vy)?Math.hypot(o.vx,o.vy):null;
+ const h=Math.max(0,Math.min(.15,dt||0)),k=1-Math.exp(-h*(move?10:12)),velocity=Number.isFinite(o.vx+o.vy)?Math.hypot(o.vx,o.vy):null;
  const run=move&&velocity!==null&&scale===16.5&&!o.mounted?clamp((velocity-43)/32,0,1):Number(clip==='run');
- p.blend+=(Number(move)-p.blend)*k;p.run+=(run-p.run)*k;
- if(move){p.phase=phase;p.clip=clip}
- const pose=!move&&clip==='idle'&&p.blend>.025?{clip:p.clip,phase:p.phase,blend:p.blend,run:p.run}:{clip,phase,blend:move?p.blend:1,run:p.run};
+ // World movement belongs to simulation. Render phase follows its
+ // travelled-distance clock; only the final contact recovery is local.
+ if(move){p.stopping23=null;p.blend+=(1-p.blend)*k;p.run+=(run-p.run)*k;p.phase=phase;p.clip=clip}
+ else if(clip==='idle'&&(p.stopping23||p.blend>.025)&&!o.mounted){
+  if(!p.stopping23)p.stopping23={time:0,blend:p.blend,run:p.run};
+  p.stopping23.time+=h;
+  const u=clamp(p.stopping23.time/(.32+.09*p.stopping23.run),0,1),ease=u*u*(3-2*u);
+  p.blend=p.stopping23.blend*(1-ease);p.run=p.stopping23.run*(1-ease)
+ }else{p.stopping23=null;p.blend=0;p.run=0}
+ let pose;
+ if(!move&&clip==='idle'&&p.stopping23&&p.stopping23.time<.32+.09*p.stopping23.run){
+  pose={clip:p.clip,phase:p.phase,blend:p.blend,run:p.run,settle23:{progress:clamp(p.stopping23.time/(.32+.09*p.stopping23.run),0,1)}}
+ }else{if(!move)p.stopping23=null;pose={clip,phase,blend:move?p.blend:1,run:p.run}}
  if(ik&&typeof simPose22==='function')pose.sim22=simPose22(o,p,pose,scale,angle,dt);
  if(ik&&typeof footContacts21==='function')pose.feet21=footContacts21(o,p,pose,scale,angle,dt);
  return pose
@@ -346,7 +356,7 @@ function scene3(dt,realDt=dt){
  const begun22=performance.now();
  M.begin();skyDome13();view3.shadowFirst15=M.count()*3;landMesh();if(typeof roads3D12==='function')roads3D12(s);flora3D();if(typeof forestryDraw22==='function')forestryDraw22();if(typeof oreScene22==='function')oreScene22(s);if(typeof points3D==='function')points3D();
  const detail=zoom<.85?0:zoom<2.2?1:2;
- works3D(detail);if(typeof inventoryScene19==='function')inventoryScene19(s);if(typeof detailScene15==='function')detailScene15(s);
+ works3D(detail);if(typeof propsScene23==='function')propsScene23(s);if(typeof inventoryScene19==='function')inventoryScene19(s);if(typeof detailScene15==='function')detailScene15(s);
  let highNpc20=0,mediumNpc22=0;const budget22=(view3.detailBudget20||1)*(view3.loadBudget22??1);
  const residents20=walkers.filter(o=>onScene(o.x,o.y,40));
  if(residents20.length>8){const c=view3.street?{x:view3.eye[0],y:view3.eye[1]}:cam;residents20.sort((a,b)=>dist(a,c)-dist(b,c))}
@@ -361,7 +371,7 @@ function scene3(dt,realDt=dt){
   actor3D(o.kind,o.x,o.y,z,o.heading,o.size,p.clip,p.phase,d,o.i,o.trade,pose?.weapon||'sword',null,p);
   if(o.wildAction&&typeof drawWildAction12==='function')drawWildAction12(o,d);else workProps(o,z,d,animClock)
  }
- if(typeof drawWildlife12==='function')drawWildlife12(s,realDt);
+ if(typeof drawWildlife12==='function')drawWildlife12(s,realDt);if(typeof drawLivestock23==='function')drawLivestock23(s,realDt);
  if(s.combat17?.hazards)for(const hazard of s.combat17.hazards){
   if(hazard.until<=s.clock||!onScene(hazard.x,hazard.y,hazard.r+20))continue;
   const hot=hazard.kind==='fire';

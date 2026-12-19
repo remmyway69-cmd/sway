@@ -102,9 +102,16 @@ function createBaseEarth(){
  // World-space material microdetail is added by the renderer at display resolution.
  const tex=off(Math.ceil(borderland.width/18),Math.ceil(borderland.height/18)),g=tex.getContext('2d');
  const {width:tw,height:th}=tex,data=g.createImageData(tw,th),px=data.data,R=rng(24391),q=renderSeason20();
+ // One low-resolution elevation bake supplies slope and alluvial hollows.
+ // The elevation sampler itself is unchanged; this is diffuse pigmentation,
+ // not a new height field or directional shadow baked into the material.
+ const Z=new Float32Array(tw*th),mx=borderland.width/tw,my=borderland.height/th;
+ for(let j=0;j<th;j++)for(let i=0;i<tw;i++)Z[j*tw+i]=regionalZ(borderland.left+(i+.5)*mx,borderland.top+(j+.5)*my);
  for(let j=0;j<th;j++)for(let i=0;i<tw;i++){
   let x=borderland.left+(i+.5)/tw*borderland.width,y=borderland.top+(j+.5)/th*borderland.height;
-  let z=regionalZ(x,y),grit=(terrainNoise18(x*.014,y*.014,16)-.5)*2;
+  const n=j*tw+i,z=Z[n],west=Z[j*tw+Math.max(0,i-1)],east=Z[j*tw+Math.min(tw-1,i+1)],north=Z[Math.max(0,j-1)*tw+i],south=Z[Math.min(th-1,j+1)*tw+i];
+  const slope=Math.hypot((east-west)/(2*mx),(south-north)/(2*my)),concavity=terrainSmooth(((east+west+north+south)*.25-z+.15)/1.6);
+  let grit=(terrainNoise18(x*.014,y*.014,16)-.5)*2;
   let patches=(terrainNoise18(x*.0039,y*.0039,23)-.5)*2;
   const swale=terrainNoise18(x*.008,y*.011,87)*2-1;
   const tussocks=terrainNoise18(x*.065,y*.065,64)*2-1;
@@ -112,9 +119,14 @@ function createBaseEarth(){
   // At street distance the GPU adds photo-sourced material detail.
   const community=grassCommunity18(x,y);
   const lush=terrainSmooth((community-.32)/.32);
-  const worn=terrainSmooth((.35-community)/.25)*terrainSmooth((grit+.9)*.80);
-  let coarse=patches*12+swale*10+tussocks*4+(R()-.5)*2;
-  let stone=terrainSmooth((z-102)/112)*terrainSmooth((grit+.42)*.65+patches*.48);
+  const erosion=terrainSmooth((slope-.095)/.26),fan=terrainSmooth((concavity-.38)/.53);
+  const worn=Math.max(terrainSmooth((.35-community)/.25)*terrainSmooth((grit+.9)*.80),erosion*(1-lush)*.74);
+  // Wide, gently broken grass and soil communities survive aerial zoom;
+  // small tussock noise no longer dominates the whole valley.
+  const warp=(terrainNoise18(x*.0017,y*.0019,215)-.5)*160;
+  const meadowBand=terrainNoise18((x+warp)*.0047,(y-warp)*.0037,211);
+  let coarse=patches*9+swale*7+tussocks*3+(R()-.5)*1.4+(meadowBand-.5)*15;
+  let stone=terrainSmooth((z-102)/112)*Math.max(terrainSmooth((grit+.42)*.65+patches*.48),erosion*.88);
   let wetlands=terrainSmooth((260-Math.abs(x-river(y)))/140);
   let color=[regionBlend(x,y,climateChannels[0]),regionBlend(x,y,climateChannels[1]),regionBlend(x,y,climateChannels[2])];
   let gray=[128,127,118];
@@ -122,8 +134,10 @@ function createBaseEarth(){
    // Moist vegetation greens are rich, while dry hummocks fade naturally into
    // umber and pale straw. Worn islands are deliberately still in the material
    // atlas; no new paths or restrictions are added to the simulation.
-   color[0]+=worn*30-lush*13; color[1]+=worn*5-lush*8; color[2]+=worn*4-lush*7;
-   color[0]+=Math.max(0,-swale)*9; color[2]-=Math.max(0,-swale)*3;
+   color[0]+=worn*27-lush*14; color[1]+=worn*8-lush*4; color[2]+=worn*5-lush*8;
+   const moss=fan*terrainSmooth((.7-slope)/.5)*lush,loam=terrainSmooth((.43-meadowBand)/.31)*worn;
+   color[0]+=Math.max(0,-swale)*7-loam*10-moss*7; color[1]-=loam*8; color[2]-=Math.max(0,-swale)*3+loam*3;
+   color[1]+=moss*4;color[2]+=moss*2;
   }
   if(q===1){color[0]+=8;color[1]-=5;color[2]-=5}
   else if(q===2){color[0]+=17;color[1]-=16;color[2]-=5;gray=[143,132,109]}
@@ -133,16 +147,17 @@ function createBaseEarth(){
    color=bare.map((v,k)=>v+(frost[k]-v)*snow);gray=[159,171,171];coarse*=.55
   }
   if(typeof terrainPaint12==='function'){
-   const profile=terrainPaint12(x,y,z,grit,patches);
-   const {exposed,sand,bog,ice,strata}=profile;
+   const profile=terrainPaint12(x,y,z,grit,patches,slope,concavity);
+   const {exposed,sand,bog,ice,strata,shale=0,alluvial=0}=profile;
    // Ochre banded sandstone, glacial slate and dark marsh peat. Alpine
    // snow remains above the snowline independent of the calendar season.
    const sandstone=q===3?[190,176,153]:[162+strata*24,117+strata*21,79+strata*22];
    const peat=q===3?[165,180,170]:[65,89,69];
-   const slate=q===3?[160,173,178]:[121,126,125];
+   const slate=q===3?[160,173,178]:[107+shale*20,115+shale*14,116+shale*11];
    for(let c=0;c<3;c++){
     color[c]=color[c]*(1-sand*.82)+sandstone[c]*sand*.82;
     color[c]=color[c]*(1-bog*.64)+peat[c]*bog*.64;
+    color[c]=color[c]*(1-alluvial*.18)+[89,116,69][c]*alluvial*.18;
     color[c]=color[c]*(1-exposed*.92)+slate[c]*exposed*.92;
     gray[c]=gray[c]*(1-sand)+sandstone[c]*sand;
     const snowMat=[217,228,225][c];
@@ -161,7 +176,7 @@ function createBaseEarth(){
  // A seamless grass photograph is used only as material grain. The climate
  // painting underneath provides the broad biological variety of the regions.
  if(art.meadow&&q!==3){
-  c.save();c.globalCompositeOperation='soft-light';c.globalAlpha=.26;
+  c.save();c.globalCompositeOperation='soft-light';c.globalAlpha=.30;
   let span=420,wh=280;
   for(let y=0;y<height;y+=wh)for(let x=0;x<width;x+=span)c.drawImage(art.meadow,x,y,span,wh);
   c.restore()
@@ -299,7 +314,7 @@ function landChunks15(d,R,height,tint){
  const fromY=Math.max(0,Math.floor((cam.y-R-T)/block)),toY=Math.min(Math.ceil(borderland.height/block),Math.ceil((cam.y+R-T)/block));
  for(let j=fromY;j<toY;j++)for(let i=fromX;i<toX;i++){
   const x=L+i*block,y=T+j*block,X=Math.min(x+block,borderland.right),Y=Math.min(y+block,borderland.bottom);
-  if(!onScene((x+X)*.5,(y+Y)*.5,block*.75+235))continue;
+  if(perspective13()?!ringTileVisible23(x,y,X,Y,height((x+X)*.5,(y+Y)*.5),250):!onScene((x+X)*.5,(y+Y)*.5,block*.75+235))continue;
   const key=d+'/'+i+'/'+j;let mesh=groundChunks15.get(key);
   if(!mesh){
    mesh=M.template15(()=>{
@@ -314,6 +329,65 @@ function landChunks15(d,R,height,tint){
   M.append15(mesh)
  }
 }
+// Perspective cameras use a second, low-cost terrain ring all the way to
+// the far atmospheric horizon. It samples the same collision height field as
+// the near tiles, and fans every shared edge onto its *exact* fine vertices.
+// This is purely rendering: it never changes movement, placement, or saves.
+const farChunks23=new Map();let farChunkRevision23=-1;
+function ringTileVisible23(x,y,X,Y,z,pad=480){
+ const v=view3,rad=Math.hypot(X-x,Y-y)*.5+pad,px=(x+X)*.5,py=(y+Y)*.5;
+ const [a,b,d]=streetCoords13(px,py,z),hx=sx/(2*v.focal),hy=sy/(2*v.focal);
+ if(Math.hypot(px-v.eye[0],py-v.eye[1])>8750+rad)return false;
+ return d> -rad&&Math.abs(a)<d*hx+rad*Math.hypot(1,hx)&&Math.abs(b)<d*hy+rad*Math.hypot(1,hy)
+}
+function farTerrain23(d,R,height,tint){
+ if(!perspective13()||view3.software||!view3.directLighting15)return 0;
+ if(farChunkRevision23!==landRevision){farChunks23.clear();farChunkRevision23=landRevision}
+ const v=view3,B=d*6,T=B*4,L=borderland.left,U=borderland.top;
+ const lx=Math.max(0,Math.floor((cam.x-R-L)/B)),rx=Math.min(Math.ceil(borderland.width/B),Math.ceil((cam.x+R-L)/B));
+ const ly=Math.max(0,Math.floor((cam.y-R-U)/B)),ry=Math.min(Math.ceil(borderland.height/B),Math.ceil((cam.y+R-U)/B));
+ const near={l:L+lx*B,r:Math.min(borderland.right,L+rx*B),t:U+ly*B,b:Math.min(borderland.bottom,U+ry*B)};
+ const radius=8750,fromX=Math.max(0,Math.floor((v.eye[0]-radius-L)/T)),toX=Math.min(Math.ceil(borderland.width/T),Math.ceil((v.eye[0]+radius-L)/T));
+ const fromY=Math.max(0,Math.floor((v.eye[1]-radius-U)/T)),toY=Math.min(Math.ceil(borderland.height/T),Math.ceil((v.eye[1]+radius-U)/T));
+ let triangles=0;
+ for(let j=fromY;j<toY;j++)for(let i=fromX;i<toX;i++){
+  const x=L+i*T,y=U+j*T,X=Math.min(x+T,borderland.right),Y=Math.min(y+T,borderland.bottom);
+  if(x>=near.l&&X<=near.r&&y>=near.t&&Y<=near.b)continue;
+  if(!ringTileVisible23(x,y,X,Y,280,520))continue;
+  // Only near-boundary tiles depend on the ring's current rectangular hole.
+  // Most of the far landscape remains cached when the camera translates.
+  const seam=X>=near.l&&x<=near.r&&Y>=near.t&&y<=near.b;
+  const key=d+'/'+i+'/'+j+(seam?'/'+[Math.max(x,near.l),Math.min(X,near.r),Math.max(y,near.t),Math.min(Y,near.b)].join('/'):'');
+  let entry=farChunks23.get(key);
+  if(!entry){
+   let n=0;
+   const mesh=M.template15(()=>{
+    const pt=(a,b)=>[a,b,height(a,b)];
+    for(let a=x;a<X;a+=B)for(let b=y;b<Y;b+=B){
+     const A=Math.min(a+B,X),D=Math.min(b+B,Y);
+     if(a>=near.l&&A<=near.r&&b>=near.t&&D<=near.b)continue;
+     const sameX=a>=near.l&&A<=near.r,sameY=b>=near.t&&D<=near.b;
+     const stitched=[sameX&&b===near.b,sameY&&A===near.l,sameX&&D===near.t,sameY&&a===near.r];
+     const corners=[[a,b],[A,b],[A,D],[a,D]];
+     if(!stitched.some(Boolean)){
+      const p=corners.map(c=>pt(...c));M.tri(...p[0],...p[1],...p[2],tint,1);M.tri(...p[0],...p[2],...p[3],tint,1);n+=2;continue
+     }
+     const center=pt((a+A)*.5,(b+D)*.5),rim=[];
+     for(let side=0;side<4;side++){
+      const p=corners[side],q=corners[(side+1)%4],len=Math.hypot(q[0]-p[0],q[1]-p[1]);
+      const count=stitched[side]?Math.max(1,Math.ceil(len/d)):1;
+      for(let k=0;k<count;k++){const t=stitched[side]?(side<2||k===0?Math.min(1,k*d/len):(len-(count-k)*d)/len):0;rim.push(pt(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t))}
+     }
+     for(let k=0;k<rim.length;k++){M.tri(...center,...rim[k],...rim[(k+1)%rim.length],tint,1);n++}
+    }
+   });
+   if(farChunks23.size>=440)farChunks23.delete(farChunks23.keys().next().value);
+   entry={mesh,n};farChunks23.set(key,entry)
+  }
+  M.append15(entry.mesh);triangles+=entry.n
+ }
+ return triangles
+}
 function landMesh(){
  const v=view3,d=v.vista?(v.software?64:40):v.street?(v.software?30:20):zoom<.42?72:zoom<.8?44:zoom<1.5?(v.software?42:32):zoom<2.5?22:14;
  const R=v.vista?streetRange13()+550:v.street?streetRange13()+110:Math.min(10600,.55*Math.hypot(sx,sy/v.up)/zoom+360);
@@ -327,7 +401,7 @@ function landMesh(){
   if(!landTiles.has(key))landTiles.set(key,Math.abs(x-river(y))<48?-12:groundZ(x,y));
   return landTiles.get(key)
  }
- if(view3.directLighting15)landChunks15(d,R,height,tint);else for(let y=startY;y<endY;y+=d){
+ if(view3.directLighting15){landChunks15(d,R,height,tint);farTerrain23(d,R,height,tint)}else for(let y=startY;y<endY;y+=d){
   let Y=Math.min(y+d,borderland.bottom);
   for(let x=startX;x<endX;x+=d){
    let X=Math.min(x+d,borderland.right);
@@ -518,7 +592,7 @@ const meadowColors18=[
  [0x8e9586,0xafb4a1,0xc3c8b8], // frost
  [0x4b6539,0x73904a,0x969c55]  // reeds
 ];
-function grassPatch18(type,detail,variant,phase,tick){
+function grassPatch18(type,detail,variant,phase,bloom=1){
  const r=rng((type+1)*26977+variant*9319),wind=(phase-.25)*.23;
  const [base,tip,light]=meadowColors18[type],reed=type===4;
  const bladeCount=detail===2?22:detail===1?12:7,clumps=detail===2?4:3;
@@ -526,7 +600,8 @@ function grassPatch18(type,detail,variant,phase,tick){
   const group=j%clumps,a=group*2.39996+variant*.7,dist=group===0?0:3.0+group*1.75;
   const theta=r()*6.283,c=Math.cos(theta),d=Math.sin(theta),angle=r()*6.283;
   const radius=1.5+r()*2.5,dx=Math.cos(a)*dist+Math.cos(angle)*radius,dy=Math.sin(a)*dist+Math.sin(angle)*radius;
-  const h=(2.1+r()*3.9)*(reed?1.6:1),w=(reed?.42:.24+r()*.25)*(detail===0?1.45:1),bend=(.12+wind)*h;
+  const broad=variant===2&&type<2&&j%4===0;
+  const h=(2.1+r()*3.9)*(reed?1.6:broad?.72:1),w=(reed?.42:broad?.57:.24+r()*.25)*(detail===0?1.45:1),bend=(.12+wind)*h;
   const sideX=c*h*(.16+r()*.15)+bend,sideY=d*h*.25;
   const L=[dx-d*w,dy+c*w,-.25],R=[dx+d*w,dy-c*w,-.25],end=[dx+sideX,dy+sideY,h*(1-.07*phase)];
   const midL=[dx+sideX*.42-d*w*.63,dy+sideY*.42+c*w*.63,h*.57],midR=[dx+sideX*.42+d*w*.63,dy+sideY*.42-c*w*.63,h*.57];
@@ -540,17 +615,32 @@ function grassPatch18(type,detail,variant,phase,tick){
    M.rod([end[0],end[1],end[2]-.6],[end[0]+.5,end[1]+.12,end[2]+2.1],.30,0x82734d,.17,4,6)
   }
  }
- // Small seasonal wildflowers and seed panicles, limited to close clusters.
- if(detail===2&&type<2&&variant===1){
+ // Species-diverse wildflower patches: pale daisies, buttercups, purple
+ // thistles, and poppies, plus folded leaves. Petals are non-foliage material
+ // (24) so the seasonal grass shader cannot tint them green or straw.
+ if(detail===2&&type<2&&variant!==0&&bloom){
   for(let j=0;j<2;j++){
-   const x=(r()-.5)*8,y=(r()-.5)*8,h=4+r()*3,u=x+wind*1.2;
-   M.rod([x,y,0],[u,y+.55,h],.12,0x628143,.09,3,6);
-   for(let k=0;k<5;k++){
-    const a=k*6.283/5,b=(k+.53)*6.283/5;
-    M.face([u,y+.55,h],[u+.73*Math.cos(a),y+.55+.73*Math.sin(a),h+.16],[u+.79*Math.cos(b),y+.55+.79*Math.sin(b),h+.27],j?0xcabb73:0xc5c5aa,6)
+   const x=(r()-.5)*10,y=(r()-.5)*10,h=3.4+r()*2.8,u=x+wind*1.5,v=y+.4+r()*.35;
+   const kind=(variant*2+j)%4,n=kind===0?7:kind===1?5:kind===2?6:4;
+   const petal=[0xe5dfc8,0xe0b94e,0x83739f,0xad513b][kind],center=[0xb48a3d,0x8b6927,0x5c3e6d,0x493426][kind];
+   const size=[.59,.46,.44,.68][kind],head=[u,v,h],low=[u,v,h-.1],cx=x+wind*.46,cy=y+.15;
+   M.face([x-.11,y,0],[x+.11,y,0],[cx+.08,cy,h*.54],0x567745,6);
+   M.face([x-.11,y,0],[cx+.08,cy,h*.54],[cx-.08,cy,h*.54],0x597c48,6);
+   M.face([cx-.08,cy,h*.54],[cx+.08,cy,h*.54],head,0x62864d,6);
+   M.face([cx,cy,h*.44],[cx+1.08,cy+.45,h*.37],[cx+.55,cy+.24,h*.60],0x638448,6);
+   M.face([cx,cy,h*.69],[cx-.97,cy-.36,h*.59],[cx-.57,cy-.16,h*.77],0x78994d,6);
+   for(let k=0;k<n;k++){
+    const a=(k+.1)*6.283/n,b=(k-.24)*6.283/n,c=(k+.24)*6.283/n;
+    const root=[u+Math.cos(a)*size*.22,v+Math.sin(a)*size*.22,h+.03],
+      left=[u+Math.cos(b)*size*.76,v+Math.sin(b)*size*.76,h+.07],right=[u+Math.cos(c)*size*.76,v+Math.sin(c)*size*.76,h+.13],
+      tip=[u+Math.cos(a)*size*1.04,v+Math.sin(a)*size*1.04,h+.15+(kind===2?.28:0)];
+    M.face(root,left,tip,petal,24);M.face(root,tip,right,petal,24);
+    const a2=(k+1)*6.283/n;
+    M.face(low,[u+Math.cos(k*6.283/n)*size*.27,v+Math.sin(k*6.283/n)*size*.27,h+.13],[u+Math.cos(a2)*size*.27,v+Math.sin(a2)*size*.27,h+.13],center,24)
    }
   }
  }
+
 }
 function drawMeadow18(R,clear){
  const v=view3,soft=!!v.software,quality=zoom,street=!!v.street;
@@ -575,8 +665,9 @@ function drawMeadow18(R,clear){
  const limit=soft?4600:Math.round(48000*foliage*Math.min(1,view3.renderScale15||1));let used=0;
  patches.sort((a,b)=>a.d-b.d);
  const climate=typeof sky!=='undefined'&&typeof windAt==='function';
+ const bloomStrength=typeof s.day==='number'?(s.day%40>0&&s.day%40<=19?Math.min(1,(s.day%40)/5,(21-s.day%40)/4):0):1;
  for(const e of patches){
-  const {p}=e;let {detail}=e,estimate=detail===2?(p.type===4?156:112):detail===1?36:7;
+  const {p}=e,bloom=Number(p.rank<bloomStrength&&p.type<2&&p.variant!==0);let {detail}=e,estimate=detail===2?(p.type===4?156:bloom?124:80):detail===1?36:7;
   if(used+estimate>limit){if(used+7>limit)break;detail=0;estimate=7}used+=estimate;
   const wind=climate?windAt(p.A,p.B):.65+.35*Math.sin(p.A*.021+p.B*.025+animClock*2.6);
   // Eight wind poses cycle in small increments, preserving individual root
@@ -584,11 +675,11 @@ function drawMeadow18(R,clear){
   const phase=Math.max(0,Math.min(6,Math.round(wind*3.5))),localPhase=phase/3.5;
   const yaw=climate?Math.atan2(sky.dy,sky.dx)+(p.yaw/6.283-.5)*.44:p.yaw,scale=p.growth;
   if(v.directLighting15&&typeof M.template15==='function'&&typeof M.instance15==='function'){
-   const key=p.type+'/'+detail+'/'+p.variant+'/'+phase;
+   const key=p.type+'/'+detail+'/'+p.variant+'/'+phase+'/'+(detail===2?bloom:0);
    let mesh=meadowTemplates18.get(key);
-   if(!mesh){mesh=M.template15(()=>{M.base();grassPatch18(p.type,detail,p.variant,localPhase)});meadowTemplates18.set(key,mesh)}
+   if(!mesh){mesh=M.template15(()=>{M.base();grassPatch18(p.type,detail,p.variant,localPhase,bloom)});meadowTemplates18.set(key,mesh)}
    M.instance15(mesh,p.A,p.B,p.z-.34,yaw,scale)
-  }else{M.base(p.A,p.B,p.z-.34,yaw,scale);grassPatch18(p.type,detail,p.variant,localPhase)}
+  }else{M.base(p.A,p.B,p.z-.34,yaw,scale);grassPatch18(p.type,detail,p.variant,localPhase,bloom)}
  }
  return {patches:patches.length,triBudget:used}
 }
@@ -682,7 +773,14 @@ function flora3D(){
   // Keep every visible tree. Reduce mesh complexity instead of removing trees.
   const d=perspective13()?Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2]):Math.hypot(o.x-cam.x,o.y-cam.y);
   const pixels=o.s*.67*(perspective13()?view3.focal/Math.max(20,d):zoom);
-  let level=pixels<12?-2:pixels<29?-1:pixels<66?0:pixels<140||view3.software?1:2;
+  // Resolution alone must not promote hundreds of distant trees into a
+  // higher geometric tier. Far crowns already use full textured cutouts;
+  // keep the equivalent 1080p silhouette budget at ultrawide/4K, and bias
+  // distance geometry gently before the adaptive renderer lowers resolution.
+  const densityScale=view3.vista&&d>550?Math.min(1,1080/sy):1;
+  const budgetScale=d>220?Math.min(1,.68+.32*treeBudget20):1;
+  const lodPixels=pixels*densityScale*budgetScale;
+  let level=lodPixels<12?-2:lodPixels<29?-1:lodPixels<66?0:lodPixels<140||view3.software?1:2;
   if(level===2){if(detailTrees20++>=Math.round(16*treeBudget20*Math.min(1,view3.renderScale15||1))&&d>180)level=1}
   if(treeBudget20<.5&&d>260)level=Math.min(level,0);
   tree3D(o,z,level,animClock)
