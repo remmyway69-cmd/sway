@@ -1,0 +1,363 @@
+'use strict';
+// World assembly and command picking share the same orthographic projection.
+const heraldry=['River Crown','Stag of Iron','Ember Guard','Ashwood Warden'];
+let crossWall=false,prevFollow=null,turnTo=-.29,tiltTo=.827,pitchIndex=0,badges=[],lastDraw='',alerts=0;
+function clearTrees(x,y,r){
+ for(let o of treeQuery(x,y,r,r))if(dist({x,y},o)<r){
+  treeFalls.push({o,z:groundZ(o.x,o.y),t:animClock,dir:Math.atan2(o.y-y,o.x-x)})
+ }
+}
+function unpin3(){
+ if(follow&&prevFollow){cam.z=prevFollow.z;tiltTo=prevFollow.pitch;confine()}
+ follow=prevFollow=null;el('inspect').hidden=true
+}
+function pin3(o){
+ if(!o)return;
+ endWalk();openPanel('');
+ if(!follow)prevFollow={z:cam.z,pitch:tiltTo};
+ follow=o;
+ if(!o.unit&&!o.trade&&!Number.isFinite(o.i))center(o,Math.max(cam.z,2.1));
+ else{tiltTo=.595;center(o,4.2)}
+ updateInspector()
+}
+function closeUp(o){return o===follow||o===s.hero&&exploring}
+function camera3(dt){
+ let v=view3;
+ v.yaw+=(turnTo-v.yaw)*(1-Math.exp(-dt*14));v.pitch+=(tiltTo-v.pitch)*(1-Math.exp(-dt*10));
+ if(Math.abs(v.yaw-turnTo)<.0004)v.yaw=turnTo;
+ if(Math.abs(v.pitch-tiltTo)<.0004)v.pitch=tiltTo;
+ if(follow){
+  if(works[follow.kind]?!s.forts?.includes(follow):follow.unit?!squads.get(follow.unit)?.fighters.includes(follow):!walkers.includes(follow))unpin3();
+  if(follow){
+   let k=1-Math.exp(-dt*11);cam.x+=(follow.x-12*v.sin-cam.x)*k;cam.y+=(follow.y-12*v.cos-cam.y)*k;confine()
+  }
+ }
+ confine();orient()
+}
+function begin3(){
+ follow=prevFollow=null;turnTo=view3.yaw=-.29;tiltTo=view3.pitch=.827;pitchIndex=0;
+ s.hero.style=Number.isInteger(s.hero.style)&&s.hero.style>=0&&s.hero.style<4?s.hero.style:0;
+ s.warSeed??=(Math.random()*4294967296)>>>0;
+ if(!s.forts)s.forts=[];
+ treeFalls=[];landStamp='';badges=[];alerts=0;debris3D(-1);
+ el('inspect').hidden=true;document.body.classList.remove('clean')
+}
+function special3(cmd,arg){
+ switch(cmd){
+ case 'fortify':endWalk();unpin3();clearPick();buildTab='forts';panel='build';el('panel').scrollTop=0;refresh(true);break;
+ case 'buildTab':buildTab=arg;buildKey='';el('panel').scrollTop=0;refresh(true);break;
+ case 'rotate':crossWall=!crossWall;break;
+ case 'turnL':case 'turnR':turnTo+=(cmd==='turnL'?-1:1)*Math.PI/6;break;
+ case 'pitch':pitchIndex=(pitchIndex+1)%3;tiltTo=[.827,.488,1.234][pitchIndex];break;
+ case 'heraldry':{
+  s.hero.style=((s.hero.style||0)+1)%heraldry.length;note('Heraldry · '+heraldry[s.hero.style]);if(!exploring)startWalk();else walkHint();break
+ }
+ case 'hud':document.body.classList.toggle('clean');break;
+ case 'unpin':unpin3();break;
+ case 'focusNpc':{
+  const list=walkers.slice().sort((a,b)=>dist(a,cam)-dist(b,cam));
+  let next=list.find(o=>o!==follow&&o.clip!=='idle')||list[0];if(next)pin3(next);break
+ }
+ case 'raidFocus':{
+  const c=raidCamps(s).find(o=>o.id===Number(arg));
+  if(!c)break;endWalk();unpin3();openModal('');raidTarget=c.id;panel='raids';buildKey='';
+  center(c,Math.max(cam.z,1.65));el('panel').scrollTop=0;refresh(true);break
+ }
+ case 'raidRegion':raidFilter=Number(arg);raidTarget=-1;panel='raids';el('panel').scrollTop=0;refresh(true);break;
+ case 'raidSelect':unitID=Number(arg);refresh(true);break;
+ case 'raidGo':{
+  const c=raidCamps(s).find(o=>o.id===Number(arg));let fail=orderCampRaid(s,Number(arg),unitID);
+  if(fail)note(fail);else{note('Raid ordered · '+(c?.name||'Outpost'));save('auto')}
+  refresh(true);break
+ }
+ case 'raidRecall':{
+  const fail=recallCampRaid(s,Number(arg));note(fail||'Recall ordered');refresh(true);break
+ }
+ case 'unitFocus':unpin3();selectUnit(s.army.find(o=>o.id===Number(arg)),true);break;
+ case 'fixFort':case 'useFort':case 'removeFort':{
+  let f=follow;if(!f||!works[f.kind])break;
+  let fail=operate(s,f,cmd==='fixFort'?'repair':cmd==='removeFort'?'salvage':'use');
+  if(fail){note(fail);break}
+  dirty=true;landStamp='';
+  if(cmd==='removeFort'){burst(f.x,f.y,'break');unpin3()}
+  else{foley(cmd==='fixFort'?'hammer':f.kind==='bell'?'peal':f.kind==='keg'?'fuse':'wood',f.x,f.y);
+   if(paused)note('Order ready · press Space to run time')}
+  refresh(true);break
+ }
+ default:return false
+ }
+ return true
+}
+function chainPlan(o){
+ return fortLine(buildKey,drag?.lay||o,o,crossWall)
+}
+function layDefences(o,repeat){
+ let plan=chainPlan(o),err=erect(s,plan);
+ if(err){note(err);return}
+ for(let f of plan)clearTrees(f.x,f.y,34);
+ dirty=true;foley('hammer',o.x,o.y);
+ if(!repeat){buildKey='';openPanel('')}else refresh(true);
+ note(plan.length+' × '+works[plan[0].kind].name+(paused?' · press Space to build':' · construction started'))
+}
+function nearestSprite(o,list,height,limit){
+ const [px,py]=project(o.x,o.y);let found=null,score=Infinity;
+ for(let p of list){
+  const [x,y]=project(p.x,p.y,groundZ(p.x,p.y)+height);
+  const d=Math.hypot(px-x,(py-y)*.73);
+  if(d<score&&d<Math.max(8,limit*zoom)){score=d;found=p}
+ }
+ return found
+}
+function pickPerson(o,force){
+ let people=[];
+ for(let {fighters} of squads.values())people.push(...fighters);
+ const person=nearestSprite(o,people,13,force?22:7);
+ if(person&&force)return person;
+ let worker=nearestSprite(o,walkers,11,7);
+ if(worker)return worker;
+ return person?.unit?.red?person:null
+}
+function bannerAt(o){
+ let [x,y]=project(o.x,o.y);
+ return badges.find(b=>!b.u.red&&Math.abs(x-b.x)<23&&Math.abs(y-b.y)<14)?.u
+}
+function pickPlot3(o){
+ let [x,y]=project(o.x,o.y),result,nearest=1;
+ for(const b of s.sites){
+  let [X,Y]=project(b.x,b.y,groundZ(b.x,b.y)+(b.k==='hall'?47:b.k==='tower'?42:25));
+  let size=b.k==='hall'?80:b.k==='shrine'?64:45;
+  let score=Math.min(dist(o,b)/size,Math.hypot((x-X)/(size*zoom),(y-Y)/(size*zoom)));
+  if(score<nearest){nearest=score;result=b}
+ }
+ return result
+}
+function pickFort3(o){
+ const world=s.forts||[];
+ return world.find(f=>wallGap(o,f)<6)||nearestSprite(o,world,15,13)
+}
+function stain(x,y,r,color,height=.41){
+ let z=groundZ(x,y)+height;M.base(x,y,z);M.rod([0,0,0],[0,0,.19],r,color,r,9)
+}
+function drawSoldiers3(){
+ const all=detached.slice();
+ for(let [u,g] of squads){
+  if(!onScene(u.x,u.y,165))continue;
+  all.push(...g.fighters);
+  const flag=g.fighters[0];if(!flag)continue;
+  M.base(flag.x,flag.y,groundZ(flag.x,flag.y));
+  M.rod([0,0,0],[0,0,40],.57,0x4c321e);
+  M.gem(0,0,41,1.3,1.3,1.8,0xffd989,4);
+  let wave=Math.sin(animClock*3+u.id)*1.5;
+  for(let j=0;j<3;j++){
+   let a=[j*4,j*wave*.45,40-j*.6],b=[j*4+4,(j+1)*wave*.45,39.4-j*.6],
+    d=[a[0],a[1],a[2]-8],e=[b[0],b[1],b[2]-8];
+   M.face(a,b,d,u.red?0xb22520:0x075680);M.face(d,e,b,u.red?0xdc3921:0x177597)
+  }
+ }
+ const level=zoom<(view3.software?1.6:1.2)?0:zoom<2.8?1:2;
+ for(let f of all){
+  if(!onScene(f.x,f.y,60))continue;
+  let elapsed=animClock-f.strike,stun=animClock-f.hit,fallen=animClock-f.fall;
+  let angle=f.heading,clip=f.stepping?'walk':'idle',phase=f.stepping?f.phase:(animClock*.55+f.phase)%1;
+  if(fallen>=0){clip='fall';phase=Math.min(1,fallen/.59)}
+  else if(stun>=0&&stun<.29&&!(elapsed>0&&elapsed<.39)){clip='stun';phase=stun/.29}
+  else if(elapsed>=0&&elapsed<.623){clip='attack';phase=elapsed/.623;angle=f.aim}
+  let z=groundZ(f.x,f.y);
+  if(fallen>4)z-=(fallen-4)*14;
+  if(f.unit?.impulse)z+=Math.hypot(f.unit.impulse.x,f.unit.impulse.y)*.045;
+  actor3D(f.kind,f.x,f.y,z,angle,f.size,clip,phase,f===follow?2:level,f.index+f.unit.id);
+  if(clip==='walk'&&f.index===0&&f.lastPhase>phase&&zoom>1.12)foley('step',f.x,f.y);
+  f.lastPhase=f.phase
+ }
+}
+function drawChest3(b){
+ let active=heroAct?.chest===b?heroAct.time/heroAct.duration:0;
+ M.base(b.x,b.y,groundZ(b.x,b.y));
+ M.box(0,0,4,16,11,8,0x893d1c);
+ for(let x of [-6,6])M.box(x,0,4.3,1.6,11.7,8.4,0xcb8d39);
+ M.box(0,0,8.25,13,9,1,0xffcc4d);
+ const a=clamp((active-.32)*6,0,1)*1.51;
+ for(let i=0;i<6;i++){
+  M.box(0,-5+Math.cos(a)*2*i,10+Math.sin(a)*2*i,16,2.1,2.8,i%2?0x81391a:0xad612b)
+ }
+ if(!active)M.gem(0,0,20+1.3*Math.sin(3*animClock),2.2,2.2,4.5,0xffd24b,4)
+}
+function hero3(){
+ let h=s.hero;if(!onScene(h.x,h.y))return;
+ let m=h.mounted,clip='idle',phase=(animClock*.56)%1;
+ if(heroAct){clip=heroAct.kind;phase=heroAct.time/heroAct.duration}
+ else if(h.z>0){clip='jump';phase=clamp(.5-.5*h.vz/(m?71:58),0,1)}
+ else if(h.stepping){clip=h.running?'run':'walk';phase=h.phase}
+ let z=groundZ(h.x,h.y);
+ actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0)
+}
+function works3D(detail){
+ for(let b of s.sites){
+  if(!onScene(b.x,b.y,177))continue;
+  let z=groundZ(b.x,b.y),p=b.build?1-b.build/(b.k==='home'?3.2:5.5):b.breaking?clamp((b.breaking-.19)/1.02,0,1):1;
+  if(b.k!=='hall'||s.hall)building3D(b,z,p,detail,animClock);
+  if(b.build||b.breaking){
+   if(b.staff||b.breaking)for(let side of [-1,1]){
+    let x=b.x+side*45,y=b.y+22;
+    let time=b.breaking?2.4-b.breaking:(b.k==='home'?3.2:5.5)-b.build;
+    if(b.breaking&&time>1.55)continue;
+    actor3D(side<0?'wright':'porter',x,y,groundZ(x,y),side<0?0:Math.PI,14,'hammer',(time/.716+(side<0?.45:0))%1,Math.max(1,detail))
+   }
+  }
+ }
+ for(let b of s.forts||[]){
+  if(!onScene(b.x,b.y,95))continue;
+  let z=groundZ(b.x,b.y),p=1-b.build/works[b.kind].time;
+  fort3D(b,z,p,detail,animClock);
+  if(b.build){
+   let a=b.cross?Math.PI:Math.PI*1.5;
+   let x=b.x-15*Math.cos(a),y=b.y-15*Math.sin(a);
+   actor3D('wright',x,y,groundZ(x,y),a,14,'hammer',((works[b.kind].time-b.build)/.66)%1,1,b.id)
+  }
+ }
+ for(let r of s.remains||[]){
+  if(!onScene(r.x,r.y,90))continue;
+  let g=rng(Math.floor(r.x*151+r.y));
+  let age=s.clock-r.born;M.base(r.x,r.y,groundZ(r.x,r.y));
+  for(let j=0;j<24*(1-age/120);j++){
+   let x=(g()-.5)*80,y=(g()-.5)*41;
+   if(j%4)M.gem(x,y,1,6,4,4,0x7e7368,4);
+   else M.box(x,y,2,31,4,4,0x734529,g()*5)
+  }
+ }
+ for(let b of raidCamps(s))if(onScene(b.x,b.y,180))camp3D(b,groundZ(b.x,b.y),detail,animClock);
+ for(let b of farPosts)if(onScene(b.x,b.y,160)){
+  const k=['market','tower','shrine','mill'][b.id%4];
+  building3D({...b,k,lv:1,open:true,wind:animClock*.48},groundZ(b.x,b.y),1,detail,animClock)
+ }
+ for(let b of s.caches)if(onScene(b.x,b.y,48))drawChest3(b);
+ if(heroAct?.resolved&&heroAct.chest)drawChest3(heroAct.chest)
+}
+function scene3(dt){
+ M.begin();landMesh();flora3D();
+ const detail=zoom<.85?0:zoom<2.2?1:2;
+ works3D(detail);
+ for(let o of walkers){
+  if(!onScene(o.x,o.y,40))continue;
+  let z=groundZ(o.x,o.y),d=closeUp(o)?2:detail;
+  actor3D(o.kind,o.x,o.y,z,o.heading,o.size,o.clip,o.phase,d,o.i,o.trade);
+  workProps(o,z,d,animClock)
+ }
+ drawSoldiers3();hero3();
+ for(let e of effects)if(e.kind==='arrow'&&animClock>=e.t){
+  let u=clamp((animClock-e.t)/e.duration,0,1);
+  const shot=m=>[e.x+(e.tx-e.x)*m,e.y+(e.ty-e.y)*m,(groundZ(e.x,e.y)+e.z)*(1-m)+(groundZ(e.tx,e.ty)+12)*m+103*m*(1-m)];
+  M.base();let p=shot(u),q=shot(u-.07);
+  M.rod(q,p,.72,0x4c2a17,.54,3);M.gem(...p,1.35,1.35,1.58,0xf3e2b5,3)
+ }
+ debris3D(dt);
+ if(buildKey&&cursor&&!exploring){
+  if(works[buildKey]){
+   for(let f of chainPlan(cursor))fort3D({...f,build:0,hp:works[f.kind].hp},groundZ(f.x,f.y),1,1,animClock)
+  }else building3D({...cursor,k:buildKey,id:s.serial+1,lv:1,wind:0},groundZ(cursor.x,cursor.y),1,1,animClock)
+ }
+ render3(M.data(),earth3,landRevision)
+}
+function badge3(x,y,text,color='#14242a',ink='#fff0c8',size=12){
+ ctx.font='bold '+size+'px Georgia';ctx.textAlign='center';
+ let w=ctx.measureText(text).width+15;
+ ctx.fillStyle=color;ctx.fillRect(x-w*.5,y-10,w,19);
+ ctx.fillStyle=ink;ctx.fillText(text,x,y+4)
+}
+function ring3(o,r,color){
+ let pts=[];for(let j=0;j<=40;j++)pts.push(project(o.x+r*Math.cos(j*.15708),o.y+r*Math.sin(j*.15708)));
+ path(ctx,pts,color,1.5)
+}
+function worldHUD(){
+ const c=ctx;badges=[];
+ for(let u of [...s.army,...s.foes]){
+  let [x,y]=project(u.x,u.y,groundZ(u.x,u.y)+49);
+  if(x<-20||y<-14||x>sx+20||y>sy+24){
+   if(u.red&&!exploring&&!follow){
+    let dx=x-sx/2,dy=y-sy/2,k=Math.min((sx/2-20)/Math.abs(dx),(sy/2-100)/Math.abs(dy));
+    c.save();c.translate(sx/2+dx*k,sy/2+dy*k);c.rotate(Math.atan2(dy,dx));
+    path(c,[[11,0],[-7,-8],[-4,0],[-7,8]],'#ffdfa0');
+    path(c,[[8,0],[-5,-5],[-2,0],[-5,5]],'#bf3626');c.restore()
+   }
+   continue
+  }
+  if(u.id===unitID){
+   ring3(u,41,'#f7dd99');
+   c.setLineDash([4,5]);ring3(u,u.type==='Bows'?(s.weather==='Mist'?164:248):76,'#f7dda4bb');c.setLineDash([]);
+  }
+  if(u.to){
+   let p=project(u.x,u.y),q=project(u.to.x,u.to.y);
+   c.setLineDash([7,5]);line(c,...p,...q,'#f6ce83',2);c.setLineDash([]);ring3(u.to,10,'#f6ce83')
+  }
+  if(follow||exploring&&zoom>3)continue;
+  while(badges.some(b=>Math.abs(b.x-x)<43&&Math.abs(b.y-y)<23))y-=23;
+  badges.push({u,x,y});badge3(x,y,u.type.charAt(0)+'  '+u.n,u.red?'#702c23ed':u.id===unitID?'#93692a':'#103543e8');
+  c.fillStyle=u.red?'#f5876f':'#76dac8';c.fillRect(x-18,y+8,36*u.n/u.max,2)
+ }
+ if(follow)ring3(follow,works[follow.kind]?25:10,'#ffe0a5');
+ let h=s.hero;
+ if(!exploring&&!follow){
+  let [x,y]=project(h.x,h.y,groundZ(h.x,h.y)+h.z+(h.mounted?62:47));
+  path(c,[[x,y-7],[x-5,y],[x,y+7],[x+5,y]],'#552e1e');path(c,[[x,y-5],[x-3,y],[x,y+5],[x+3,y]],'#ffd36a')
+ }
+ for(let o of s.sites){
+  if(o.id===plotID||o.id===hover&&!buildKey)ring3(o,o.k==='hall'?83:51,'#ffe4a0d4');
+  if(o.breaking||o.build){
+   let p=o.breaking?1-o.breaking/2.4:1-o.build/(o.k==='home'?3.2:5.5);
+   let label=o.breaking?'Dismantling':!o.staff?'Waiting for workers':['Foundation','Framing','Walls','Roofing'][Math.floor(p*4)];
+   badge3(...project(o.x,o.y,groundZ(o.x,o.y)+76),label+'  '+Math.floor(100*p)+'%')
+  }
+ }
+ for(let f of s.forts){
+  if(f.ring)ring3(f,45+(f.ring%2)*95,'#ffd987bf');
+  if(f.fuse||f.ring||f.build)badge3(...project(f.x,f.y,groundZ(f.x,f.y)+43),f.fuse?'Fuse!':f.ring?'Lure '+Math.ceil(f.ring)+'s':Math.floor(100*(1-f.build/works[f.kind].time))+'%',f.fuse?'#9a321b':'#14242a');
+  else if(f.hp<works[f.kind].hp){
+   const [x,y]=project(f.x,f.y,groundZ(f.x,f.y)+30);c.fillStyle='#33190e';c.fillRect(x-14,y,28,4);c.fillStyle='#df9445';c.fillRect(x-14,y,28*f.hp/works[f.kind].hp,4)
+  }
+ }
+ for(let p of raidCamps(s))if(onScene(p.x,p.y,110)){
+  badge3(...project(p.x,p.y,groundZ(p.x,p.y)+82),p.name+(p.state==='captured'?' · Secured':' · '+p.guards),p.state==='captured'?'#214c3c':'#732d26');
+  if(p.id===raidTarget)ring3(p,94,'#f9cc80')
+ }
+ for(let p of farPosts)if(onScene(p.x,p.y,80))badge3(...project(p.x,p.y,groundZ(p.x,p.y)+103),p.name);
+ if(s.realm?.field){
+  let p=s.realm.field;ring3(p,46,'#ffdc77');badge3(...project(p.x,p.y,groundZ(p.x,p.y)+53),'Field order')
+ }
+ for(let e of effects)if(e.text&&e.t<=animClock){
+  let t=animClock-e.t;c.globalAlpha=clamp((1.1-t)*3,0,1);
+  badge3(...project(e.x,e.y,groundZ(e.x,e.y)+28+t*31),e.text,'#301b11c5');c.globalAlpha=1
+ }
+ if(buildKey&&cursor&&!exploring){
+  let plan=works[buildKey]?chainPlan(cursor):null,why=plan?quoteWorks(s,plan):blocked(s,buildKey,cursor.x,cursor.y);
+  let pos=project(cursor.x,cursor.y),col=why?'#ff9775':'#ffda84';
+  if(plan){
+   for(let f of plan){
+    let [w,h]=wallSize(f);
+    path(c,[[-w,-h],[w,-h],[w,h],[-w,h],[-w,-h]].map(([x,y])=>project(f.x+x,f.y+y)),col,2)
+   }
+   if(buildKey==='keg')ring3(cursor,128,'#ff9a57aa')
+  }else ring3(cursor,56,col);
+  badge3(clamp(pos[0],140,sx-140),pos[1]+38,why||(plan?plan.length+' × '+works[buildKey].name:'Build '+plans[buildKey][0]),'#14221ef2',col,14)
+ }
+}
+function paint(dt,elapsed){
+ if(dirty||season(s)!==terrain)makeLayer();
+ refreshLand();camera3(dt);
+ for(let e of treeFalls)if(!e.landed&&animClock-e.t>=.96){e.landed=true;foley('wood',e.o.x,e.o.y);burst(e.o.x,e.o.y,'step')}
+ treeFalls=treeFalls.filter(e=>animClock-e.t<3.3);
+ let signature=[cam.x,cam.y,sx,sy,zoom,view3.yaw,view3.pitch,animClock,landRevision,buildKey,cursor?.x,cursor?.y,crossWall,s.sites.length,s.forts.length,s.serial,s.hall,follow?.kind,unitID,s.log[0]?.t].join('/');
+ if(signature!==lastDraw||elapsed){scene3(elapsed);lastDraw=signature}
+ const c=ctx;
+ c.setTransform(ratio,0,0,ratio,0,0);c.clearRect(0,0,sx,sy);
+ light(c,s.clock,terrain);
+ if(s.weather==='Rain'||s.weather==='Snow'){
+  const snow=s.weather==='Snow',g=rng(947);
+  c.fillStyle=snow?'#eaf7ff1c':'#1b35562c';c.fillRect(0,0,sx,sy);
+  for(let i=0;i<270;i++){
+   let x=(g()*sx+s.clock*24)%sx,y=(g()*sy+s.clock*(snow?45:440))%sy;
+   if(snow)oval(c,x,y,1.6,1.6,'#ffffffe0');else line(c,x,y,x-2,y+10,'#bcf5fb85')
+  }
+ }
+ if(!document.body.classList.contains('clean')&&!oldCam)worldHUD();
+ drawMini();updateSiegeHUD();updateInspector();updateRaidHUD()
+}

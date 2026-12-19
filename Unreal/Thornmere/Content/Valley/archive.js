@@ -21,18 +21,77 @@ function unpack(data){
  let r=g.realm;
  const valid=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
  const list=(items,n)=>Array.isArray(items)&&items.length===n;
- const pos=u=>Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.x>=-3040&&u.x<=6080&&u.y>=-1940&&u.y<=3880;
+ const border=typeof borderland==='undefined'?require('./sim.js').borderland:borderland;
+ const pos=u=>u&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.x>=border.left&&u.x<=border.right&&u.y>=border.top&&u.y<=border.bottom;
  if(g.hero&&(!pos(g.hero)||!Array.isArray(g.hero.visited)||g.hero.visited.length>12||!g.hero.visited.every(i=>valid(i,0,11))||!['vx','vy','z','vz','stride','energy'].every(k=>Number.isFinite(g.hero[k]))))reject();
  if(g.caches!==undefined&&(!Array.isArray(g.caches)||g.caches.length>40||!g.caches.every(b=>b&&pos(b)&&typeof b.spoils==='boolean')))reject();
  if(g.hero&&['phase','heading'].some(k=>g.hero[k]!==undefined&&!Number.isFinite(g.hero[k])))reject();
- if(g.sites?.some?.(b=>b.breaking!==undefined&&(!Number.isFinite(b.breaking)||b.breaking<=0||b.breaking>2.4||b.k==='hall')))reject();
  if(!r||g.schema!==3||g.battle||g.over||!valid(g.day,1,1e7)||!valid(g.level,0,2)||!valid(g.stage,0,6)||!valid(g.pet,-1,3)||!valid(g.pop,0,100000)||!valid(g.serial,0,1e7))reject();
  if(!valid(r.i,0,99)||!valid(r.seals,0,9)||!valid(r.event,-1,11)||!list(r.ranks,5)||!r.ranks.every(n=>valid(n,0,5))||!list(r.ties,3)||!Array.isArray(r.history)||r.history.length>100)reject();
  if(r.field&&(!pos(r.field)||!valid(r.field.index,0,5))||r.trip&&!valid(r.trip.index,0,2))reject();
  if(!list(g.estates,3)||!g.inv||!g.delta||!g.book||!['gold','grain','gear','wood','stone','food','iron'].every(k=>valid(g.inv[k],0,1e8)))reject();
  if(!Array.isArray(g.sites)||!g.sites.length||g.sites.length>3000||!Array.isArray(g.army)||g.army.length>8||!Array.isArray(g.foes)||g.foes.length>100||!g.log?.[0]?.t||!Array.isArray(g.log)||!Array.isArray(g.awards))reject();
- for(let b of g.sites)if(!valid(b.id,1,g.serial)||!pos(b)||!valid(b.lv,1,2)||!valid(b.skin,0,18)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge'].includes(b.k))reject();
- for(let u of [...g.army,...g.foes])if(!valid(u.id,1,g.serial)||!pos(u)||!valid(u.n,1,100)||!['Pikes','Bows','Axes'].includes(u.type))reject();
+ const ids=new Set();
+ function entity(b){
+  if(!pos(b)||!valid(b.id,1,g.serial)||ids.has(b.id))reject();
+  ids.add(b.id)
+ }
+ if(g.sites[0]?.k!=='hall'||!Number.isFinite(g.clock)||g.clock<0)reject();
+ for(let b of g.sites){
+  entity(b);
+  if(!valid(b.lv,1,2)||!valid(b.skin,0,18)||!['hall','wood','pit','mill','farm','market','home','shrine','tower','barracks','store','forge'].includes(b.k))reject();
+  if(b.breaking!==undefined&&(!Number.isFinite(b.breaking)||b.breaking<=0||b.breaking>2.4||b.k==='hall'))reject()
+ }
+ for(let u of [...g.army,...g.foes]){
+  entity(u);
+  if(!valid(u.n,1,100)||!['Pikes','Bows','Axes'].includes(u.type))reject();
+  if(u.impulse!==undefined&&(!u.impulse||![u.impulse.x,u.impulse.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=225)))reject();
+  if(u.front!==undefined&&!valid(u.front,0,3)||u.decoy!==undefined&&!valid(u.decoy,1,g.serial))reject()
+ }
+ // Pre-siege campaigns omit these fields. A saved fuse, shockwave or bell
+ // must resume at exactly the same point as the original simulation.
+ const bounded=(n,high)=>Number.isFinite(n)&&n>=0&&n<=high;
+ const optional=(v,max,test)=>v===undefined||Array.isArray(v)&&v.length<=max&&v.every(test);
+ if(!optional(g.scars,80,pos)||!optional(g.remains,60,b=>pos(b)&&bounded(b.born,g.clock)))reject();
+ if(!optional(g.fronts,4,i=>valid(i,0,3))||g.fronts&&new Set(g.fronts).size!==g.fronts.length)reject();
+ if(g.lastFront!==undefined&&!valid(g.lastFront,0,3)||g.warSeed!==undefined&&!valid(g.warSeed,0,4294967295))reject();
+ // The frontier retains discovery, expedition assignments, casualties and
+ // capture status. Check every mutable field before it can drive the UI.
+ if(g.camps!==undefined){
+  const defs=(typeof campDefinitions==='undefined'?require('./sim.js').campDefinitions:campDefinitions)(),
+   regions=typeof districtBounds==='undefined'?require('./sim.js').districtBounds:districtBounds;
+  const sameAmounts=(a,b)=>a&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>a[k]===b[k]);
+  if(!list(g.camps,defs.length))reject();
+  let captures=0;
+  for(let i=0;i<defs.length;i++){
+   const c=g.camps[i],d=defs[i],region=regions[d.region],total=d.guards+g.level*2;
+   if(!pos(c)||c.id!==i||c.region!==d.region||c.name!==d.name||c.tier!==d.tier
+    ||c.x<=region.left||c.x>=region.right||c.y<=region.top||c.y>=region.bottom
+    ||c.guards!==total||!valid(c.remaining,0,total)||typeof c.scouted!=='boolean'
+    ||!['open','march','siege','captured'].includes(c.state)||!bounded(c.hold,3)
+    ||!sameAmounts(c.reward,d.reward)||!sameAmounts(c.income,d.income))reject();
+   if(c.state==='captured'){
+    if(c.remaining||!c.scouted||c.hold||!valid(c.capturedDay,1,g.day))reject();
+    captures++
+   }else if(c.capturedDay!==undefined||c.state!=='siege'&&c.hold)reject()
+  }
+  if((g.campWins??0)!==captures)reject();
+ }else if(g.campWins!==undefined||g.army.some(a=>a.raidCamp!==undefined)||g.foes.some(a=>a.campRaid!==undefined))reject();
+ for(let a of g.army)if(a.raidCamp!==undefined&&(!valid(a.raidCamp,0,g.camps.length-1)||g.camps[a.raidCamp].state==='captured'))reject();
+ for(let a of g.foes)if(a.campRaid!==undefined&&(!valid(a.campRaid,0,g.camps.length-1)||g.camps[a.campRaid].state!=='siege'||!pos(a.sentry)))reject();
+ if(g.swordTarget!==undefined&&!valid(g.swordTarget,1,g.serial))reject();
+ if(g.forts!==undefined){
+  if(!Array.isArray(g.forts)||g.forts.length>160)reject();
+  const recipes=typeof works==='undefined'?require('./sim.js').works:works;
+  for(let f of g.forts){
+   entity(f);
+   if(typeof f.kind!=='string'||!Object.prototype.hasOwnProperty.call(recipes,f.kind))reject();
+   const def=recipes[f.kind];
+   if(!valid(f.hp,1,def.hp)||!bounded(f.build,def.time)||typeof f.cross!=='boolean'||typeof f.open!=='boolean')reject();
+   if(!bounded(f.ring,12)||!bounded(f.cool,30)||!bounded(f.fuse,1)||f.ring>f.cool)reject();
+   if(f.open&&f.kind!=='gate'||f.cool&&f.kind!=='bell'||f.fuse&&f.kind!=='keg')reject()
+  }
+ }
  return g
 }
 if(typeof module!=='undefined')module.exports={pack,unpack};

@@ -34,17 +34,22 @@ function verify(){
  env.near=spatial([{tree:14,s:100,x:50,y:0}]);assert(drive(hero(0,0),120,1).x<45);
  env.near=()=>[];env.sites=[{x:130,y:40,k:'hall',lv:1}];
  h=drive(hero(0,40,true),180,1);assert(h.x<=44.001);drive(h,36,1,1);assert(h.y>40&&h.x<=44.001);
- env.sites=[];h=drive(hero(-W+10,-H+20,true),180,-1,-1);assert(h.x>=-W&&h.y>=-H);
- console.log('PASS · 36 mounted and foot crossings, banks, diagonal speed, braking, frost, jumps, rails, trunks, sliding and map bounds');
+ env.sites=[];assert(borderland.width>=5*W&&borderland.height>=5*H);
+ for(const [x,y,dx,dy] of [[borderland.left+10,borderland.top+20,-1,-1],[borderland.left+10,borderland.bottom-20,-1,1],[borderland.right-10,borderland.top+20,1,-1],[borderland.right-10,borderland.bottom-20,1,1]]){
+  h=drive(hero(x,y,true),180,dx,dy);assert(h.x>=borderland.left+8&&h.x<=borderland.right-8&&h.y>=borderland.top+8&&h.y<=borderland.bottom-8,'outer map collision');
+  assert.equal(h.vx,0);assert.equal(h.vy,0)
+ }
+ h=drive(hero(-W-90,-H-100,true),180,-1,-1);assert(h.x<-W-140&&h.y<-H-150,'traversal beyond old border');
+ console.log('PASS · mounted and foot crossings, banks, diagonal speed, braking, frost, jumps, rails, trunks, sliding and all four expanded map bounds');
  let g=startShire();g.hero=newTraveller();
  for(let o of farPosts){
   g.hero.x=o.x;g.hero.y=o.y+80;
   assert.equal(visitPost(g),'');const inventory=JSON.stringify(g.inv);
   assert(visitPost(g));assert.equal(JSON.stringify(g.inv),inventory)
  }
- assert.equal(g.hero.visited.length,12);assert(g.awards.includes('Keeper of the roads'));
+ assert.equal(g.hero.visited.length,farPosts.length);assert(g.awards.includes('Keeper of the roads'));
  assert.equal(build(g,'home',-2350,-1360),'');
- let imported=unpack(pack(g));assert.equal(imported.hero.visited.length,12);assert.equal(imported.sites.at(-1).x,-2350);
+ let imported=unpack(pack(g));assert.equal(imported.hero.visited.length,farPosts.length);assert.equal(imported.sites.at(-1).x,-2350);
  assert(!unpack(pack(startShire())).hero);
  console.log('PASS · waystations pay once, remote land construction, expanded bounds and original save import')
 }

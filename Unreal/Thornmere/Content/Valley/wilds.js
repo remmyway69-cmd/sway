@@ -1,39 +1,131 @@
 'use strict';
+// Preserve all historical roads and region names. Frontier roads are generated
+// from immutable coordinates, and always meet a ford on traversals of the river.
 const roads=tracks.concat(greatRoads),segments=buildRoadSegments(roads);
-let features=[],plantations=[],treeQuery=()=>[],propQuery=()=>[],allTerrain=()=>[];
-const districts=['Gloaming Ridge','The Pale Fells','Beacon Heights','Hartwood','Thornmere','The Wool Coast','Low Chapel','Willow Vale','Stonebreak'];
-const district=(x,y)=>clamp(Math.floor(x/W)+1,0,2)+clamp(Math.floor(y/H)+1,0,2)*3;
+const oldRoadCount=roads.length;
+let features=[],plantations=[],treeQuery=()=>[],propQuery=()=>[],allTerrain=()=>[],roadIndex=new Map();
+const districts=['Gloaming Ridge','The Pale Fells','Beacon Heights','Hartwood','Thornmere','The Wool Coast','Low Chapel','Willow Vale','Stonebreak',
+ 'Frostgate','Glacier Watch','King’s Divide','Wolf North','Dawnspine','Windward March','Copper Downs','The Amber Steppe',
+ 'Sunfall Reach','Blackstone Pass','Raven Ford','The Salt Wash','Southmoor','Hollow Crown','The Ashwood','Westwatch'];
+const district=(x,y)=>typeof regionId==='function'?regionId(x,y):clamp(Math.floor(x/W)+1,0,2)+clamp(Math.floor(y/H)+1,0,2)*3;
+function buildRoadIndex(){
+ roadIndex.clear();
+ for(let o of segments){
+  let i=Math.floor((Math.min(o.x,o.x+o.dx)-120)/240),I=Math.floor((Math.max(o.x,o.x+o.dx)+120)/240),
+      j=Math.floor((Math.min(o.y,o.y+o.dy)-120)/240),J=Math.floor((Math.max(o.y,o.y+o.dy)+120)/240);
+  for(let yy=j;yy<=J;yy++)for(let xx=i;xx<=I;xx++){
+   const key=xx+yy*256;
+   if(!roadIndex.has(key))roadIndex.set(key,[]);
+   roadIndex.get(key).push(o)
+  }
+ }
+}
+function roadNear(x,y,d=18){return onPath(x,y,roadIndex.get(Math.floor(x/240)+Math.floor(y/240)*256)||[],d)}
+function buildFrontierRoads(camps){
+ roads.length=oldRoadCount;
+ const crossings=ford.map(y=>({x:river(y),y}));
+ const key=(x,y)=>Math.round(x)+','+Math.round(y),connected=new Set();
+ function connect(a,b){
+  if(!a||!b||dist(a,b)<70)return;
+  let k=[key(a.x,a.y),key(b.x,b.y)].sort().join('/');
+  if(connected.has(k))return;connected.add(k);
+  const sideA=Math.sign(a.x-river(a.y))||1,sideB=Math.sign(b.x-river(b.y))||1;
+  let route=[],waypoints=[[a.x,a.y]];
+  if(sideA!==sideB){
+   let c=crossings.slice().sort((o,p)=>dist(a,o)+dist(b,o)-dist(a,p)-dist(b,p))[0];
+   waypoints.push([c.x+sideA*153,c.y],[c.x+sideA*94,c.y],[c.x+sideB*94,c.y],[c.x+sideB*153,c.y])
+  }
+  waypoints.push([b.x,b.y]);
+  for(let j=0;j<waypoints.length-1;j++){
+   let A=waypoints[j],B=waypoints[j+1],dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy),side=Math.sign(A[0]-river(A[1]))||sideA;
+   let n=Math.max(1,Math.ceil(l/460));
+   for(let i=0;i<n;i++){
+    let u=i/n,c=Math.sin(u*Math.PI)*Math.sin(j*137+a.x*.031+b.y*.023)*Math.min(125,l*.13);
+    let x=A[0]+dx*u+(l?dy/l*c:0),y=A[1]+dy*u-(l?dx/l*c:0);
+    if(Math.sign(B[0]-river(B[1]))===side&&Math.abs(x-river(y))<120&&i>0)x=river(y)+120*side;
+    route.push([x,y])
+   }
+  }
+  route.push([b.x,b.y]);roads.push(route)
+ }
+ // The sixteen new frontier cells are connected in a ring, with links to the
+ // established nine-region route network. Camp roads branch into this network.
+ const frontier=typeof districtBounds!=='undefined'?districtBounds.filter(z=>z.id>=9).map(z=>({x:(z.left+z.right)*.5,y:(z.top+z.bottom)*.5,id:z.id})):[];
+ for(let p of frontier)if(Math.abs(p.x-river(p.y))<150)p.x=river(p.y)+165;
+ const anchors=roads.flatMap(line=>line.map(([x,y])=>({x,y})));
+ if(frontier.length){
+  for(let i=0;i<frontier.length;i++){
+   const p=frontier[i],q=frontier[(i+1)%frontier.length];
+   connect(p,q);
+   if(i%2===0){
+    let n=anchors.slice().sort((a,b)=>dist(a,p)-dist(b,p))[0];connect(p,n)
+   }
+  }
+ }
+ const nodes=[...anchors,...frontier];
+ for(let p of camps||[]){
+  let near=nodes.slice().sort((a,b)=>dist(a,p)-dist(b,p)).find(a=>dist(a,p)>50);
+  connect(p,near);nodes.push(p)
+ }
+ for(let c of crossings){
+  let a={x:c.x-160,y:c.y},b={x:c.x+160,y:c.y};
+  if(c.y< -H||c.y>2*H){
+   const west=nodes.filter(p=>p.x<river(p.y)).sort((p,q)=>dist(p,a)-dist(q,a))[0];
+   const east=nodes.filter(p=>p.x>river(p.y)).sort((p,q)=>dist(p,b)-dist(q,b))[0];
+   connect(a,west);connect(a,b);connect(b,east)
+  }
+ }
+ segments.length=0;segments.push(...buildRoadSegments(roads));buildRoadIndex()
+}
+function lotLanes(){
+ const camps=typeof raidCamps==='function'?raidCamps(s).filter(p=>p.state==='captured'):[];
+ const out=[];
+ for(let b of s.sites){
+  let closest=Infinity,a;
+  for(let o of [...s.sites,...farPosts,...camps]){
+   if(o===b||(!o.pic&&o.id>=b.id&&!o.state)||Math.sign(o.x-river(o.y))!==Math.sign(b.x-river(b.y)))continue;
+   let d=dist(b,o);if(d<closest){closest=d;a=o}
+  }
+  if(a&&closest<515)out.push([[a.x,a.y+21],[(a.x+b.x)/2,(a.y+b.y)/2+13],[b.x,b.y+22]])
+ }
+ return out
+}
 function seedWilds(){
  let R=rng(s.realm?province(s.realm.i).seed+401:8821);
  features=[];plantations=[];
+ const camps=typeof raidCamps==='function'?raidCamps(s):[];
+ buildFrontierRoads(camps);
+ const campQuery=spatial(camps);
  function clear(x,y,d=50){
-  return Math.abs(x-river(y))>100&&x>-W+20&&x<2*W-20&&y>-H+20&&y<2*H-20&&!onPath(x,y,segments,d*.53)&&!farPosts.some(o=>Math.hypot(o.x-x,o.y-y)<d+78)
+  return Math.abs(x-river(y))>92&&x>borderland.left+20&&x<borderland.right-20&&y>borderland.top+20&&y<borderland.bottom-20&&!roadNear(x,y,d*.53)&&!farPosts.some(o=>Math.hypot(o.x-x,o.y-y)<d+78)&&!campQuery(x,y,d+130,d+130).some(o=>Math.hypot(o.x-x,o.y-y)<d+120)
  }
- for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
-  const core=!i&&!j,n=district(i*W+300,j*H+300);
+ const minX=Math.floor(borderland.left/W),maxX=Math.ceil(borderland.right/W)-1,minY=Math.floor(borderland.top/H),maxY=Math.ceil(borderland.bottom/H)-1;
+ for(let j=minY;j<=maxY;j++)for(let i=minX;i<=maxX;i++){
+  const core=!i&&!j,n=district(i*W+300,j*H+300),front=Math.abs(i)>1||Math.abs(j)>1;
   if(!core){
-   let density=[59,34,37,125,0,40,64,44,35][n];
+   let density=front?[31,26,35,38,39,29,23,34][n%8]:[59,34,37,125,0,40,64,44,35][n];
    for(let k=0;k<density;k++){
-    const ox=W*(i+R()),oy=H*(j+R());
-    for(let v=0;v<22;v++){
-     let x=ox+R()*394-197,y=oy+R()*302-151;
+    const ox=W*(i+R()),oy=H*(j+R()),radius=front?430:394;
+    for(let v=0;v<(front?19:22);v++){
+     let x=ox+R()*radius-radius*.5,y=oy+R()*302-151;
      if(!clear(x,y,60))continue;
-     grove.push({x,y,s:77+R()*95,tree:R()<(j<0?.81:.35)?14:15+(R()>.5?1:0)})
+     let pine=j<0?.87:(front?.55:.35);
+     grove.push({x,y,s:77+R()*(front?115:95),tree:R()<pine?14:15+(R()>.5?1:0)})
     }
    }
-   for(let k=0;k<(j<0?36:13);k++){
+   for(let k=0;k<(j<0?42:front?19:13);k++){
     let x=W*(i+R()),y=H*(j+R());
     for(let m=0;m<4;m++){
      let X=x+m*67-90,Y=y+R()*50;
-     if(clear(X,Y,155))features.push({pic:12,x:X,y:Y,s:74+R()*74})
+     if(clear(X,Y,155))features.push({pic:12,x:X,y:Y,s:56+R()*(front?102:74)})
     }
    }
   }
-  for(let k=0;k<(core?38:145);k++){
+  for(let k=0;k<(core?38:front?110:145);k++){
    let x=W*(i+R()),y=H*(j+R());
    if(clear(x,y)&&(!core||dist({x,y},keep)>600))features.push({x,y,pic:13,s:13+R()*29})
   }
-  for(let k=0;k<(core?38:j<0?6:21);k++){
+  for(let k=0;k<(core?38:j<0?6:front?12:21);k++){
    let x=W*(i+R()),y=H*(j+R());
    if(!clear(x,y,136)||dist({x,y},keep)<590)continue;
    plantations.push({x,y,z:.45+R()*.57,i:k+n*100})
@@ -44,37 +136,37 @@ function seedWilds(){
   if(clear(x,y))grove.push({x,y,tree:R()<.5?14:16,s:78+68*R()})
  }
  for(let o of farPosts){
-  features.push({...o,s:o.pic===8?67:o.pic===10?134:100,post:true});
-  features.push({x:o.x+95,y:o.y+37,pic:14,s:40});
+  features.push({...o,s:o.pic===8?67:o.pic===10?134:100,post:true});features.push({x:o.x+95,y:o.y+37,pic:14,s:40});
   for(let sign of [-1,1]){
    if(clear(o.x+sign*142,o.y-30))grove.push({x:o.x+sign*142,y:o.y-30,s:122,tree:15});
    features.push({x:o.x+sign*90,y:o.y-32,pic:13,s:30})
   }
   if([9,11].includes(o.pic))plantations.push({x:o.x-175,y:o.y-79,z:.83,i:o.id})
  }
- for(let j of [-1,1])for(let k=0;k<280;k++){
-  let y=(j+R())*H,x=river(y)+(R()<.5?1:-1)*(68+R()*50);
-  if(!bridge(y))grove.push({x,y,tree:R()<.5?15:16,s:27+R()*64})
+ for(let j=minY;j<=maxY;j++)if(j!==0)for(let k=0;k<255;k++){
+  let y=(j+R())*H,x=river(y)+(R()<.5?1:-1)*(76+R()*58);
+  if(!bridge(y)&&!roadNear(x,y,25))grove.push({x,y,tree:R()<.62?15:16,s:27+R()*67})
  }
  for(let z of [[1107,1121],[1560,882],[1811,1005],[1293,904],[782,987],[2260,998],[868,1407],[1598,1256]])features.push({x:z[0],y:z[1],pic:14,s:32});
  for(let point of [[1706,1100],[1696,1100],[1686,1100],[1676,1100],[1666,1100],[1656,1100]])features.push({rail:true,x:point[0],y:point[1],w:5,d:1});
  for(let [x,y,z] of [[880,918,.88],[1019,1114,.94],[1115,1179,.73],[836,807,.67],[1842,778,.7],[2219,1186,1.25],[2380,1098,.8],[1574,1231,.6],[1318,674,.66]])plantations.push({x,y,z,i:x})
 }
 function indexWilds(){
- const hidden=o=>s.sites.some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'?122:o.pic===12?111:64));
- // No tree canopy over the carriageway. Reserve one trunk per 30-unit cell
- // and reject neighbours closer than the diameter of a mounted character.
+ const camps=typeof raidCamps==='function'?raidCamps(s):[],sites=spatial(s.sites),campIndex=spatial(camps),localRoad=buildRoadSegments(lotLanes());
+ const hidden=o=>sites(o.x,o.y,150,120).some(b=>Math.hypot(o.x-b.x,(o.y-b.y)*1.45)<(b.k==='hall'?144:b.k==='shrine'?123:b.k==='farm'?124:102))||
+ campIndex(o.x,o.y,145,145).some(b=>dist(o,b)<144)||(s.remains||[]).some(b=>dist(o,b)<92)||onPath(o.x,o.y,localRoad,20);
  const trees=[],trunks=new Set(),plots=spatial(plantations);
  for(let o of grove){
+  if(o.x<borderland.left||o.x>borderland.right||o.y<borderland.top||o.y>borderland.bottom)continue;
+  if(s.scars?.some(p=>dist(o,p)<79)||s.forts?.some(f=>wallGap(o,f)<16))continue;
   if(s.battle&&o.x>1610&&o.x<2700&&Math.abs(o.y-960)<225)continue;
   if(bridge(o.y)&&Math.abs(o.x-river(o.y))<146)continue;
-  if(hidden(o)||onPath(o.x,o.y,segments,42)||onPath(o.x,o.y-o.s*.28,segments,43)||farPosts.some(p=>dist(o,p)<111))continue;
+  if(hidden(o)||roadNear(o.x,o.y,40)||farPosts.some(p=>dist(o,p)<112))continue;
   if(plots(o.x,o.y,138,114).some(p=>Math.abs(o.x-p.x)/123+Math.abs(o.y-p.y)/94<p.z))continue;
-  let id=Math.floor(o.x/36)+512*Math.floor(o.y/36);
+  let id=Math.floor(o.x/36)+1024*Math.floor(o.y/36);
   if(trunks.has(id))continue;
   trees.push(o);trunks.add(id)
  }
- // Thin dense stands locally to prevent impossible pockets between trunks.
  const stand=spatial(trees),kept=new Set();
  for(let tree of trees){
   if(!stand(tree.x,tree.y,36,36).some(other=>kept.has(other)&&dist(tree,other)<35))kept.add(tree)
@@ -82,74 +174,4 @@ function indexWilds(){
  const visible=[...kept];
  const props=features.filter(o=>o.post||!hidden(o));
  treeQuery=spatial(visible);propQuery=spatial(props);allTerrain=spatial([...visible,...props])
-}
-// Render just the visible tiles. A common grain layer hides joins between districts.
-const tileCache=new Map(),TW=760,TH=485;
-function paintPatch(i,j,q){
- let tile=off(TW+4,TH+4),c=tile.getContext('2d'),x=i*TW-2,y=j*TH-2;
- const L=x-124,T=y-116,R=x+TW+128,B=y+TH+120;
- c.translate(-x,-y);c.lineCap='round';c.lineJoin='round';
- c.fillStyle=c.createPattern(ground,'repeat');c.fillRect(x,y,TW+4,TH+4);
- const tints=['#3643525c','#94a1ad65','#75654e33','#193b325c','#ffffff00','#cfb17034','#5631222b','#367b671e','#9a6c4c3a'];
- for(let k=0;k<9;k++){
-  if(k===4)continue;
-  let cx=(k%3-.5)*W,cy=(Math.floor(k/3)-.5)*H;
-  if(Math.hypot(cx-x-TW/2,cy-y-TH/2)>2900)continue;
-  let g=c.createRadialGradient(cx,cy,360,cx,cy,2140);g.addColorStop(0,tints[k]);g.addColorStop(1,'#00000000');
-  c.fillStyle=g;c.fillRect(x,y,TW+4,TH+4)
- }
- for(let o of plantations)if(o.x>L&&o.x<R&&o.y>T&&o.y<B)crop(c,o.x,o.y,q,o.z,o.i);
- for(let [j,tr] of roads.entries()){
-  if(tr.every(p=>p[0]<L)||tr.every(p=>p[0]>R)||tr.every(p=>p[1]<T)||tr.every(p=>p[1]>B))continue;
-  let snow=q===3;
-  path(c,tr,'#63623537',43);path(c,tr,snow?'#aaa99b':'#9273478c',31);path(c,tr,snow?'#d2cebc':'#ceb48cb9',25);
-  for(let k=1;k<tr.length;k++){
-   let [a,b]=tr[k-1],[A,D]=tr[k],r=rng(214+j*157+k);
-   if(Math.max(a,A)<L||Math.min(a,A)>R||Math.max(b,D)<T||Math.min(b,D)>B)continue;
-   let len=Math.hypot(A-a,D-b),nx=(D-b)/len,ny=(a-A)/len;
-   for(let v of [-8,8])line(c,a+v*nx,b+v*ny,A+v*nx,D+v*ny,'#67472525',2);
-   for(let m=0;m<len;m+=.77){
-    let t=r(),p=r()*36-18;oval(c,a+(A-a)*t+p*nx,b+(D-b)*t+p*ny,1+2*r(),.6+r(),r()>.4?'#efd5a14a':'#55442d43')
-   }
-  }
- }
- if(Math.abs(river(y+TH/2)-x-TW/2)<TW/2+376){
-  let bank=[];
-  for(let m=T-5;m<B+10;m+=5)bank.push([river(m)+Math.sin(m*11)*1.5,m]);
-  for(let [width,col] of [[150,'#34553144'],[137,'#726c49'],[128,'#c4b58b'],[119,'#70a4a2'],[105,'#49797a'],[86,'#34656a'],[53,'#284c58']])path(c,bank,col,width);
-  for(let p=T;p<B;p++){
-   let r=rng(Math.imul(p,11117373));
-   for(let k=0;k<2;k++)oval(c,river(p)+(r()<.5?-1:1)*(56+r()*19),p,1+r()*4,1+r()*2,r()<.5?'#382e2585':'#cbc092a0');
-   for(let k=0;k<4;k++){
-    let dx=(r()-.5)*116,u=river(p)+dx;
-    line(c,u,p,u+1+r()*9,p-1,Math.abs(dx)>49?'#e1eec481':r()<.6?'#a2e4d52b':'#13485836',.6+r()*1.7)
-   }
-  }
-  for(let p of ford){
-   let u=river(p);if(p<T||p>B)continue;
-   if(fields.length)c.drawImage(fields[0],u-94,p-22,188,78);
-   else for(let m=-90;m<=90;m+=6){c.fillStyle=m%12?'#966943':'#bb915e';c.fillRect(u+m,p-24,6,48)}
-  }
- }
- return tile
-}
-function paintGround(c){
- let hw=sx/(2*zoom),hh=sy/(2*zoom);
- for(let y=Math.floor((cam.y-hh)/TH);y<=(cam.y+hh)/TH;y++)for(let x=Math.floor((cam.x-hw)/TW);x<=(cam.x+hw)/TW;x++){
-  let key=y*64+x,tile=tileCache.get(key);
-  if(!tile)tile=paintPatch(x,y,terrain);
-  tileCache.delete(key);tileCache.set(key,tile);
-  if(tileCache.size>54)tileCache.delete(tileCache.keys().next().value);
-  c.drawImage(tile,x*TW-2,y*TH-2)
- }
-}
-function drawFeature(c,o){
- if(o.rail){line(c,o.x-5,o.y-6,o.x+5,o.y-6,'#54381e',3);line(c,o.x,o.y,o.x,o.y-9,'#896241',2);return}
- let pic=riders[o.pic];if(pic)cut(c,pic,o.x,o.y,o.s,.87);
- else if(o.post)model(c,3,o.x,o.y,170);
- if(o.post){
-  let owned=s.hero?.visited.includes(o.id);
-  c.fillStyle='#16261fec';c.fillRect(o.x-72,o.y-o.s-22,144,23);
-  c.font='bold 14px Georgia';c.textAlign='center';c.fillStyle=owned?'#d6edb7':'#ffe098';c.fillText((owned?'✓ ':'')+o.name,o.x,o.y-o.s-6)
- }
 }

@@ -16,8 +16,8 @@ function endWalk(){
 }
 function startWalk(){
  if(!s.hero||s.realm?.finished||s.over||s.battle&&s.victory)return;
- openPanel('');exploring=true;speed=1;paused=false;keys={};cursor=null;lastHint='';
- center(s.hero,2.62);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
+ unpin3();openPanel('');exploring=true;speed=1;paused=false;keys={};cursor=null;lastHint='';
+ center(s.hero,4.3);el('travel').hidden=false;el('trail').classList.add('active');el('trail').textContent='Strategy  ·  F';
  el('time').querySelector('.pause').title='Pause / resume (P)';
  refresh(true);walkHint()
 }
@@ -37,12 +37,13 @@ function walkHint(){
  if(el('place').textContent!==place)el('place').textContent=place;
  let mount=h.mounted?'Q  Dismount':'Q  Mount';
  if(el('mount').textContent!==mount)el('mount').textContent=mount;
+ const armor='Y · '+heraldry[h.style||0];if(el('armor').textContent!==armor)el('armor').textContent=armor;
 }
 function walkFrame(dt,x,y){
  let h=s.hero;
  if(!paused){
   travelTime+=dt;
-  let env={sites:s.sites,weather:s.weather,near:allTerrain,roads:segments};
+  let env={sites:s.sites,weather:s.weather,near:allTerrain,roads:segments,forts:s.forts,paths:paths3};
   while(travelTime>=PHYSICS_DT){
    if(heroAct){actionTick(PHYSICS_DT);travelTime-=PHYSICS_DT;continue}
    let event=travelTick(h,{x,y,fast:keys.shift},env);
@@ -53,31 +54,32 @@ function walkFrame(dt,x,y){
  }
  if(exploring){
   let k=1-Math.exp(-dt*9);
-  cam.x+=(h.x+.16*h.vx-cam.x)*k;cam.y+=(h.y-12+.16*h.vy-cam.y)*k;confine();walkHint()
+  cam.x+=(h.x+.16*h.vx-cam.x)*k;cam.y+=(h.y-12*view3.cos+.16*h.vy-cam.y)*k;confine();walkHint()
  }
 }
-function mapX(x){return (x+W)/(3*W)}
-function mapY(y){return (y+H)/(3*H)}
+function mapX(x){return (x-borderland.left)/borderland.width}
+function mapY(y){return (y-borderland.top)/borderland.height}
 function mapPoint(e,c){
- let r=c.getBoundingClientRect();return {x:3*W*(e.clientX-r.left)/r.width-W,y:3*H*(e.clientY-r.top)/r.height-H}
+ let r=c.getBoundingClientRect();return {
+  x:borderland.left+borderland.width*(e.clientX-r.left)/r.width,
+  y:borderland.top+borderland.height*(e.clientY-r.top)/r.height
+ }
 }
 function survey(){
- const c=miniBase.getContext('2d');c.save();c.scale(720/(3*W),462/(3*H));c.translate(W,H);
- for(let k=0;k<9;k++){
-  let x=(k%3-1)*W,y=(Math.floor(k/3)-1)*H;
-  c.drawImage(ground,x,y);c.fillStyle=['#253c4775','#f4e1b349','#835e3447','#1339225c','#b8a35e26','#d4af5c36','#49312148','#315d6125','#83573353'][k];c.fillRect(x,y,W,H)
+ const c=miniBase.getContext('2d');c.clearRect(0,0,720,462);
+ c.drawImage(earth3||ground,0,0,720,462);
+ c.fillStyle='#1b422b77';
+ for(let o of grove)c.fillRect(mapX(o.x)*720,mapY(o.y)*462,1.4,1.4);
+ c.strokeStyle='#dad1ab55';c.lineWidth=.6;
+ for(let i=1;i<5;i++){
+  line(c,144*i,0,144*i,462,'#ded7b861',.65);
+  line(c,0,462*i/5,720,462*i/5,'#ded7b861',.65)
  }
- c.fillStyle='#1b422b77';for(let o of grove)c.fillRect(o.x-10,o.y-12,28,24);
- for(let o of features)if(o.pic===12)oval(c,o.x,o.y,66,36,'#716657bd');
- for(let tr of roads){path(c,tr,'#58351f76',40);path(c,tr,'#e0b872',20)}
- let water=[];for(let y=-H;y<=2*H;y+=8)water.push([river(y),y]);
- path(c,water,'#3d6e72',139);path(c,water,'#719da5',73);
- for(let y of ford)line(c,river(y)-106,y,river(y)+106,y,'#f8da99',48);
- c.restore();miniQ=terrain
+ miniQ=landRevision
 }
 function cartography(target,large=false){
  let c=target.getContext('2d'),w=target.width,h=target.height;
- if(miniQ!==terrain)survey();
+ if(miniQ!==landRevision)survey();
  c.drawImage(miniBase,0,0,w,h);
  let x=o=>w*mapX(o.x),y=o=>h*mapY(o.y),u=large?2:1;
  for(let o of s.sites){c.fillStyle='#ffe4a4';c.fillRect(x(o)-u,y(o)-u,2*u,2*u)}
@@ -86,7 +88,7 @@ function cartography(target,large=false){
  if(large){
   c.textAlign='center';c.fillStyle='#f5e8bdab';c.font='bold 14px Georgia';
   c.shadowBlur=4;c.shadowColor='#121913';
-  for(let j=0;j<9;j++)c.fillText(districts[j].toUpperCase(),(j%3+.5)*w/3,(Math.floor(j/3)+.16)*h/3);
+  for(let d of districtBounds)c.fillText(districts[d.id].toUpperCase(),w*mapX((d.left+d.right)/2),h*mapY(d.top+160));
   c.shadowBlur=0
  }
  for(let o of farPosts){
@@ -94,13 +96,23 @@ function cartography(target,large=false){
   let k=(here?5:3)*u;
   if(large||here){oval(c,X,Y,k+1.5,k+1.5,'#352b1b')}
   path(c,[[X-k,Y],[X,Y-k],[X+k,Y],[X,Y+k]],seen?'#a2f1c1':here?'#ffe36b':'#f3d9a2');
-  if(large){
-   c.font='bold 14px Georgia';let a=c.measureText(o.name).width+14,b=clamp(X,a/2+3,w-a/2-3);
+  if(large&&o.id===s.hero.target){
+   c.font='bold 13px Georgia';let a=c.measureText(o.name).width+14,b=clamp(X,a/2+3,w-a/2-3);
    c.fillStyle='#1b281ded';c.fillRect(b-a/2,Y+11,a,22);c.fillStyle=here?'#ffe370':seen?'#a4f0c3':'#fff0cc';c.fillText(o.name,b,Y+27)
   }
  }
+ for(let p of raidCamps(s)){
+  let X=x(p),Y=y(p),k=large?5:2;
+  oval(c,X,Y,k+1,k+1,'#231a12');oval(c,X,Y,k-.4,k-.4,p.state==='captured'?'#91e4b6':p.state==='siege'?'#ffdd76':'#db6a4b');
+  if(large&&p.id===raidTarget){c.fillStyle='#fff0bd';c.font='bold 12px Georgia';c.fillText(p.name,X,Y+16)}
+ }
  c.strokeStyle='#fff1b7';c.lineWidth=1.3;
- c.strokeRect(w*mapX(cam.x-sx/zoom/2),h*mapY(cam.y-sy/zoom/2),sx/zoom*w/(3*W),sy/zoom*h/(3*H));
+ c.beginPath();
+ for(let xy of [[0,0],[sx,0],[sx,sy],[0,sy]]){
+  let point=unproject(...xy);c.lineTo(x(point),y(point))
+ }
+ c.closePath();c.stroke();
+ for(let f of s.forts||[])oval(c,x(f),y(f),u,u,'#ffecac');
  let me=s.hero;
  oval(c,x(me),y(me),4*u,4*u,'#102834');oval(c,x(me),y(me),2.6*u,2.6*u,'#94f7ff');
  if(large){c.font='bold 14px Georgia';c.fillStyle='#132d26';c.fillRect(x(keep)-38,y(keep)-35,76,20);c.fillStyle='#fff5c9';c.fillText('High hall',x(keep),y(keep)-20)}
@@ -109,10 +121,11 @@ function drawMini(){cartography(el('mini'))}
 function openSurvey(){
  const h=s.hero;
  let o=farPosts[h.target];
- return '<button class="close" data-cmd="resume" title="Close map">×</button><small>9 districts &nbsp; · &nbsp; '+h.visited.length+' / 12 waystations claimed</small><h2>Roads of Thornmere</h2><canvas id="chart" width="900" height="574"></canvas><p>Choose a diamond to track a waystation. Click open ground to move the camera. You are the blue dot.</p><div class="routeFoot">'+btn(o?'Travel toward '+o.name:'Explore on foot','goWalk',true)+btn('High hall','goHall')+btn('Close · Tab','resume')+'</div>'
+ return '<button class="close" data-cmd="resume" title="Close map">×</button><small>25 districts · 40 outposts &nbsp; · &nbsp; '+h.visited.length+' / 12 waystations claimed</small><h2>Roads of Thornmere</h2><canvas id="chart" width="900" height="574"></canvas><p>Select a red camp to plan a raid, or a gold diamond to track a waystation. Click open land to move the camera.</p><div class="routeFoot">'+btn(o?'Travel toward '+o.name:'Explore on foot','goWalk',true)+btn('High hall','goHall')+btn('Close · Tab','resume')+'</div>'
 }
 function surveyClick(e){
- let point=mapPoint(e,el('chart')),o=farPosts.find(a=>Math.abs(a.x-point.x)<440&&point.y-a.y<355&&point.y-a.y>-135);
+ let point=mapPoint(e,el('chart')),c=campAt(s,point.x,point.y,135),o=farPosts.find(a=>dist(point,a)<152);
+ if(c){openModal('');issue('raidFocus:'+c.id);return}
  if(o){s.hero.target=o.id;openModal('survey')}
  else{openModal('');endWalk();openPanel('');center(point,.91)}
 }

@@ -1,7 +1,7 @@
 "use strict";
 // All coordinates are valley units. No frame-rate-dependent production or combat.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const W=3040,H=1940,keep={x:1450,y:914},ford=[430,963,1490,-545,-1350,-1690,2140,2730,3480],river=y=>1980+95*Math.sin(y/139)-.19*(y-940),
+const W=3040,H=1940,keep={x:1450,y:914},ford=[430,963,1490,-545,-1350,-1690,2140,2730,3480,-3250,-2550,4400,5320],river=y=>1980+95*Math.sin(y/139)-.19*(y-940),
  wet=(x,y)=>Math.abs(x-river(y))<59, bridge=y=>ford.some(v=>Math.abs(v-y)<29);
 const seasons=['Spring','Summer','Autumn','Winter'], difficulties=['Peaceful','Steward','Iron oath'];
 const resources={wood:'Timber',stone:'Stone',grain:'Grain',food:'Food',iron:'Iron',gear:'Arms',gold:'Crowns'};
@@ -21,8 +21,15 @@ const plans={
  hall:['High hall',0,0,{},'The seat of rule. Protect it from raiders.']
 };
 const rocks=[{x:1590,y:461},{x:725,y:1250},{x:2600,y:790}],woods=[{x:880,y:675},{x:1370,y:1440},{x:695,y:1100},{x:1740,y:630},{x:2470,y:1330},{x:1460,y:385}];
-// Keep old save coordinates. The original 3040 x 1940 valley is the middle ninth.
-const borderland={left:-W,top:-H,right:2*W,bottom:2*H,width:3*W,height:3*H};
+// Preserve all original 3x3 region IDs and world coordinates as the frontier expands.
+const borderland={left:-2*W,top:-2*H,right:3*W,bottom:3*H,width:5*W,height:5*H};
+const districtCells=[[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[-1,1],[0,1],[1,1],
+ [-2,-2],[-1,-2],[0,-2],[1,-2],[2,-2],[2,-1],[2,0],[2,1],[2,2],[1,2],[0,2],[-1,2],[-2,2],[-2,1],[-2,0],[-2,-1]];
+const districtBounds=districtCells.map(([x,y],id)=>({id,left:x*W,top:y*H,right:(x+1)*W,bottom:(y+1)*H}));
+function regionId(x,y){
+ const i=clamp(Math.floor(x/W),-2,2),j=clamp(Math.floor(y/H),-2,2);
+ return districtCells.findIndex(([a,b])=>a===i&&b===j)
+}
 const farPosts=[
  ['Tollgate Camp',358,1040,9,'The wool merchants offer a purse for reopening the west road.',{gold:55}],
  ['Elkwood Lodge',-1210,420,11,'The foresters lay in seasoned oak for the town.',{wood:64}],
@@ -90,19 +97,22 @@ function assign(s){
  for(let b of s.sites)if(!b.build){const need=plans[b.k][2];b.staff=(b.open&&need<=a)?need:0;a-=b.staff}
 }
 function blocked(s,k,x,y){
- if(x<-W+90||x>2*W-90||y<-H+95||y>2*H-80)return 'Outside the fief';
+ if(x<borderland.left+90||x>borderland.right-90||y<borderland.top+95||y>borderland.bottom-80)return 'Outside the fief';
  if(Math.abs(x-river(y))<116)return 'Keep the riverbank clear';
  if(rocks.some(p=>dist(p,{x,y})<62))return 'Place beside the outcrop';
  if(s.sites.some(p=>Math.hypot(p.x-x,(p.y-y)*1.3)<(p.k==='hall'?140:108)))return 'Another plot is too close';
  if(farPosts.some(p=>dist(p,{x,y})<124))return 'Keep the waystation open';
+ const camps=s.camps||[];
+ if(camps.some(p=>dist(p,{x,y})<(p.state==='captured'?105:210)))return 'Keep the encampment clear';
+ if(s.forts?.some(f=>wallGap({x,y},f)<46))return 'Keep fortifications clear';
  if(s.hero&&dist(s.hero,{x,y})<77)return 'Move your lord off this plot';
- if(!s.sites.some(p=>!p.build&&dist(p,{x,y})<445)&&!farPosts.some(p=>s.hero?.visited.includes(p.id)&&dist(p,{x,y})<445))return 'Build near town or a claimed waystation';
+ if(!s.sites.some(p=>!p.build&&dist(p,{x,y})<445)&&!farPosts.some(p=>s.hero?.visited.includes(p.id)&&dist(p,{x,y})<445)&&!camps.some(p=>p.state==='captured'&&dist(p,{x,y})<520))return 'Build near a settlement, claimed camp or waystation';
  if(!can(s,plans[k][3]))return 'Need '+costs(plans[k][3]);
  if(spare(s)<1)return 'Free a worker in the ledger';return ''
 }
 function build(s,k,x,y){
  let why=blocked(s,k,x,y);if(why)return why;
- change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:5.5);s.sites.push(b);assign(s);return ''
+ change(s,plans[k][3],-1);let b=site(s,k,x,y,k==='home'?3.2:5.5);s.sites.push(b);if(s.remains)s.remains=s.remains.filter(o=>dist(o,b)>75);assign(s);return ''
 }
 function upgrade(s,b){
  if(b.lv>1||b.k==='hall'||b.build||b.breaking)return 'Already at its limit';
@@ -144,6 +154,7 @@ function daily(s){
   if(biome===3)gain.iron+=2*active(s,'pit');
   if(q!==3)gain.grain+=(biome===0?2:biome===3?-1:0)*active(s,'farm')
  }
+ if(s.camps)campDaily(s);
  change(s,gain);
  let grain=Math.min(active(s,'mill')*6,v.grain,Math.floor((cap(s)-v.food)/2));
  if(grain>0){v.grain-=grain;change(s,{food:grain*2})}
@@ -187,23 +198,175 @@ function muster(s,type){
  const c={gear:15,gold:25,food:8};if(!can(s,c))return 'Need '+costs(c);if(spare(s)<3)return 'Free 3 workers';
  change(s,c,-1);s.army.push(company(s,type,1500+rand(s)*230,945+rand(s)*160,15,false));assign(s);log(s,type+' mustered at the hall.');return ''
 }
+// The Bell Siege. All placements, raids, fuses and repairs live in the save.
+const works={
+ wall:{name:'Oak palisade',hp:132,price:{wood:5},time:2.4,desc:'A 64-pace barricade. Drag to link sections.'},
+ gate:{name:'Guard gate',hp:190,price:{wood:8,stone:4},time:3.3,desc:'Click once built to open or bar the road.'},
+ bell:{name:'Lure bell',hp:90,price:{wood:9,iron:2},time:3.8,desc:'Ring to draw nearby bands for 12 seconds. Recharges in 30.'},
+ keg:{name:'Powder cask',hp:15,price:{wood:3,gold:5},time:1.4,desc:'Click to light. Catches fire near raiders or another blast.'}
+};
+function defence(s){return s.forts||(s.forts=[])}
+function wallSize(f){
+ const wide=f.kind==='wall'||f.kind==='gate';
+ return wide?(f.cross?[6,32]:[32,6]):f.kind==='bell'?[10,10]:[6,6]
+}
+function wallGap(p,f){
+ let [w,h]=wallSize(f);
+ return Math.hypot(Math.max(0,Math.abs(p.x-f.x)-w),Math.max(0,Math.abs(p.y-f.y)-h))
+}
+function fortLine(kind,a,b,cross=false){
+ if(kind!=='wall')return [{x:a.x,y:a.y,kind,cross}];
+ const dx=b.x-a.x,dy=b.y-a.y;
+ if(Math.hypot(dx,dy)>14)cross=Math.abs(dy)>Math.abs(dx);
+ const v=cross?dy:dx;
+ return Array.from({length:Math.min(12,1+Math.floor(Math.abs(v)/64))},(_,i)=>({
+  kind,cross,x:a.x+(cross?0:64*i*Math.sign(v)),y:a.y+(cross?64*i*Math.sign(v):0)
+ }))
+}
+function quoteWorks(s,parts){
+ const placed=s.forts||[];
+ if(!parts.length||parts.length>12||placed.length+parts.length>160)return 'Limit of 160 defences';
+ let price={};const pending=[];
+ for(let f of parts){
+  const {x,y,kind}=f;
+  if(!Object.prototype.hasOwnProperty.call(works,kind)||!Number.isFinite(x)||!Number.isFinite(y)||x<borderland.left+40||x>borderland.right-40||y<borderland.top+40||y>borderland.bottom-40)return 'Outside the valley';
+  let [w,h]=wallSize(f);
+  if(Math.abs(x-river(y))<64+w+h*.45)return 'Keep the river crossing clear';
+  if(s.sites.some(b=>wallGap(b,f)<(b.k==='hall'?67:37))||rocks.some(b=>wallGap(b,f)<38)||farPosts.some(b=>wallGap(b,f)<40)||(s.camps||[]).some(b=>wallGap(b,f)<(b.state==='captured'?64:140)))return 'A structure or outcrop blocks this spot';
+  if(!s.sites.some(b=>!b.build&&dist(b,f)<520)&&!farPosts.some(b=>s.hero?.visited.includes(b.id)&&dist(f,b)<440)&&!(s.camps||[]).some(b=>b.state==='captured'&&dist(f,b)<520))return 'Stay near a settlement';
+  if(s.hero&&wallGap(s.hero,f)<11||s.foes.some(u=>wallGap(u,f)<39))return 'Leave space around people';
+  const overlaps=o=>{const [a,b]=wallSize(o);return Math.abs(x-o.x)<a+w-1&&Math.abs(y-o.y)<b+h-1};
+  if(placed.some(overlaps)||pending.some(overlaps))return 'Defences overlap';
+  pending.push(f);
+  for(let [k,v] of Object.entries(works[kind].price))price[k]=(price[k]||0)+v
+ }
+ return can(s,price)?'':'Need '+costs(price)
+}
+function erect(s,parts){
+ let why=quoteWorks(s,parts);if(why)return why;
+ defence(s);
+ for(let p of parts){
+  const def=works[p.kind];change(s,def.price,-1);
+  s.forts.push({kind:p.kind,x:p.x,y:p.y,cross:!!p.cross,id:++s.serial,hp:def.hp,build:def.time,open:false,ring:0,cool:0,fuse:0})
+ }
+ return ''
+}
+function operate(s,f,action){
+ if(!s.forts?.includes(f)||f.build)return 'Finish construction first';
+ if(f.fuse)return 'Fuse already lit';
+ if(action==='repair'){
+  if(f.hp===works[f.kind].hp)return 'Already sound';
+  if(s.inv.wood<3)return 'Need 3 timber';
+  s.inv.wood-=3;f.hp=works[f.kind].hp;return ''
+ }
+ if(action==='salvage'){
+  s.forts.splice(s.forts.indexOf(f),1);change(s,{wood:Math.floor(works[f.kind].price.wood/2)});return ''
+ }
+ if(f.kind==='gate')f.open=!f.open;
+ if(f.kind==='bell'){
+  if(f.cool>0)return 'Bell resting · '+Math.ceil(f.cool)+' seconds';
+  for(let o of s.forts)o.ring=0;
+  f.ring=12;f.cool=30;
+  for(let a of s.foes)if(!a.sentry&&dist(a,f)<680)a.decoy=f.id
+ }
+ if(f.kind==='keg')f.fuse=1;
+ return ''
+}
+function siegeStep(s,dt,hit,fx){
+ if(!s.forts?.length)return;
+ const event=(f,k)=>fx({...f,event:k},null,0);
+ let blasted=false;
+ for(let f of s.forts){
+  if(f.hp<=0)continue;
+  if(f.build){
+   const old=f.build;f.build=Math.max(0,f.build-dt);
+   if(Math.floor(old*2)!==Math.floor(f.build*2))event(f,'hammer');
+   continue
+  }
+  f.cool=Math.max(0,f.cool-dt);f.ring=Math.max(0,f.ring-dt);
+  if(f.ring>0){
+   for(let a of s.foes)if(!a.sentry&&dist(a,f)<680)a.decoy=f.id;
+   if(Math.floor(f.ring/4)!==Math.floor((f.ring+dt)/4))event(f,'peal')
+  }
+  if(f.kind!=='keg')continue;
+  if(!f.fuse&&s.foes.some(a=>a.n&&dist(a,f)<50))f.fuse=.72;
+  if(!f.fuse||(f.fuse-=dt)>0)continue;
+  blasted=true;f.hp=0;event(f,'blast');
+  if(!s.scars)s.scars=[];
+  s.scars.push({x:f.x,y:f.y});if(s.scars.length>80)s.scars.shift();
+  for(let u of [...s.army,...s.foes]){
+   let d=dist(u,f);if(!u.n||d>=128)continue;
+   let power=1-d/128;
+   hit(f,u,Math.ceil(power*(u.red?168:65)));
+   let dir=Math.atan2(u.y-f.y,u.x-f.x);
+   u.impulse={x:Math.cos(dir)*power*225,y:Math.sin(dir)*power*225}
+  }
+  for(let o of s.forts)if(o!==f&&o.hp>0){
+   const gap=wallGap(f,o);if(gap>=110)continue;
+   if(o.kind==='keg'){o.build=0;o.fuse=Math.min(o.fuse||1,.235)}
+   else{o.hp-=Math.ceil(96*(1-gap/110));if(o.hp<=0)event(o,'break')}
+  }
+ }
+ if(blasted)s.forts=s.forts.filter(f=>f.hp>0)
+}
+function siegeOrder(s,a,dt,fx){
+ let obstacle=null,d=Infinity,decoy=null;
+ for(let f of s.forts){
+  if(f.build||f.hp<=0||f.open||f.kind==='keg')continue;
+  if(a.decoy===f.id&&f.ring>0)decoy=f;
+  let gap=wallGap(a,f);
+  if(gap<d&&gap<30){obstacle=f;d=gap}
+ }
+ if(obstacle&&a.cool<=0){
+  obstacle.hp-=6+Math.ceil(a.n*.76);a.cool=1.21;a.angle=Math.atan2(obstacle.y-a.y,obstacle.x-a.x);
+  fx(a,obstacle,0);
+  if(obstacle.hp<=0){
+   fx({...obstacle,event:'break'},null,0);s.forts.splice(s.forts.indexOf(obstacle),1)
+  }
+ }
+ return {obstacle,decoy}
+}
+const bearings=['North','East','South','West'];
+function fronts(s){
+ // Separate stream keeps raid planning independent of weather and damage.
+ let x=(s.warSeed??(s.seed^0x51ac))>>>0;
+ const next=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296};
+ let list=[0,1,2,3];
+ for(let j=3;j>0;j--){let k=Math.floor(next()*(j+1));[list[j],list[k]]=[list[k],list[j]]}
+ if(list[0]===s.lastFront)list.push(list.shift());
+ s.warSeed=x;s.lastFront=list[0];return list
+}
+function placeRaid(s,units){
+ let order=fronts(s),count=Math.min(units.length,s.battle?3:1+Number(units.length>=3)+Number(units.length>=6));
+ const sizes=order.map((_,i)=>i<count?Math.ceil((units.length-i)/count):0);
+ units.forEach((a,i)=>{
+  let group=i%count,side=order[group],ang=(side-1)*Math.PI*.5;
+  let j=Math.floor(i/count),offset=(j-(sizes[group]-1)/2)*93;
+  const radius=(s.battle?[590,965,580,720]:[880,1120,880,1090])[side]+(a.type==='Bows'?87:0)+((s.warSeed>>>(i*3))%61);
+  a.x=keep.x+Math.cos(ang)*radius-Math.sin(ang)*offset;
+  a.y=keep.y+Math.sin(ang)*radius+Math.cos(ang)*offset;
+  a.angle=ang>0?ang-Math.PI:ang+Math.PI;a.front=side
+ });
+ s.fronts=order.slice(0,count);
+ return s.fronts.map(n=>bearings[n]).join(' · ')
+}
 function raid(s){
- s.raid++;
+ s.raid++;const before=s.foes.length;
  if(s.realm){
   const r=s.realm,p=province(r.i),hard=s.level===2,kind=p.enemy;
   let n=1+Math.min(4,Math.floor((s.raid-1)/4))+Number(hard)+Math.floor(p.march/12);
   for(let j=0;j<n;j++){
-   let route=[1,0,j%2?2:0,2][kind],bow=kind===1?j%2===0:j%4===3;
+   let bow=kind===1?j%2===0:j%4===3;
    let strength=11+Math.min(7,r.seals)+(hard?4:0)+(kind===3?2:0)+Math.floor(p.march/6);
-   let unit=company(s,bow?'Bows':'Axes',2620+j%2*90,ford[route]+((j%3)-1)*54,strength,true);
+   let unit=company(s,bow?'Bows':'Axes',0,0,strength,true);
    if(kind===0)unit.shape='Square';
    s.foes.push(unit)
   }
-  log(s,p.rival+' · '+n+' banners reported. '+rivals[kind][1]);return
+  log(s,p.rival+' · '+placeRaid(s,s.foes.slice(before))+' · '+n+' banners');return
  }
  const count=Math.min(8,1+Math.floor(s.raid*.72)+(s.level===2?1:0));
- for(let j=0;j<count;j++)s.foes.push(company(s,j%3===2?'Bows':'Axes',2580+j%2*110,910+(j%5-2)*76,Math.min(32,12+s.raid*2+(s.level===2?3:0)),true));
- log(s,'Raid '+s.raid+' · '+count+' banners march from the east.')
+ for(let j=0;j<count;j++)s.foes.push(company(s,j%3===2?'Bows':'Axes',0,0,Math.min(32,12+s.raid*2+(s.level===2?3:0)),true));
+ log(s,'Raid '+s.raid+' · '+placeRaid(s,s.foes.slice(before)))
 }
 function walk(a,b,step){
  let tgt=b;const east=a.x>river(a.y),other=b.x>river(b.y);
@@ -221,37 +384,71 @@ function dismantle(s,b){
  if(!s.sites.includes(b)||b.k==='hall'||b.build||b.breaking)return false;
  b.breaking=2.4;return true
 }
+function ruinGround(s,b){
+ if(!s.remains)s.remains=[];
+ s.remains.push({x:b.x,y:b.y,born:s.clock});if(s.remains.length>60)s.remains.shift()
+}
 function salvage(s,b){
+ ruinGround(s,b);
  s.sites.splice(s.sites.indexOf(b),1);assign(s);
  const recovered=Math.floor(plans[b.k][3].wood/2);
  for(const k of Object.keys(resources))change(s,{[k]:k==='wood'?recovered:0});
  log(s,plans[b.k][0]+' dismantled · '+recovered+' timber')
 }
 function combat(s,dt,fx){
- let prior=s.foes.length;const hit=(a,b,damage)=>{
+ let prior=s.camps?s.foes.filter(a=>a.campRaid===undefined).length:s.foes.length;const hit=(a,b,damage)=>{
  b.hp+=damage;b.flash=.21;b.grit=Math.max(0,b.grit-damage*.21);
  let n=Math.min(b.n,Math.floor(b.hp/12));b.n-=n;b.hp-=n*12;
  if(!b.red)s.loss+=n;
- if(!b.n&&b.red&&s.caches&&!s.battle){
+ if(!b.n&&b.red&&s.caches&&!s.battle&&b.campRaid===undefined){
   s.caches.push({x:b.x,y:b.y,spoils:true});
   if(s.caches.length>40)s.caches.shift()
  }
  fx(a,b,n);
  };
+ if(s.forts?.length)siegeStep(s,dt,hit,fx);
  if(s.swordTarget){
   let victim=s.foes.find(o=>o.id===s.swordTarget);
   if(victim&&s.hero&&dist(s.hero,victim)<=74)hit(s.hero,victim,13);
   delete s.swordTarget
  }
  function target(a,list,r){let best;for(let o of list){let d=dist(a,o);if(d<r&&o.n>0){best=o;r=d}}return best}
+ // The hall provides a last line of defence, strengthened by staffed towers.
+ if(s.foes.length){
+  let guard=s.sites[0];guard.shot-=dt;
+  const attackers=target(keep,s.foes,267);
+  if(attackers&&guard.shot<=0){
+   const towers=active(s,'tower');
+   hit(guard,attackers,s.battle?33:9+Math.min(112,towers*8));
+   guard.shot=1.42
+  }
+ }
  for(let b of s.sites)if(b.k==='tower'&&!b.build&&b.open&&b.staff){
  b.shot-=dt;let e=target(b,s.foes,285);if(e&&b.shot<=0){hit(b,e,(19+2*(s.realm?.ranks[2]||0))*b.lv);b.shot=1.6}}
  for(let a of [...s.army,...s.foes]){
  if(!a.n)continue;
  a.cool-=dt;a.flash=Math.max(0,a.flash-dt);
  let ranged=a.type==='Bows',range=ranged?(s.weather==='Mist'?164:248):76,op=a.red?s.army:s.foes;
+ if(a.impulse){
+  let v=a.impulse,nx=a.x+v.x*dt,ny=a.y+v.y*dt;
+  if(!wet(nx,ny)||bridge(ny)){a.x=clamp(nx,borderland.left+15,borderland.right-15);a.y=clamp(ny,borderland.top+15,borderland.bottom-15)}
+  v.x*=.81;v.y*=.81;
+  if(Math.hypot(v.x,v.y)<5)delete a.impulse;
+  continue
+ }
+ const order=a.red&&s.forts?.length?siegeOrder(s,a,dt,fx):null;
+ if(order?.obstacle)continue;
+ if(order?.decoy){walk(a,order.decoy,dt*51);continue}
  let foe=target(a,op,a.red?365:a.stance==='Advance'?540:a.stance==='Hold'?range:250);
- if(a.grit<21&&!a.red){a.to=keep;a.grit=Math.min(100,a.grit+dt*8)}
+ // Encampment guards protect their own compound rather than marching to the hall.
+ if(a.campRaid!==undefined&&a.sentry&&foe&&dist(a.sentry,foe)>350)foe=null;
+ // The watch relays a breach to nearby idle campaign guards. March orders
+ // and Hold stances take precedence. Remote patrols keep their assignments.
+ if(!foe&&!a.red&&!s.battle&&a.stance==='Guard'&&!a.to&&dist(a,keep)<680)foe=target(keep,op,320);
+ if(a.grit<21&&!a.red){
+  if(a.raidCamp!==undefined)delete a.raidCamp;
+  a.to=keep;a.grit=Math.min(100,a.grit+dt*8)
+ }
  let move=a.to||(foe&&dist(a,foe)>range&&a.stance!=='Hold'?foe:null)||(!foe&&a.red?(a.sentry||keep):null);
  if(move&&dist(a,move)>6)walk(a,move,dt*(a.shape==='Square'?.75:1)*(ranged?36:41)*(s.weather==='Rain'||s.weather==='Snow'?.77:1));
  else if(a.to)a.to=null;
@@ -269,17 +466,18 @@ function combat(s,dt,fx){
   if(d>=68)continue;
   let v=Math.min(9*dt,(68-d)*.5),dx=d?(a.x-b.x)/d:1,dy=d?(a.y-b.y)/d:0;
   for(let [u,f] of [[a,1],[b,-1]]){
-   let x=clamp(u.x+f*v*dx,-W+15,2*W-15),y=clamp(u.y+f*v*dy,-H+25,2*H-15);
+   let x=clamp(u.x+f*v*dx,borderland.left+15,borderland.right-15),y=clamp(u.y+f*v*dy,borderland.top+25,borderland.bottom-15);
    if(!wet(x,y)||bridge(y)){u.x=x;u.y=y}
   }
  }
  s.army=s.army.filter(u=>u.n);s.foes=s.foes.filter(u=>u.n);
- if(s.battle&&prior&&!s.foes.length&&!s.over){s.victory=true;s.seen=false;s.awards.push('The eastern stand')}
- if(prior&&!s.foes.length){s.won++;change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
+ if(s.battle&&prior&&!s.foes.length&&!s.over){s.victory=true;s.seen=false;s.awards.push('The Bell Siege')}
+ if(prior&&!s.foes.some(a=>a.campRaid===undefined)){s.won++;change(s,{gold:40,gear:6});s.mood=Math.min(100,s.mood+6);log(s,'Ford secured · 40 crowns and 6 arms');check(s)}
 }
 function step(s,dt,fx=()=>{}){
  if(s.over||s.realm?.ready||s.battle&&s.victory)return;
  s.clock+=dt;s.time+=dt;
+ if(s.remains?.length&&s.clock-s.remains[0].born>120)s.remains.shift();
  for(let i=s.sites.length-1;i>=0;i--){
   const b=s.sites[i];
   if(b.breaking&&(b.breaking-=dt)<=1e-6)salvage(s,b)
@@ -287,8 +485,10 @@ function step(s,dt,fx=()=>{}){
  for(let b of s.sites)if(b.k==='mill'&&!b.build&&b.open&&b.staff)b.wind=((b.wind||0)+dt*(s.weather==='Rain'?.88:.49))%(2*Math.PI);
  for(let b of s.sites)if(b.build&&b.staff){b.build=Math.max(0,b.build-dt);if(!b.build){log(s,plans[b.k][0]+' completed.');assign(s);check(s)}}
  if(s.realm?.field)fieldStep(s,dt);
+ if(s.camps)campStep(s,dt,false,fx);
  const inBattle=s.foes.length>0;
  combat(s,dt,fx);
+ if(s.camps)campStep(s,dt,true,fx);
  if(s.realm&&inBattle&&!s.foes.length)assize(s);
  if(s.realm?.ready||s.over)return;
  if(s.time>=10-1e-9){s.time-=10;s.day++;daily(s)}
@@ -296,17 +496,20 @@ function step(s,dt,fx=()=>{}){
 if(typeof module!=='undefined')module.exports={newGame,step,build,assign,number,keep,muster,reply,cap,upgrade,trade,raid,check,walk,wet,bridge,spare,season,plans,blocked,workers,active,beds};
 
 // The short standalone scenario uses the same combat, command and supply rules.
-function pitchedBattle(){
+function pitchedBattle(seed=47312){
  let s=newGame(0);s.battle=true;s.pet=-1;s.army=[];s.pop=80;s.mood=84;s.inv.gear=45;
  for(let a of s.sites)if(a.k==='home')a.lv=2;
  for(let [x,y] of [[1220,650],[1460,1290],[1670,1190]])s.sites.push(site(s,'barracks',x,y,0));
+ s.inv.wood=110;s.inv.stone=88;s.inv.iron=16;s.inv.gold=145;
+ s.warSeed=seed>>>0;s.forts=[];s.scars=[];
  for(let i=0;i<8;i++){
-  const y=963+(i%4-1.5)*94;
-  let a=company(s,i<4?'Pikes':'Bows',i<4?1850:1690,y,16,false);
-  a.stance='Hold';s.army.push(a);
-  s.foes.push(company(s,i<5?'Axes':'Bows',i<4?2420:2580,y,18,true))
+  const flank=i%4,ang=(flank-1)*Math.PI*.5,r=i<4?255:124;
+  let a=company(s,i<4?'Pikes':'Bows',keep.x+r*Math.cos(ang),keep.y+r*Math.sin(ang),16,false);
+  a.angle=ang;a.stance=i<4?'Guard':'Hold';s.army.push(a);
+  s.foes.push(company(s,i<5?'Axes':'Bows',0,0,18,true))
  }
- s.raid=1;assign(s);log(s,'Eastern banners are coming. Hold the crossing with pikes and bows.');return s
+ const sides=placeRaid(s,s.foes);
+ s.raid=1;assign(s);log(s,'The Bell Siege · '+sides+'. Fortify before you start.');return s
 }
 if(typeof module!=='undefined')module.exports.pitchedBattle=pitchedBattle;
 
@@ -324,10 +527,10 @@ const lands=[
  ['Frost Heath','Winters cost three more timber a day. Fur traders pay six extra crowns.', '+6 crowns']
 ];
 const rivals=[
- ['House Harrow','Axes mass at the central bridge.','Their levy advances in deep squares.'],
- ['The Red Kites','Bowmen use the north road.','Bring the fight close to blunt their arrows.'],
- ['Salt Brothers','Companies split between north and south.','Cover the hall or hold two crossings.'],
- ['The Thorn Guard','Veteran troops strike from the south.','Each banner brings two extra soldiers.']
+ ['House Harrow','Their troops favor shielded advances.','Their levy advances in deep squares.'],
+ ['The Red Kites','Bowmen exploit exposed approaches.','Bring the fight close to blunt their arrows.'],
+ ['Salt Brothers','Companies attack from divided fronts.','Cover the hall or hold two crossings.'],
+ ['The Thorn Guard','Veteran companies look for openings.','Each banner brings two extra soldiers.']
 ];
 function province(i){
  let march=Math.floor(i/4), biome=(i*7+march*4)%lands.length,enemy=(i+Math.floor(i/5))%4;
@@ -515,7 +718,7 @@ function takeField(s){
 }
 function fieldStep(s,dt){
  let r=s.realm,f=r.field;
- if(s.day>=f.ends){s.foes=s.foes.filter(a=>!a.sentry);log(s,'Field order expired. Your troops can return.');r.field=null;return}
+ if(s.day>=f.ends){s.foes=s.foes.filter(a=>!a.sentry||a.campRaid!==undefined);log(s,'Field order expired. Your troops can return.');r.field=null;return}
  let patrol=s.army.filter(a=>a.n>0&&dist(a,f)<97);
  if(!patrol.length){f.hold=0;return}
  if(!f.ambush&&s.level>0){
@@ -533,3 +736,205 @@ function fieldStep(s,dt){
  log(s,title+' · '+costs(pay)+' · +35 renown')
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{takeField,availableField,fieldStep});
+
+if(typeof module!=='undefined')Object.assign(module.exports,{dismantle,quoteWorks,fortLine,erect,operate,works,wallGap,wallSize,fronts,placeRaid});
+
+// Offensive campaigns across the borderland. Unvisited camps are rumors until
+// a scout or company gets close. Only an issued raid order summons a garrison,
+// so the expanded world does not silently add forty armies to existing saves.
+const campNames=[
+ 'Gloam Hideout','Broken Yew','Ravine Keep','Pale Toll','Fells Refuge','Grey Watch',
+ 'Beacon Ravagers','Crow Tower','Wolf Hollow','The Black Cart','Hartwood Hold',
+ 'Fox Track','Rook’s Ford','Cutpurse Ridge','Salt Reavers','Wreckers’ Den','Gull Bastion',
+ 'Moor Refuge','Chapel Brigands','Willow Thieves','Drowned Stockade','Fenward Keep',
+ 'Stonebreak Cutthroats','Iron Crag',
+ 'Glacier Hold','Blackwing Redoubt','Wintergate','Iron Wolf Camp','Beacon Citadel',
+ 'Saltwind Watch','Blood Coast','Stormcliff Hold','Watch of Crows','Sable Rampart',
+ 'Fen King’s Court','Kingfeller Keep','Moonfen Fortress','Ashen Citadel','Westward Den','Raven Tor'
+];
+const campsPerRegion=[3,3,2,3,3,3,2,3,2],campTiers=[2,3,3,2,1,2,2,2,3];
+let campTemplateCache=null;
+function campRoadGap(p){
+ // Keep foundations away from the existing long-distance roads and fords.
+ let best=Infinity;
+ for(let tr of greatRoads)for(let j=1;j<tr.length;j++){
+  const [x,y]=tr[j-1],[X,Y]=tr[j],dx=X-x,dy=Y-y;
+  const t=clamp(((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
+  best=Math.min(best,Math.hypot(p.x-x-t*dx,p.y-y-t*dy))
+ }
+ return best
+}
+function campClear(p,chosen=[]){
+ return Math.abs(p.x-river(p.y))>250&&dist(p,keep)>585
+  &&!village.some(([,x,y])=>dist(p,{x,y})<230)
+  &&!farPosts.some(o=>dist(p,o)<230)&&!rocks.some(o=>dist(p,o)<200)
+  &&!fieldSites.some(([x,y])=>dist(p,{x,y})<230)
+  &&campRoadGap(p)>125&&!chosen.some(o=>dist(p,o)<520)
+}
+function campLocation(region,id,slot,chosen){
+ const b=districtBounds[region],R=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ let seed=(Math.imul(31337+id,283621)+4)>>>0;
+ const t=region>=9?[.22+R()*.56,.22+R()*.56]:[[.23,.25],[.76,.68],[.43,.78]][slot%3];
+ // In the settled shire leave an accessible first target on dry land.
+ for(let k=0;k<420;k++){
+  const dx=k===0?0:k<24?(R()-.5)*.32:R()-.5,dy=k===0?0:k<24?(R()-.5)*.32:R()-.5;
+  const p={x:Math.round(b.left+W*clamp((k<24?t[0]:.5)+dx,.09,.91)),y:Math.round(b.top+H*clamp((k<24?t[1]:.5)+dy,.11,.89))};
+  if(campClear(p,chosen))return p
+ }
+ // Even a densely crossed cell has ample space beyond the road clearances.
+ for(let y=b.top+250;y<b.bottom-250;y+=110)for(let x=b.left+250;x<b.right-250;x+=110){
+  const p={x,y};if(campClear(p,chosen))return p
+ }
+ throw Error('No safe ground for camp '+id)
+}
+function campDefinitions(){
+ if(campTemplateCache)return campTemplateCache;
+ let camps=[];
+ for(let region=0,id=0;region<districtBounds.length;region++){
+  const count=campsPerRegion[region]||1;
+  for(let slot=0;slot<count;slot++,id++){
+   let tier=region<9?clamp(campTiers[region]+(slot===2?1:0)-(slot===0&&region!==4?1:0),1,4):3+(region%3!==0?1:0);
+   const p=campLocation(region,id,slot,camps);
+   camps.push({id,region,name:campNames[id],...p,tier,
+    guards:[0,8,16,28,44][tier],
+    reward:{gold:[0,70,115,190,300][tier],gear:[0,8,13,20,30][tier],food:[0,22,32,45,60][tier],wood:8*tier},
+    income:{food:tier,gold:Math.ceil(tier/2)}})
+  }
+ }
+ return campTemplateCache=camps
+}
+function raidCamps(s){
+ if(s.battle)return [];
+ if(!s.camps){
+  s.camps=campDefinitions().map(o=>({...o,guards:o.guards+s.level*2,remaining:o.guards+s.level*2,scouted:false,state:'open',hold:0,
+   reward:{...o.reward},income:{...o.income}}));
+  // A migrated save may already contain a remote homestead. Shift that camp
+  // within its original region on first initialization and keep it there.
+  for(let c of s.camps)if(s.sites.some(b=>dist(c,b)<190)||(s.forts||[]).some(b=>dist(c,b)<135)){
+   const chosen=[...s.camps.filter(o=>o!==c),...s.sites,...(s.forts||[])];
+   try{const p=campLocation(c.region,c.id,c.id%3,chosen);c.x=p.x;c.y=p.y}catch(_){ /* Existing settlements retain precedence. */ }
+  }
+ }
+ return s.camps
+}
+function campAt(s,x,y,r=100){
+ let best=null;
+ for(let c of raidCamps(s)){const d=Math.hypot(c.x-x,c.y-y);if(d<r){r=d;best=c}}
+ return best
+}
+function campRaidStrength(s,c){
+ if(c.state==='captured')return 0;
+ return c.state==='siege'?s.foes.filter(u=>u.campRaid===c.id).reduce((a,b)=>a+b.n,0):c.remaining
+}
+function campRaidCost(s,c,u){
+ if(!c||!u)return {food:0};
+ return {food:u.raidCamp===c.id?0:clamp(3+Math.ceil(dist(c,u)/390)+Math.ceil(u.n/8),5,38)}
+}
+function campRaidStatus(s,c){
+ const troops=s.army.filter(u=>u.raidCamp===c.id);
+ if(c.state==='captured')return 'Claimed · '+costs(c.income)+' daily';
+ if(c.state==='siege'){
+  let n=campRaidStrength(s,c);
+  return n?n+' hostile defenders · '+troops.length+' companies committed':c.hold>0?'Securing the camp · '+Math.floor(c.hold*100/3)+'%':'Move a company into the camp'
+ }
+ if(c.state==='march'){
+  const secs=Math.ceil(Math.min(...troops.map(a=>dist(a,c)))/40);
+  return troops.length?troops.length+' marching · '+secs+'s minimum to arrival':'Awaiting an order'
+ }
+ return c.scouted?c.remaining+' defenders · ready to raid':'Reported hideout · unscouted'
+}
+function orderCampRaid(s,campId,unitId){
+ if(s.battle||s.over||s.realm?.ready||s.realm?.finished)return 'No offensive campaign available here.';
+ const c=raidCamps(s).find(b=>b.id===campId),a=s.army.find(u=>u.id===unitId);
+ if(!c||c.state==='captured')return 'That camp is already secure.';
+ if(!a||a.n<3)return 'Choose a friendly company with at least three soldiers.';
+ if(a.grit<25)return 'Company courage is too low. Withdraw and regroup.';
+ const pay=campRaidCost(s,c,a);
+ if(!can(s,pay))return 'Prepare supplies · '+costs(pay);
+ change(s,pay,-1);
+ a.raidCamp=c.id;a.to={x:c.x,y:c.y};a.stance='Advance';
+ if(c.state==='open')c.state='march';
+ log(s,a.type+' company dispatched to '+c.name+(pay.food?' · '+costs(pay):''));return ''
+}
+function recallCampRaid(s,unitId){
+ const a=s.army.find(u=>u.id===unitId);
+ if(!a||a.raidCamp===undefined)return 'No raid assignment to recall.';
+ const c=raidCamps(s)[a.raidCamp];
+ delete a.raidCamp;a.to={x:keep.x,y:keep.y};a.stance='Guard';
+ log(s,'Company withdrawing from '+c.name);return ''
+}
+function summonCamp(s,c){
+ const count=Math.min(c.remaining,c.tier===1?1:c.tier<4?2:3);
+ for(let i=0;i<count;i++){
+  const n=Math.floor(c.remaining/count)+Number(i<c.remaining%count);
+  const a=(c.id*.73+i*Math.PI*2/count),type=i===1||i===0&&c.id%5===0&&c.tier>1?'Bows':i===2?'Pikes':'Axes';
+  const x=c.x+Math.cos(a)*94,y=c.y+Math.sin(a)*79,u=company(s,type,x,y,n,true);
+  u.campRaid=c.id;u.sentry={x,y};u.stance='Guard';u.angle=a;
+  if(c.tier>=3&&type!=='Bows')u.shape='Square';
+  s.foes.push(u)
+ }
+ c.state='siege';c.scouted=true;c.hold=0;
+ log(s,c.name+' · '+c.remaining+' defenders rally to their camp.')
+}
+function releaseCamp(s,c){
+ c.remaining=campRaidStrength(s,c);
+ s.foes=s.foes.filter(a=>a.campRaid!==c.id);
+ c.state='open';c.hold=0;
+ log(s,'Raid on '+c.name+' ended. '+c.remaining+' defenders remain.')
+}
+function winCamp(s,c,troops,fx){
+ c.state='captured';c.scouted=true;c.remaining=0;c.hold=0;c.capturedDay=s.day;
+ change(s,c.reward);s.campWins=(s.campWins||0)+1;s.mood=Math.min(100,s.mood+2);
+ for(let a of troops){
+  delete a.raidCamp;a.grit=100;a.veteran=Math.min(3,(a.veteran||0)+1);
+  if(dist(a,c)<220){a.to=null;a.stance='Guard'}
+ }
+ if(s.realm){s.realm.score+=45*c.tier;treaty(s,2,3)}
+ for(const [n,title] of [[1,'Breaker of camps'],[8,'Rider of the borderlands'],[20,'Master of the marches'],[40,'Peace across the frontier']])if(s.campWins===n&&!s.awards.includes(title))s.awards.push(title);
+ log(s,c.name+' secured · '+costs(c.reward)+' · field supplies now arriving daily');
+ fx({...c,event:'crash'},null,0);assign(s);check(s)
+}
+// Combat movement runs continuously in the same simulation. The pre-pass
+// activates camps as the expedition approaches; the post-pass resolves capture
+// only if a living company actually occupies the site.
+function campStep(s,dt,post=false,fx=()=>{}){
+ if(s.battle||!s.camps)return;
+ const groups=new Map();
+ for(let a of s.army){
+  let c=s.camps[a.raidCamp];
+  if(!c)continue;
+  if(c.state==='captured'||a.to&&dist(a.to,c)>430){delete a.raidCamp;continue}
+  if(!groups.has(c.id))groups.set(c.id,[]);
+  groups.get(c.id).push(a)
+ }
+ const scouting=!post&&Math.floor(s.clock*2)!==Math.floor((s.clock-dt)*2);
+ for(let c of s.camps){
+  if(c.state==='captured')continue;
+  if(scouting&&!c.scouted&&((s.hero&&dist(s.hero,c)<330)||s.army.some(a=>dist(a,c)<330))){
+   c.scouted=true;log(s,c.name+' spotted · '+c.remaining+' defenders reported.')
+  }
+  if(c.state==='open')continue;
+  const troops=groups.get(c.id)||[];
+  if(!troops.length){
+   if(c.state==='siege')releaseCamp(s,c);
+   else{c.state='open';c.hold=0}
+   continue
+  }
+  if(!post){
+   if(c.state==='march'&&troops.some(a=>dist(a,c)<315))summonCamp(s,c)
+   continue
+  }
+  if(c.state!=='siege')continue;
+  c.remaining=campRaidStrength(s,c);
+  if(c.remaining||!troops.some(a=>a.n&&dist(a,c)<145)){c.hold=0;continue}
+  c.hold+=dt;
+  if(c.hold>=3-1e-8)winCamp(s,c,troops,fx)
+ }
+}
+function campDaily(s){
+ for(let c of s.camps||[]){
+  if(c.state==='captured')change(s,c.income);
+  else if(c.state==='open'&&c.remaining<c.guards)c.remaining=Math.min(c.guards,c.remaining+1)
+ }
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{W,H,borderland,districtBounds,regionId,ford,river,raidCamps,campAt,campRaidCost,campRaidStatus,campRaidStrength,orderCampRaid,recallCampRaid,campStep,campDefinitions});

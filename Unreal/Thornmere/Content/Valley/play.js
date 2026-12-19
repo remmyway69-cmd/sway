@@ -19,7 +19,7 @@ function restore(key){
 function center(o,z){cam.x=o.x;cam.y=o.y;if(z)cam.z=z;confine()}
 function clearPick(){unitID=plotID=hover=0;buildKey='';cursor=null}
 function openPanel(k){if(panel===k)k='';panel=k;clearPick();el('panel').scrollTop=0;refresh(true)}
-function enter(game){simTime=0;s=game;stored=prefix(game);prepareJourney();scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center({x:2015,y:965},.91);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
+function enter(game){simTime=0;s=game;stored=prefix(game);prepareJourney();begin3();raidCamps(s);scenery();realmView='writ';paused=false;speed=1;keys={};walkers=[];dirty=true;terrain=-1;latest='';assign(s);if(s.battle){center(keep,1.0);paused=true}else center({x:1450,y:934},1);openPanel('');openModal(s.realm?.ready?'assize':'')}
 function openModal(k){
  modal=k;el('modal').classList.toggle('survey',k==='survey');keys={};drag=null;el('veil').hidden=!k;let html='';
  if(!k)return;
@@ -35,7 +35,7 @@ function openModal(k){
  html+=btn('Back','new',false,'primary')
  }
  else if(k==='menu'){
-  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'Battle at the ford':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
+  html='<small>Thornmere · Day '+s.day+'</small><h2>Reign paused</h2><p>'+(s.battle?'The Bell Siege':difficulties[s.level])+' · Year '+year(s)+' · '+seasons[season(s)]+'</p>';
   for(let [a,b] of [['Return to valley','resume'],...(!s.realm?[['The Hundred Shires · Long campaign','long']]:[]),['Save campaign','save'],...(s.realm&&has('spring')?[['Restart this year','load:spring']]:[]),...(has('manual')?[['Load manual save','load:manual']]:[]),...(has('auto')?[['Restore dawn autosave','load:auto']]:[]),['New campaign or field battle','new'],['Watch prologue','story']])html+=btn(a,b,false,'primary');
   html+='<div class="actions">'+(s.realm?btn('Export backup','export'):'')+btn('Import dynasty','importFile')+'</div>';
   html+='<div class="actions">'+btn(music?'Music on':'Music off','music',music)+btn(nature?'Nature on':'Nature off','nature',nature)+btn(muted?'Muted':'Sound on','sound',!muted)+'</div><small id="playing"></small><label for="loudness">Volume</label><input type="range" id="loudness" min="0" max="100" value="'+Math.round(volume*100)+'"><p>Manual saves stay in this browser or game profile. Dawn saves update each day.</p>'
@@ -43,11 +43,11 @@ function openModal(k){
   html='<small>New campaign</small><h2>Choose your oath</h2><p>Starting a new reign replaces the active campaign and its dawn autosave. Your manual save is kept.</p>';
   html+=btn('Hundred Shires · Choose difficulty','resetRealm',false,'primary');
   for(let [j,n] of difficulties.entries())html+=btn(n+' · '+['No scheduled raids','Raid every 12 days','Larger raids every 8 days'][j],'start:'+j,false,'primary');
-  html+=btn('Battle at the ford · 272 soldiers','start:3',false,'primary')+btn('Back','menu',false,'primary')
+  html+=btn('The Bell Siege · 272 soldiers','start:3',false,'primary')+btn('Back','menu',false,'primary')
  }else if(k==='remove'){html='<h2>Dismantle this site?</h2><p>Losing homes or storage can cause overcrowding or spoil goods. Recover half the timber cost.</p>'+btn('Dismantle','confirmremove',false,'primary')+btn('Keep building','resume',false,'primary')}
- else if(k==='call'){html='<h2>Sound the challenge?</h2><p>Summon a new raiding party from the east. This adds to the scheduled raids and raises the strength of future enemies.</p>'+btn('Sound the horn','summon',false,'primary')+btn('Stand down','resume',false,'primary')}
+ else if(k==='call'){html='<h2>Sound the challenge?</h2><p>Summon a new raiding party from an unknown direction. This adds to the scheduled raids and raises the strength of future enemies.</p>'+btn('Sound the horn','summon',false,'primary')+btn('Stand down','resume',false,'primary')}
  else if(k==='over'||k==='win'){
-  html='<small>Year '+year(s)+' · '+s.awards.length+' honours</small><h2>'+(k==='win'?(s.battle?'The ford is yours':'A free borough'):'The end of a reign')+'</h2><p>'+(s.over||(s.battle?'The eastern army has withdrawn. Your banners hold all three crossings.':'You kept the ford through winter. The valley now holds its own charter. Your people await your next order.'))+'</p>';
+  html='<small>Year '+year(s)+' · '+s.awards.length+' honours</small><h2>'+(k==='win'?(s.battle?'The ford is yours':'A free borough'):'The end of a reign')+'</h2><p>'+(s.over||(s.battle?'The siege is broken. Your banners hold the high hall.':'You kept the ford through winter. The valley now holds its own charter. Your people await your next order.'))+'</p>';
   if(k==='win'&&!s.battle)html+=btn('Continue in free play','resume',false,'primary');
   if(s.realm&&has('spring'))html+=btn('Retry from the last spring','load:spring',false,'primary');
   html+=btn('New reign','new',false,'primary');if(has('manual'))html+=btn('Restore manual save','load:manual',false,'primary')
@@ -57,8 +57,8 @@ function openModal(k){
  if(k==='menu')el('loudness').oninput=e=>{volume=Number(e.target.value)/100;storePreferences()}
 }
 function updateZoom(amount,x=sx/2,y=sy/2){
- if(exploring){cam.z=clamp(cam.z*amount,1.1,3.6);confine();return}
- const a=point(x,y);cam.z=clamp(cam.z*amount,.53,3.6);confine();const b=point(x,y);cam.x+=a.x-b.x;cam.y+=a.y-b.y;confine()
+ if(exploring){cam.z=clamp(cam.z*amount,1.1,8.5);confine();return}
+ const a=point(x,y);cam.z=clamp(cam.z*amount,.20,8.5);confine();const b=point(x,y);cam.x+=a.x-b.x;cam.y+=a.y-b.y;confine()
 }
 function selectUnit(u,focus){
  if(!u)return;
@@ -66,9 +66,10 @@ function selectUnit(u,focus){
 }
 function issue(key){
  let [cmd,arg]=key.split(':'),n=Number(arg),b=s.sites.find(o=>o.id===plotID),u=s.army.find(a=>a.id===unitID),fail='';
+ if(special3(cmd,arg))return;
  if(travelAction(cmd))return;
  if(exploring&&(cmd in navs||['home','marker','story','alert','find','select'].includes(cmd)))endWalk();
- if(cmd in navs){openPanel(cmd);return}
+ if(cmd in navs){unpin3();openPanel(cmd);return}
  switch(cmd){
  case 'export':downloadCampaign();return;
  case 'importFile':el('backup').click();return;
@@ -109,10 +110,10 @@ function issue(key){
  case 'skip':if(oldCam)cam=oldCam;oldCam=null;el('intro').hidden=true;confine();break;
  case 'save':save();openModal('');break;
  case 'load':restore(arg);return;
- case 'start':enter(n===3?pitchedBattle():newGame(n));if(s.battle){center({x:2015,y:965},.91);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
- case 'home':center({x:1450,y:934},1);break;
+ case 'start':enter(n===3?pitchedBattle((Math.random()*4294967296)>>>0):newGame(n));if(s.battle){center(keep,1.0);paused=true;refresh(true);note('Battle paused · Space starts the advance')};save('auto');return;
+ case 'home':unpin3();center({x:1450,y:934},1);break;
  case 'in':case 'out':updateZoom(cmd==='in'?1.2:1/1.2);break;
- case 'alert':if(s.foes.length)center(s.foes[0],.82);break;
+ case 'alert':unpin3();if(s.foes.length)center(s.foes[0],.82);break;
  case 'place':buildKey=buildKey===arg?'':arg;cursor=null;break;
  case 'upgrade':if(b)fail=upgrade(s,b);break;
  case 'confirmremove':if(b&&dismantle(s,b)){dirty=true;openPanel('');if(paused)note('Resume time to dismantle.')}openModal('');break;
@@ -137,32 +138,44 @@ function issue(key){
 function layout(){
  let k=Math.min(1,innerWidth/1180,innerHeight/705),a=el('ui');a.style.width=innerWidth/k+'px';a.style.height=innerHeight/k+'px';a.style.transform='scale('+k+')';resize()
 }
-const hitPlot=o=>s.sites.slice().sort((a,b)=>b.y-a.y).find(b=>Math.hypot((o.x-b.x)/.26,(o.y-b.y+bxSize(b)*.17)/.34)<bxSize(b));
-const hitUnit=o=>s.army.find(b=>Math.abs(o.x-b.x)<30&&Math.abs(o.y-b.y+77)<12)||s.army.slice().sort((a,b)=>dist(o,a)-dist(o,b)).find(b=>Math.hypot(o.x-b.x,o.y-b.y+13)<57);
-function interact(o,right,repeat){
+const hitPlot=pickPlot3;
+const hitUnit=o=>bannerAt(o)||s.army.slice().sort((a,b)=>dist(o,a)-dist(o,b)).find(b=>dist(b,o)<43);
+function interact(o,right,repeat,individual=false){
  if(exploring){
   const box=nearbyChest(s.hero),post=waypostAt(s.hero);
   if(right)endWalk();else if(box&&dist(o,box)<24||post&&dist(o,post)<63)travelAction('claim');
   else startAction('attack',o);return
  }
- if(dist(s.hero,o)<22&&!buildKey&&!right&&!unitID){startWalk();return}
  if(right){
+  if(buildKey){openPanel('');return}
   let u=s.army.find(a=>a.id===unitID);if(u){
-  if(wet(o.x,o.y)&&!bridge(o.y)){note('Choose dry land beyond the ford.');return}
-  u.to=o;tone(185);note(u.type+' marching');return
+   let c=campAt(s,o.x,o.y,120);
+   if(c&&c.state!=='captured'){issue('raidGo:'+c.id);return}
+   if(wet(o.x,o.y)&&!bridge(o.y)){note('Choose dry land beyond the ford.');return}
+   if(u.raidCamp!==undefined){let err=recallCampRaid(s,u.id);if(err)note(err)}
+   u.to=o;unpin3();foley('wood',u.x,u.y);note(u.type+' marching');return
   }
-  openPanel('');return
+  unpin3();openPanel('');return
  }
  if(buildKey){
- const why=build(s,buildKey,o.x,o.y);if(why){note(why);return}
- dirty=true;tone(136,.32,.1,'triangle');tone(185,.21,.06,'triangle',.1);
- if(!repeat){buildKey='';openPanel('')}else refresh();
- return
+  if(works[buildKey]){layDefences(o,repeat);return}
+  const why=build(s,buildKey,o.x,o.y);if(why){note(why);return}
+  clearTrees(o.x,o.y,90);dirty=true;foley('hammer',o.x,o.y);
+  if(!repeat){buildKey='';openPanel('')}else refresh(true);
+  return
  }
+ const f=pickFort3(o);if(f){pin3(f);return}
+ const c=campAt(s,o.x,o.y,96);
+ if(c){issue('raidFocus:'+c.id);return}
+ let [px,py]=project(o.x,o.y),[hx,hy]=project(s.hero.x,s.hero.y,groundZ(s.hero.x,s.hero.y)+16);
+ if(!unitID&&Math.hypot(px-hx,py-hy)<Math.max(12,15*zoom)){startWalk();return}
+ let person=pickPerson(o,individual);
+ if(individual&&person){pin3(person);return}
  let u=hitUnit(o),b=hitPlot(o);
- if(u)selectUnit(u,false);
- else if(b){unitID=0;panel='plot';plotID=b.id;refresh()}
- else openPanel('')
+ if(u){unpin3();selectUnit(u,false)}
+ else if(person){pin3(person)}
+ else if(b){unpin3();unitID=0;panel='plot';plotID=b.id;refresh(true)}
+ else{unpin3();openPanel('')}
 }
 window.addEventListener('resize',layout);
 window.addEventListener('blur',()=>{keys={};drag=null;if(!modal&&!oldCam&&atlas.complete&&el('vfolk')){paused=true;refresh(true)}});
@@ -171,44 +184,65 @@ document.addEventListener('pointerdown',e=>{audioStart();if(e.target.closest('bu
 document.addEventListener('click',e=>{let t=e.target.closest('[data-cmd]');if(t)issue(t.dataset.cmd)});
 el('res').onmouseover=e=>{let i=e.target.closest('[data-stock]');if(i)showStock(i.dataset.stock)};
 el('res').onmouseleave=()=>el('tip').textContent='';
-el('mini').onclick=e=>{endWalk();center(mapPoint(e,el('mini')))};
+el('mini').onclick=e=>{endWalk();unpin3();center(mapPoint(e,el('mini')))};
 canvas.onwheel=e=>{e.preventDefault();updateZoom(e.deltaY>0?.87:1/.87,e.clientX,e.clientY)};
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false}};
+canvas.onpointerdown=e=>{
+ if(e.button===1)e.preventDefault();
+ canvas.setPointerCapture(e.pointerId);
+ drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,move:false,
+  turn:e.button===1,angle:turnTo,tilt:tiltTo,lay:buildKey==='wall'&&e.button===0?point(e.clientX,e.clientY):null}
+};
 canvas.onpointermove=e=>{
- if(drag&&e.buttons&&!exploring){const x=e.clientX-drag.x,y=e.clientY-drag.y;if(Math.hypot(x,y)>5)drag.move=true;
- if(drag.move){cam.x=drag.cx-x/zoom;cam.y=drag.cy-y/zoom;confine()}}
- cursor=point(e.clientX,e.clientY);hover=hitPlot(cursor)?.id||0;canvas.style.cursor=buildKey?'crosshair':hover||hitUnit(cursor)?'pointer':drag?'grabbing':'grab'
+ if(drag?.turn&&e.buttons){
+  const x=e.clientX-drag.x,y=e.clientY-drag.y;
+  drag.move=true;turnTo=drag.angle+x*.005;tiltTo=clamp(drag.tilt-y*.003,.43,1.30);
+ }else if(drag&&e.buttons&&!exploring&&!buildKey){
+  const x=e.clientX-drag.x,y=e.clientY-drag.y;
+  if(Math.hypot(x,y)>5)drag.move=true;
+  if(drag.move){
+   unpin3();
+   cam.x=drag.cx-(x*view3.cos+y*view3.sin/view3.up)/zoom;
+   cam.y=drag.cy-(-x*view3.sin+y*view3.cos/view3.up)/zoom;confine()
+  }
+ }
+ cursor=point(e.clientX,e.clientY);hover=buildKey?0:hitPlot(cursor)?.id||0;
+ canvas.style.cursor=buildKey?'crosshair':hover||hitUnit(cursor)?'pointer':drag?'grabbing':'grab'
 };
 canvas.onpointerleave=()=>{cursor=null;hover=0};canvas.onpointercancel=()=>drag=null;
-canvas.onpointerup=e=>{if(drag&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2||(unitID&&e.shiftKey),e.shiftKey);drag=null};
+canvas.onpointerup=e=>{
+ if(drag&&!drag.turn&&!drag.move&&!modal&&!oldCam)interact(point(e.clientX,e.clientY),e.button===2||(unitID&&e.shiftKey&&!buildKey),e.shiftKey,e.altKey);
+ drag=null
+};
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
  const k=e.key.toLowerCase();if(k===' '||k==='f5'||k==='tab'&&(!modal||modal==='survey'))e.preventDefault();if(e.repeat)return;audioStart();
  if(oldCam){issue('skip');return}
  if(k==='tab'&&(!modal||modal==='survey')){issue('survey');return}
  if(k==='escape'&&exploring&&!modal){endWalk();return}
+ if(k==='escape'&&follow&&!modal){unpin3();return}
  if(k==='escape'){if(['over','win','assize'].includes(modal))return;if(modal)issue(modal==='new'?'menu':'resume');else if(panel)openPanel('');else openModal('menu');return}
- if(modal)return;keys[k]=true;const cmd={f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
+ if(modal)return;keys[k]=true;const cmd={'[':'turnL',']':'turnR',v:'pitch',y:'heraldry',h:'hud',z:'rotate',n:'focusNpc',g:'raids',f:'wander',q:'mount',e:'claim',x:'strike',p:'pause',r:'realm',b:'build',i:'ledger',c:'council',m:'army',j:'chronicle','?':'help',' ':exploring?'jump':'pause','1':'speed:1','2':'speed:2','4':'speed:4',f5:'save',home:'home','+':'in','-':'out'}[k];if(cmd)issue(cmd)
 });document.addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
 function frame(ms){
  let dt=Math.min(.15,(ms-lastStamp)/1000);lastStamp=ms;now=ms/1000;
  if(oldCam){
  minute+=dt;let x=minute/13;
  cam.x=2150-700*Math.min(x*1.4,1);cam.y=720+226*x;cam.z=.86+.55*x;confine();
- el('story').textContent=x<.35?'For a hundred years the river kept the peace.':x<.70?'Now the eastern banners gather beyond the ford.':'Feed your people. Hold the bridge. Win your charter.';
+ el('story').textContent=x<.35?'For a hundred years the river kept the peace.':x<.70?'Now hostile banners gather across the borderlands.':'Feed your people. Hold the bridge. Win your charter.';
  if(x>=1)issue('skip')
  }else if(!modal){
  let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
- if(exploring||s.hero.z>0)walkFrame(dt,exploring?x:0,exploring?y:0);
- if(!exploring&&(x||y)){cam.x+=x*dt*587/zoom;cam.y+=y*dt*587/zoom;confine()}
+ let dx=x*view3.cos+y*view3.sin,dy=-x*view3.sin+y*view3.cos;
+ if(exploring||s.hero.z>0)walkFrame(dt,exploring?dx:0,exploring?dy:0);
+ if(!exploring&&(x||y)){unpin3();cam.x+=dx*dt*587/zoom;cam.y+=dy*dt*587/zoom;confine()}
  if(!paused&&!s.realm?.finished){
- let sites=s.sites.length,day=s.day,stage=s.stage,raids=s.raid,prior=s.log[0];
+ let sites=s.sites.length,forts=s.forts.length,day=s.day,stage=s.stage,raids=s.raid,prior=s.log[0];
  simTime+=dt*speed;
  while(simTime>=.05){
   if(!s.over&&!(s.battle&&s.victory)&&!s.realm?.ready)workTick(.05);
   step(s,.05,combatFX);simTime-=.05
  }
- if(sites!==s.sites.length)dirty=true;
+ if(sites!==s.sites.length||forts!==s.forts.length)dirty=true;
  if(stage!==s.stage)chime();if(raids!==s.raid){tone(110,1,.08,'sawtooth');tone(147,1.3,.045,'triangle',.37)}
  if(s.over||s.battle&&s.victory){
   if(!finishAt)finishAt=animClock+1.43;
@@ -221,14 +255,16 @@ function frame(ms){
  if((panel==='plot'||panel==='army')&&Math.floor(ms/650)!==Math.floor((ms-dt*1000)/650)&&!el('panel').matches(':hover'))drawPanel();
  }
  }
- const running=!modal&&(!paused||oldCam);if(running){
- const elapsed=dt*(oldCam?1:speed);updateWalkers(elapsed);animate(elapsed);
- }
+ const running=!modal&&(!paused||oldCam),elapsed=running?dt*(oldCam?1:speed):0;
+ if(dirty||season(s)!==terrain)makeLayer();
+ refreshLand();
+ if(!walkers.length||running)liveVillage(elapsed);
+ if(running)animate(elapsed);
  mixSound(dt);
- paint();requestAnimationFrame(frame)
+ paint(dt,elapsed);requestAnimationFrame(frame)
 }
-atlas.onload=()=>{layout();initUI();loadPreferences();loadArt();
- if(battleLink){enter(pitchedBattle());note('Battle paused · Space starts the advance')}
+atlas.onload=()=>{layout();initRenderer();initUI();loadPreferences();loadArt();
+ if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
  else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
  else {enter(newGame());if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
  requestAnimationFrame(frame)};

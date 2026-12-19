@@ -1,37 +1,81 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Grow a medieval town, hear petitions and defend the ford across four seasons in an original strategy game.">
+<meta name="description" content="Raise a medieval town in 3D. Lead a dynasty through the Hundred Shires, fortify the high hall and march across 25 districts against raider strongholds.">
 <title>Thornmere · The Hundred Shires</title>
-<link rel="stylesheet" href="game.css?v=9"></head>
+<link rel="stylesheet" href="game.css?v=10"></head>
 <body>
-<canvas id="world"></canvas><div id="shade"></div>
+<canvas id="world" aria-label="Thornmere in 3D"></canvas><div id="shade"></div>
 <div id="ui">
   <header>
     <button id="title" class="plate" data-cmd="home" title="Return to the high hall (Home)"><canvas width="144" height="172" id="crest"></canvas><div>Thornmere<small id="rank">VALLEY OF THE FORD</small></div></button>
-    <nav class="plate" id="res"></nav>
-    <button class="plate" id="calendar" data-cmd="chronicle"><i data-icon="sun"></i><span id="when"></span></button>
+    <nav class="plate" id="res" aria-label="Town resources"></nav>
+    <button class="plate" id="calendar" data-cmd="chronicle" title="Open chronicle (J)"><i data-icon="sun"></i><span id="when"></span></button>
   </header>
-  <div id="journeys" class="plate"><button id="trail" data-cmd="wander">Explore · F</button><button data-cmd="survey" title="View the whole valley">Map · Tab</button><button id="song" data-cmd="musicQuick" title="Toggle ambient music">♫</button></div>
+  <nav id="journeys" class="plate" aria-label="Exploration">
+    <button id="trail" data-cmd="wander" title="Travel as the lord">Explore · F</button>
+    <button data-cmd="focusNpc" title="Inspect a nearby villager (N)">Follow · N</button>
+    <button data-cmd="survey" title="View the whole valley">Map · Tab</button>
+    <button data-cmd="heraldry" title="Choose your lord’s heraldry (Y)">Heraldry · Y</button>
+    <button id="song" data-cmd="musicQuick" title="Toggle ambient music">♫</button>
+  </nav>
+  <section id="inspect" class="plate" hidden aria-labelledby="inspectTitle">
+    <button class="close" data-cmd="unpin" title="Stop following (Esc)" aria-label="Close inspector">×</button>
+    <small>Field report</small>
+    <h2 id="inspectTitle"></h2><div id="inspectInfo"></div><div class="actions" id="inspectActions"></div>
+  </section>
   <section id="travel" class="plate" hidden>
     <small id="place"></small><button data-cmd="claim" id="nearby"><span id="needle">➤</span> <span id="bearing"></span></button>
-    <div class="meter"><div id="fatigue"></div></div>
+    <div class="meter" title="Stamina"><div id="fatigue"></div></div>
     <p>WASD move · Shift sprint · P pause</p>
-    <div class="actions"><button class="act" data-cmd="strike">X Strike</button><button class="act" data-cmd="claim">E Loot / claim</button></div>
-    <div class="actions"><button class="act" id="mount" data-cmd="mount">Q Mount</button><button class="act" data-cmd="jump">Space Jump</button></div>
+    <div class="actions"><button class="act" data-cmd="strike"><kbd>X</kbd> Strike</button><button class="act" data-cmd="claim"><kbd>E</kbd> Loot / claim</button></div>
+    <div class="actions"><button class="act" id="mount" data-cmd="mount">Q Mount</button><button class="act" data-cmd="jump"><kbd>Space</kbd> Jump</button></div>
+      <button class="act" id="armor" data-cmd="heraldry" title="Cycle four lord designs (Y)">Heraldry · Y</button>
   </section>
   <section id="mission" class="plate"></section>
-  <button id="danger" data-cmd="alert" hidden></button>
+  <button id="danger" data-cmd="alert" hidden title="Locate the threat"></button>
   <section id="panel" class="plate" hidden></section>
-  <div id="note" role="status"></div>
-  <div id="tip"></div>
+  <div id="note" role="status"></div><div id="tip"></div>
   <div id="bottom">
     <div id="time" class="plate"></div>
-    <nav id="dock" class="plate"></nav>
-    <div id="compass" class="plate"><canvas id="mini" width="360" height="231" title="Click to travel across the valley"></canvas><div id="zoom"><button data-cmd="out">−</button><button data-cmd="home" title="High hall">⌂</button><button data-cmd="in">+</button></div></div>
+    <nav id="dock" class="plate" aria-label="Town orders"></nav>
+    <div id="compass" class="plate">
+      <canvas id="mini" width="360" height="231" title="Click to travel across the valley"></canvas>
+      <div id="orbit" aria-label="3D camera">
+        <button data-cmd="turnL" aria-label="Rotate left" title="Rotate left  ["><i data-icon="left"></i></button>
+        <button data-cmd="pitch" aria-label="Change camera tilt" title="Change camera tilt (V)"><i data-icon="tilt"></i></button>
+        <button data-cmd="turnR" aria-label="Rotate right" title="Rotate right  ]"><i data-icon="right"></i></button>
+        <button data-cmd="hud" aria-label="Hide interface" title="Hide interface · press H to restore"><i data-icon="view"></i></button>
+      </div>
+      <div id="zoom">
+        <button data-cmd="in" title="Zoom in (+)">+</button>
+        <button data-cmd="home" title="High hall (Home)"><i data-icon="keep"></i></button>
+        <button data-cmd="out" title="Zoom out (−)">−</button>
+      </div>
+    </div>
   </div>
   <div id="veil" hidden><section class="plate" id="modal"></section></div>
   <div id="intro" hidden><span>The Hundred Shires</span><h1>Thornmere</h1><div id="story"></div><button data-cmd="skip">Return to the valley</button></div>
 </div>
 <input type="file" id="backup" accept=".json,application/json" hidden>
-<script src="archive.js?v=9"></script><script src="sim.js?v=9"></script><script src="traveller.js?v=9"></script><script src="landscape.js?v=9"></script><script src="atlas.js?v=9"></script><script src="wilds.js?v=9"></script><script src="journey.js?v=9"></script><script src="sound.js?v=9"></script><script src="interface.js?v=9"></script><script src="motion.js?v=9"></script><script src="play.js?v=9"></script>
+<script src="archive.js?v=10"></script>
+<script src="sim.js?v=10"></script>
+<script src="traveller.js?v=10"></script>
+<script src="landscape.js?v=10"></script>
+<script src="atlas.js?v=10"></script>
+<script src="wilds.js?v=10"></script>
+<script src="journey.js?v=10"></script>
+<script src="sound.js?v=10"></script>
+<script src="interface.js?v=10"></script>
+<script src="motion.js?v=10"></script>
+<script src="terrain3.js?v=10"></script>
+<script src="engine3.js?v=10"></script>
+<script src="architecture.js?v=10"></script>
+<script src="actors3d.js?v=10"></script>
+<script src="village.js?v=10"></script>
+<script src="particles3.js?v=10"></script>
+<script src="forest3.js?v=10"></script>
+<script src="inspect3.js?v=10"></script>
+<script src="camps3.js?v=10"></script>
+<script src="world3.js?v=10"></script>
+<script src="play.js?v=10"></script>
 </body></html>

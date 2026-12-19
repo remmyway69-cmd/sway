@@ -65,12 +65,12 @@ function resolveContact(h,x,y,w,b,r){
  else repel(h,0,dy<0?-1:1,b+r-Math.abs(dy))
 }
 function isBridgeLane(x,y){return ford.some(z=>Math.abs(z-y)<18&&Math.abs(river(z)-x)<100)}
-// The renderer projects one metre of ground depth onto 0.64 screen metres.
+// Use true ground distance, independent of camera angle.
 // Drive the very same stance lengths used by the skeletal bake, AFTER collisions.
 function plantFeet(o,dx,dy,scale,run=false,mount=false){
- const metres=Math.hypot(dx,dy/.64)/scale;
+ const metres=Math.hypot(dx,dy)/scale;
  if(metres<.000001){o.stepping=false;return false}
- o.heading=Math.atan2(dy/.64,dx);o.stepping=true;o.running=run;
+ o.heading=Math.atan2(dy,dx);o.stepping=true;o.running=run;
  const cycle=mount?(run?4.35:2.52):(run?2.66:1.52);
  const phase=o.phase||0,advance=metres/cycle;
  o.phase=(phase+advance)%1;
@@ -82,10 +82,10 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  let oldX=h.x,oldY=h.y,wasUp=h.z>0;
  let dx=controls.x,dy=controls.y,mag=Math.hypot(dx,dy);
  if(mag){dx/=mag;dy/=mag;if(dx)h.face=Math.sign(dx)}
- let paved=isBridgeLane(h.x,h.y)||onPath(h.x,h.y,roads);
+ let paved=onPath(h.x,h.y,world.paths||[],9)||isBridgeLane(h.x,h.y)||onPath(h.x,h.y,roads);
  let snow=weather==='Snow'||weather==='Frost',rain=weather==='Rain';
  let rough=!paved&&(Math.sin(h.x*.013)+Math.cos(h.y*.014)>.83);
- h.ground=paved?'Road':snow?'Snow':rain?'Mud':rough?'Heather':'Grass';
+ h.ground=paved?'Road':snow?'Snow':rain?'Mud':Math.abs(h.x-river(h.y))<87?'Sand':rough?'Heather':'Grass';
  if(h.energy>20)h.tired=false;
  const fast=mag&&controls.fast&&!h.tired&&h.energy>0;
  h.energy=clamp(h.energy+dt*(fast?mounted?-8:-12:h.z>0?0:mag?6:13),0,100);
@@ -99,6 +99,10 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
  if(h.z<=0){h.z=0;h.vz=0}
  let local=near(h.x,h.y,130,130);
  for(let pass=0;pass<2;pass++){
+  for(let f of world.forts||[]){
+   if(f.open||f.build||f.kind==='keg'||Math.abs(h.x-f.x)>60||Math.abs(h.y-f.y)>60)continue;
+   const [w,b]=wallSize(f);resolveContact(h,f.x,f.y,w,b,rad)
+  }
   for(let b of sites){
    if(Math.abs(h.x-b.x)>133||Math.abs(h.y-b.y)>96)continue;
    let size=(b.k==='hall'?78:b.k==='shrine'?61:b.k==='tower'?30:b.k==='mill'?34:39)*(b.lv>1?1.14:1);
@@ -123,13 +127,13 @@ function travelTick(h,controls,world,dt=PHYSICS_DT){
    let scale=Math.hypot(1,slope);
    repel(h,dir/scale,-dir*slope/scale,(bank-dir*d)/scale)
   }
-  let nx=clamp(h.x,-W+rad,2*W-rad),ny=clamp(h.y,-H+rad,2*H-rad);
+  let nx=clamp(h.x,borderland.left+rad,borderland.right-rad),ny=clamp(h.y,borderland.top+rad,borderland.bottom-rad);
   if(h.x!==nx){h.x=nx;h.vx=0}if(h.y!==ny){h.y=ny;h.vy=0}
  }
  const deltaX=h.x-oldX,deltaY=h.y-oldY;
  if(h.z>0){h.stepping=false;return ''}
  const run=Math.hypot(h.vx,h.vy)>(mounted?166:93);
- const foot=plantFeet(h,deltaX,deltaY,23,run,mounted);
+ const foot=plantFeet(h,deltaX,deltaY,19,run,mounted);
  if(foot)h.stride++;
  return wasUp?'land':foot?'step':''
 }

@@ -1,5 +1,15 @@
 const el=id=>document.getElementById(id),icon=name=>'<i data-icon="'+name+'"></i>';
 const icons={
+ keep:'M4 28V7H9V12H13V7H19V12H23V7H28V28ZM12 28V22A4 4 0 0 1 20 22V28M8 16V19M24 16V19',
+ tilt:'M3 21L16 14L29 21L16 28ZM3 14L16 7L29 14M16 3V11',
+ left:'M11 4L4 10L11 16M5 10H17C30 10 30 26 17 26H10',
+ right:'M21 4L28 10L21 16M27 10H15C2 10 2 26 15 26H22',
+ view:'M3 11V5H10M22 5H29V11M3 21V27H10M22 27H29V21M7 16Q16 6 25 16Q16 26 7 16ZM19 16A3 3 0 1 1 13 16A3 3 0 1 1 19 16Z',
+ wall:'M3 28V9L7 3L11 9L15.5 3L20 9L24 3L28 9V28ZM11 9V28M20 9V28M3 13H28M3 23H28',
+ gate:'M3 28V7L7 3L11 7V27M21 27V7L25 3L29 7V28M3 9H29M11 16Q16 10 21 16M6 28H2M20 28H30M7 12V24M25 12V24',
+ bell:'M4 23Q9 19 9 13C9 2 23 2 23 13Q23 19 28 23ZM12 24Q16 32 20 24M13 5Q16 -1 19 5M10 18H22M5 9L3 7M27 9L29 7',
+ keg:'M8 9Q16 5 24 9Q29 18 24 27Q16 31 8 27Q3 18 8 9ZM8 10Q16 13 24 10M6 14H26M6 23H26M12 15V22M20 15V22M16 7Q18 1 23 4M27 3L30 2M27 5L29 6',
+ flag:'M6 29V4C14 0 18 9 27 4V18C18 23 14 14 6 18M3 29H9',
  wood:'M5 19L19 6L25 11L11 25Z M4 19L3 24L9 29L14 26 M11 23L23 13L29 18L17 29L11 24 M8 17L13 22 M19 17L24 22',
  stone:'M3 23L7 12L16 9L21 15L27 14L30 23L22 28L11 27Z M7 12L13 19L21 15L18 26 M13 19L11 27 M21 15L26 22L18 26',
  grain:'M6 29L24 5 M10 23Q3 22 6 14Q12 16 10 23 M15 17Q8 14 12 8Q17 11 15 17 M20 10Q16 4 25 2L24 8Z M12 22Q18 18 22 23Q16 28 12 22 M18 15Q24 11 28 15Q24 20 18 15',
@@ -35,19 +45,22 @@ function crest(){
  for(let d of [-1,1]){g.save();g.translate(36,0);g.scale(d,1);g.stroke(new Path2D('M2 40Q4 35 12 32Q20 29 20 17 M11 32Q14 26 11 21 M5 36L5 28 M19 26L24 22'));g.fill(new Path2D('M6 41L18 37L13 44L6 46Z'));g.restore()}
  g.fill(new Path2D('M27 40L36 36L45 40L40 54L39 61L33 61L32 54Z'));g.fillStyle='#6a3625';g.fill(new Path2D('M30 44L34 45L34 48Z M42 44L38 45L38 48Z M34 57H38L36 60Z'));g.fillStyle='#e1b264';g.fill(new Path2D('M36 12L39 17L36 22L33 17Z'))
 }
+icons.raids='M5 29V8L15 4L15 19L5 16M18 25L28 15M24 11L31 8L29 16L24 13M16 21L22 27M15 28L17 30';
 icons.realm='M3 8L11 4L21 8L29 4V24L21 28L11 24L3 28Z M11 4V24 M21 8V28 M15 12L18 19L14 18Z';
-const navs={realm:'Realm',build:'Build',ledger:'Stores',council:'Council',army:'Muster',chronicle:'Chronicle',help:'Guide'};
-const controls={realm:'R',build:'B',ledger:'I',army:'M',council:'C',help:'?',chronicle:'J'};
+const stockLabels={folk:'People',mood:'Loyalty',...resources};
+let buildTab='town';
+const navs={realm:'Realm',build:'Build',ledger:'Stores',council:'Council',army:'Muster',raids:'Outposts',chronicle:'Chronicle',help:'Guide'};
+const controls={realm:'R',build:'B',ledger:'I',army:'M',raids:'G',council:'C',help:'?',chronicle:'J'};
 function btn(label,key,active=false,cls=''){return '<button data-cmd="'+key+'" class="act '+(active?'active ':'')+cls+'">'+label+'</button>'}
 function thumb(i){if(pieces.length)return '<div class="thumb" style="background:none"><canvas width="116" height="106" data-model="'+i+'"></canvas></div>';return '<div class="thumb" style="background-position:'+(-i%5*96-19)+'px '+(-Math.floor(i/5)*96-17)+'px"></div>'}
 const txt=(a,b='')=>'<div class="txt">'+a+(b?'<div class="desc">'+b+'</div>':'')+'</div>',section=t=>'<small class="divider">'+t+'</small>';
 const changeText=n=>n>0?'+'+n:''+n;
 function initUI(){
  crest();
- el('res').innerHTML=['folk','mood',...Object.keys(resources)].map(k=>'<button data-cmd="'+(k==='folk'||k==='mood'?'council':'ledger')+'" data-stock="'+k+'">'+icon(k)+'<span id="v'+k+'"></span></button>').join('');
+ el('res').innerHTML=['folk','mood',...Object.keys(resources)].map(k=>'<button data-cmd="'+(k==='folk'||k==='mood'?'council':'ledger')+'" data-stock="'+k+'">'+icon(k)+'<span id="v'+k+'"></span><small>'+stockLabels[k]+'</small></button>').join('');
  el('res').querySelectorAll('[data-stock]').forEach(b=>b.setAttribute('aria-label',resources[b.dataset.stock]||(b.dataset.stock==='folk'?'Population':'Loyalty')));
- el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+title+(k==='council'?'<b id="request"></b>':k==='realm'?'<b id="notice"></b>':'')+'</button>').join('');
- el('time').innerHTML='<button class="pause" title="Pause / resume (Space)" data-cmd="pause"></button>'+[1,2,4].map(v=>'<button data-cmd="speed:'+v+'">'+v+'×</button>').join('')+'<button title="Save, load and settings (Esc)" class="gear" data-cmd="menu">'+icon('menu')+'</button>';ink()
+ el('dock').innerHTML=Object.entries(navs).map(([k,title])=>'<button data-cmd="'+k+'" title="'+title+' ('+controls[k]+')">'+icon(k)+'<span>'+title+'</span><kbd>'+controls[k]+'</kbd>'+(k==='council'?'<b id="request"></b>':k==='realm'?'<b id="notice"></b>':'')+'</button>').join('');
+ el('time').innerHTML='<small id="tempo"></small><button class="pause" title="Pause / resume (Space)" data-cmd="pause"></button>'+[1,2,4].map(v=>'<button data-cmd="speed:'+v+'">'+v+'×</button>').join('')+'<button title="Save, load and settings (Esc)" class="gear" data-cmd="menu">'+icon('menu')+'</button>';ink()
 }
 let latest='',timer,ledgerMode='trade',sortBy='name';
 function note(msg){el('note').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>el('note').textContent='',3600)}
@@ -59,27 +72,81 @@ function refresh(force=false){
  el('rank').textContent=s.pop>=60?'Chartered town':s.pop>=45?'Market borough':'Village of the ford';
  el('when').innerHTML=seasons[season(s)]+' · Day '+((s.day-1)%10+1)+'<small>Year '+year(s)+' &nbsp; '+s.weather+'</small>';
  let ic=s.weather==='Clear'?'sun':season(s)===3?'snow':'rain',i=el('calendar').querySelector('i');if(i.dataset.icon!==ic){i.dataset.icon=ic;i.innerHTML='';ink(el('calendar'))}
+ let raidsButton=el('dock').querySelector('[data-cmd=raids]');if(raidsButton)raidsButton.hidden=!!s.battle;
  el('notice').hidden=!s.realm||s.realm.event<0&&(s.realm.signed||!commission(s).done);
+ if(s.battle)el('rank').textContent='The Bell Siege';
  if(s.realm)el('rank').textContent='Shire '+(s.realm.i+1)+' · '+province(s.realm.i).name;
  el('request').hidden=s.pet<0;
+ el('tempo').textContent=paused?'Paused':speed+'× speed';
  el('time').querySelector('.pause').textContent=paused?'▶':'Ⅱ';
  el('time').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.cmd===(paused?'pause':'speed:'+speed)));
  el('dock').querySelectorAll('button').forEach(b=>b.classList.toggle('on',panel===b.dataset.cmd));
  el('danger').hidden=!s.foes.length;el('danger').textContent='⚔   '+s.foes.reduce((n,b)=>n+b.n,0)+' raiders  ·  Show battle';
  el('mission').hidden=!!panel||exploring;
- let a=tasks[s.stage];if(s.realm)el('mission').innerHTML=realmSummary();else if(s.battle)el('mission').innerHTML='<small>Battle at the ford</small><h3>Hold the river</h3><p>Defeat every eastern banner. Keep pikes in front of the archers. Space pauses for orders.</p><button data-cmd="army">Command troops →</button><br><br><button data-cmd="long">The Hundred Shires →</button>';else el('mission').innerHTML='<small>'+(a?'Charter · '+(s.stage+1)+' / 6':'Charter sealed')+'</small><h3>'+(a?a[0]:'Lord of Thornmere')+'</h3><p>'+(a?a[1]:'Your people are free. Continue your reign.')+'</p><button data-cmd="'+(['build','build','build','army','council','chronicle'][s.stage]||'chronicle')+'">'+(['Open building plans','Open building plans','Open building plans','Raise troops','Hear petitions','Open chronicle'][s.stage]||'View honours')+'  →</button>';
+ let a=tasks[s.stage];if(s.realm)el('mission').innerHTML=realmSummary();else if(s.battle)el('mission').innerHTML=siegeSummary();else el('mission').innerHTML='<small>'+(a?'Charter · '+(s.stage+1)+' / 6':'Charter sealed')+'</small><h3>'+(a?a[0]:'Lord of Thornmere')+'</h3><p>'+(a?a[1]:'Your people are free. Continue your reign.')+'</p><button data-cmd="'+(['build','build','build','army','council','chronicle'][s.stage]||'chronicle')+'">'+(['Open building plans','Open building plans','Open building plans','Raise troops','Hear petitions','Open chronicle'][s.stage]||'View honours')+'  →</button>';
+ if(!s.battle&&s.foes.length)el('mission').insertAdjacentHTML('beforeend',threatReport()+'<button class="buildNow" data-cmd="fortify">Fortify the town →</button>');
+ if(!s.battle&&typeof raidCamps==='function'){
+  const places=raidCamps(s),done=places.filter(c=>c.state==='captured').length,active=places.filter(c=>c.state==='march'||c.state==='siege').length;
+  el('mission').insertAdjacentHTML('beforeend','<button class="raidShortcut" data-cmd="raids">'+icon('raids')+'<span><strong>Raider outposts</strong><small>'+done+' / '+places.length+' reclaimed'+(active?' · '+active+' expedition'+(active===1?'':'s'):'')+'</small></span><span>↗</span></button>');
+ }
+ ink(el('mission'));updateSiegeHUD();
  if(force||latest!==s.log[0].t){if(latest!==s.log[0].t&&!force)note(s.log[0].t);latest=s.log[0].t}
  drawPanel()
+}
+function threatReport(){
+ const ids=[...new Set(s.foes.map(u=>u.front).filter(i=>Number.isInteger(i)&&i>=0&&i<4))];
+ return '<div class="threat"><div class="reportLine"><span>High hall</span><span id="integrity"></span></div>'+
+  '<div class="meter"><div id="hallMeter"></div></div>'+
+  (ids.length?'<div class="fronts">'+ids.map(i=>'<div>'+icon('flag')+'<span>'+bearings[i]+'</span><strong id="front'+i+'"></strong></div>').join('')+'</div>':'')+'</div>'
+}
+function siegeSummary(){
+ let orders=!s.clock?'Drag a palisade across a road. Place a bell near powder casks. Ring it to draw raiders into the blast.':'Watch every approach. Click a built bell to lure raiders. Keep your troops away from lit casks.';
+ return '<small>Siege orders</small><h3>Hold the high hall</h3>'+threatReport()+'<p>'+orders+'</p>'+
+  '<div class="siegeOrders"><button data-cmd="fortify">'+icon('wall')+' Fortify</button><button data-cmd="army">'+icon('army')+' Muster</button></div>'+
+  (paused?'<button class="begin" data-cmd="pause">'+(s.clock?'Resume':'Begin siege')+' <kbd>Space</kbd></button>':'')
+}
+function updateSiegeHUD(){
+ const hall=el('integrity');if(!hall)return;
+ const condition=s.hall+'%';
+ if(hall.textContent!==condition){
+  hall.textContent=condition;el('hallMeter').style.width=condition;
+  el('hallMeter').classList.toggle('wounded',s.hall<50)
+ }
+ for(let i=0;i<4;i++){
+  const total=el('front'+i);if(!total)continue;
+  let n=0;for(const a of s.foes)if(a.front===i)n+=a.n;
+  if(total.textContent!==String(n)){
+   total.textContent=n;total.parentNode.classList.toggle('quiet',!n)
+  }
+ }
+}
+function fortPlans(){
+ let html='<p>Drag to connect palisades. Click to place a single defence. Right-click to cancel.</p>';
+ if(buildKey==='wall'||buildKey==='gate')html+=btn('Rotate plan  <kbd>Z</kbd>','rotate',false,'turnPlan');
+ for(const [k,d] of Object.entries(works)){
+  html+='<button class="row fort '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+icon(k)+
+   txt(d.name+'<em>'+d.time+' s</em>','<span class="'+(can(s,d.price)?'goal':'bad')+'">'+costs(d.price)+'</span><br>'+d.desc)+'</button>'
+ }
+ return html+'<p class="caution">A blast can ignite nearby casks and damage your own walls and troops.</p>'
 }
 function drawPanel(){
  const p=el('panel');p.hidden=!panel;if(!panel)return;
  let title=navs[panel],html='',subtitle='Thornmere',y=p.scrollTop;
+ p.classList.toggle('raidsPanel',panel==='raids');
  const row=(a,b,c='')=>'<div class="row">'+a+txt(b,c)+'</div>';
  if(panel==='realm'){subtitle=s.realm?'Shire '+(s.realm.i+1)+' / 100 · Year '+Math.min(9,s.realm.seals+1)+' / 9':'Dynasty campaign';title=s.realm?province(s.realm.i).name:'Realm';html=realmPanel()}
- if(panel==='build'){
- subtitle=spare(s)+' free workers';title='Building plans';html='<p>Choose a plan, then click open land. Right-click to cancel.</p>';
- for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+(w===1?' worker':' workers'):''))+'</button>'
+ if(panel==='raids'){
+  title='Raider outposts';subtitle='Campaign map · '+districts.length+' districts';
+  html=raidPanel()
  }
+ if(panel==='build'){
+ subtitle=spare(s)+' free workers';title='Building plans';
+ html='<div class="tabs">'+btn('Town','buildTab:town',buildTab==='town')+btn('Defences','buildTab:forts',buildTab==='forts')+'</div>';
+ if(buildTab==='forts')html+=fortPlans();
+ else{
+ html+='<p>Choose a plan, then click open land. Right-click to cancel.</p>';
+ for(let [k,[n,i,w,c,d]] of Object.entries(plans))if(k!=='hall')html+='<button class="row '+(buildKey===k?'chosen':'')+'" data-cmd="place:'+k+'">'+thumb(i)+txt(n,'<span class="'+(can(s,c)?'goal':'bad')+'">'+costs(c)+'</span><br>'+d+(w?' · '+w+(w===1?' worker':' workers'):''))+'</button>'
+ }}
  if(panel==='plot'){
  let b=s.sites.find(a=>a.id===plotID);if(!b){panel='';p.hidden=true;return}
  let [n,i,w,c,d]=plans[b.k];title=n;subtitle=b.build?'Construction':b.k==='hall'?'Hall · '+s.hall+'% integrity':'Tier '+b.lv;
@@ -120,7 +187,8 @@ function drawPanel(){
  html+=banners;
  html+='<div class="actions">'+btn('+ Pikes','raise:Pikes')+btn('+ Bows','raise:Bows')+'</div>'+btn('Repair hall · 8 stone','repair')+section('Scouts')+'<p>'+(s.foes.length?'Enemy banners in the valley.':s.level?'Next raid on day '+((Math.floor(s.day/raidPeriod(s))+1)*raidPeriod(s))+'.':'No scheduled raids.')+'</p>';
  if(!s.foes.length&&!s.battle)html+=btn('Call a raid early','call');
- if(s.realm)html+=fieldPanel()
+ if(s.realm)html+=fieldPanel();
+ if(!s.battle)html+=btn('Lead an expedition · G','raids',false,'primary')
  }
  if(panel==='chronicle'){
  subtitle='Year '+year(s)+' · Total days '+s.day;html=section('Honours')+'<p>'+(s.awards.join(' · ')||'Complete a charter task to earn your first honour.')+'</p>'+section('Charter');
@@ -128,11 +196,17 @@ function drawPanel(){
  html+=section('Town record');for(let l of s.log.slice(0,15))html+=row('','Day '+l.d,l.t)
  }
  if(panel==='help'){
- title='Lord’s handbook';html='<p>Click Build, choose a cottage and place it on open ground. Build a granary, a smithy and a garrison. Defend the crossing east of the hall.</p>';
- for(let [a,b] of [['Explore · F','Walk with WASD, run with Shift, jump with Space and mount with Q. P pauses. Return with F or right-click.'],['Sword and spoils','X swings toward a nearby company. Click the ground to aim. Stand beside a chest and press E to search it. Actions on foot dismount you.'],['Travel · Tab','Choose a diamond on the map and press E at the waystation to open a building area. Use bridges at the river.'],['Sound','Click or press a key to start sound. Use the music button or change volume in the Esc menu.'],['Pan / zoom','Drag or WASD · wheel to zoom · Home to return'],['Time','Space toggles pause · 1 / 2 / 4 change speed. Pause allows orders.'],['Dynasty','R opens Realm. Sign one writ each year. Use Pacts to send convoys, then Legacy to train lasting skills. The ninth year requires your local charter.'],['Panels','R realm · B build · I stores · C council · M muster · J chronicle · Esc back or menu'],['Save','F5 quick save · use Menu to restore or change difficulty'],['Survive','Every 10 days the season changes. Store grain before winter. Staff mills and keep timber for heating.'],['Battle','Click a friendly banner then right-click a destination. Hold the bridge, flank with pikes, support with bows.'],['Campaign','Complete six charter goals. Your reign ends if the hall falls, loyalty collapses or population drops below six.']])html+=row('',a,b);
+ title='Lord’s handbook';html='<p>Click Build, choose a cottage and place it on open ground. Build a granary, a smithy and a garrison. Scout the approaches to your hall.</p>';
+ for(let [a,b] of [['3D camera','Hold the middle mouse button and drag to orbit and tilt, or use [ and ] to rotate. Tap V for three camera angles. H hides or restores the interface.'],['Follow · N','Follow a nearby villager, or Alt-click an individual. Esc releases the camera.'],['Heraldry · Y','Choose one of four player armor designs, on foot or mounted.'],['Defences · B','Choose Defences in Build. Drag a palisade or click to place a gate. Use Z to rotate the plan. Select a finished gate to open it.'],['Bell and powder','A bell lures raiders for 12 seconds. Casks catch fire near a raider or another explosion. Keep clear of the blast.'],['Explore · F','Walk with WASD, run with Shift, jump with Space and mount with Q. P pauses. Return with F or right-click.'],['Sword and spoils','X swings toward a nearby company. Click the ground to aim. Stand beside a chest and press E to search it. Actions on foot dismount you.'],['Outposts · G','Find camps across the world map. Choose a levy company and march. Defeat its defenders, secure the camp and earn supplies. Captured camps unlock local expansion.'],['Travel · Tab','Choose a diamond on the map and press E at the waystation to open a building area. Use bridges at the river.'],['Sound','Click or press a key to start sound. Use the music button or change volume in the Esc menu.'],['Pan / zoom','Drag or WASD · wheel to zoom · Home to return'],['Time','Space toggles pause · 1 / 2 / 4 change speed. Pause allows orders.'],['Dynasty','R opens Realm. Sign one writ each year. Use Pacts to send convoys, then Legacy to train lasting skills. The ninth year requires your local charter.'],['Panels','R realm · B build · I stores · C council · M muster · G outposts · J chronicle · Esc back or menu'],['Save','F5 quick save · use Menu to restore or change difficulty'],['Survive','Every 10 days the season changes. Store grain before winter. Staff mills and keep timber for heating.'],['Battle','Click a friendly banner then right-click a destination. Use pikes to hold a lane with bows in support.'],['Campaign','Complete six charter goals. Your reign ends if the hall falls, loyalty collapses or population drops below six.']])html+=row('',a,b);
  html+=btn('Watch the prologue','story',false,'primary')
  }
  p.innerHTML='<button class="close" data-cmd="back" title="Close">×</button><small>'+subtitle+'</small><h2>'+title+'</h2>'+html;ink(p);p.scrollTop=y;
+ if(panel==='raids'){
+  const unit=el('raidCompany'),region=el('raidRegion');
+  if(unit)unit.onchange=()=>issue('raidSelect:'+unit.value);
+  if(region)region.onchange=()=>issue('raidRegion:'+region.value);
+  raidChart();updateRaidHUD(true)
+ }
  for(let t of p.querySelectorAll('[data-model]')){let j=+t.dataset.model;model(t.getContext('2d'),j,58,88,91/scales[j])}
 }
 
@@ -204,4 +278,80 @@ function fieldPanel(){
  let [title,goal,pay,group]=fieldOrders[f.index];
  return section('Optional field order')+'<h3>'+title+'</h3><p>'+goal+'. Hold the marker for 6 seconds. '+(s.level?'Expect an ambush. ':'')+'Earn '+costs(pay)+', a veteran rank and standing with '+['tenants','guilds','retainers'][group]+'.</p>'+
  (r.field?btn('Show marker · '+(f.ends-s.day)+' days left','marker',false,'primary')+btn('Send selected company','dispatch',false,'primary')+'<p>Select a banner in Muster first. Recall it when the job is complete.</p>':btn('Accept · 10 days','takefield',false,'primary'))
+}
+
+
+// Frontier chart and expedition orders. The world simulation owns all raid state.
+let raidTarget=-1,raidFilter=-1,lastRaidHUD=0;
+const raidEsc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[k]);
+const raidStates={open:'Hostile',march:'Marching',siege:'Under assault',captured:'Secured'};
+const raidTiers=['','Scout camp','Raider camp','Fortified camp','Stronghold'];
+function campState(c){return raidStates[c.state]||'Hostile'}
+function raidMarker(c,large=false){
+ const x=clamp(100*mapX(c.x),1,99),y=clamp(100*mapY(c.y),1,99),
+ title=c.name+' · '+campState(c),chosen=raidTarget===c.id;
+ return '<button class="raidMarker '+raidEsc(c.state)+(chosen?' chosen':'')+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%" data-cmd="raidFocus:'+c.id+'" title="'+raidEsc(title)+'" aria-label="'+raidEsc(title)+'"></button>'
+}
+function raidCompanyStatus(u){
+ if(!u)return 'Select a company';
+ const target=raidCamps(s).find(c=>c.id===u.raidCamp);
+ return u.n+' '+u.type.toLowerCase()+(target?' · '+(target.state==='siege'?'Fighting at ':'Marching to ')+target.name:u.to?' · Marching':' · Ready')
+}
+function raidPanel(){
+ if(s.battle)return '<p>Win the Bell Siege first, or start a campaign to venture beyond the valley.</p>'+btn('The Hundred Shires','long',false,'primary');
+ const all=raidCamps(s),done=all.filter(c=>c.state==='captured').length,active=all.filter(c=>c.state==='march'||c.state==='siege').length;
+ const unit=s.army.find(a=>a.id===unitID);
+ const filter=Number(raidFilter),choices=all.filter(c=>filter<0||c.region===filter||raidTarget===c.id);
+ const order={siege:0,march:1,open:2,captured:3};
+ choices.sort((a,b)=>Number(b.id===raidTarget)-Number(a.id===raidTarget)||(order[a.state]??2)-(order[b.state]??2)||dist(unit||keep,a)-dist(unit||keep,b));
+ let html='<div class="raidAtlas"><div class="raidChartWrap"><canvas id="raidChart" width="640" height="408" aria-label="Map of raider outposts"></canvas><div class="raidMarkers">'+all.map(c=>raidMarker(c)).join('')+'</div></div>'+
+ '<div class="raidLegend"><span><i></i> Hostile</span><span><i></i> Expedition</span><span><i></i> Secured</span></div></div>'+
+ '<div class="raidStats"><div><strong>'+done+' / '+all.length+'</strong><small>Secured</small></div><div><strong>'+active+'</strong><small>In action</small></div><div><strong>'+all.filter(c=>c.state!=='captured'&&c.state!=='march'&&c.state!=='siege').length+'</strong><small>Hostile</small></div></div>'+
+ '<div class="meter raidProgress"><div style="width:'+(all.length?100*done/all.length:0)+'%"></div></div>'+
+ '<section class="raidOrders"><label for="raidCompany">Expedition company</label><select id="raidCompany"><option value="0"'+(!unit?' selected':'')+'>Select a company</option>'+s.army.map(u=>'<option value="'+u.id+'"'+(u===unit?' selected':'')+'>'+raidEsc(raidCompanyStatus(u))+'</option>').join('')+'</select>'+
+ (!s.army.length?btn('Raise troops in Muster','army',false,'primary'):unit&&Number.isInteger(unit.raidCamp)?btn('Recall expedition','raidRecall:'+unit.id,false,'recallRaid'):unit?'<p class="raidHint">Choose an enemy camp to send the company.</p>':'<p class="raidHint">Choose a company to see march costs and launch attacks.</p>')+'</section>'+
+ '<label for="raidRegion" class="raidRegionLabel">Region</label><select id="raidRegion"><option value="-1"'+(filter<0?' selected':'')+'>All '+districts.length+' districts</option>';
+ for(let j=0;j<districts.length;j++){
+  const subset=all.filter(c=>c.region===j);
+  html+='<option value="'+j+'"'+(filter===j?' selected':'')+'>'+raidEsc(districts[j])+' ('+subset.filter(c=>c.state==='captured').length+'/'+subset.length+')</option>'
+ }
+ html+='</select><div class="raidList">';
+ if(!choices.length)html+='<p>No hostile camps are known in this district.</p>';
+ for(const c of choices)html+=raidCard(c,unit);
+ return html+'</div>'
+}
+function raidCard(c,u){
+ const secured=c.state==='captured',own=u?.raidCamp===c.id,
+ ctr=u||keep,d=Math.round(dist(c,ctr)),n=campRaidStrength(s,c),
+ strength=secured?'Garrison defeated':c.scouted||c.state==='siege'?n+' defenders':'~'+n+' reported defenders',
+ cost=u?campRaidCost(s,c,u).food:0,tier=raidTiers[c.tier]||'Raider camp',
+ focused=raidTarget===c.id;
+ const badges='<span class="raidTier" title="'+raidEsc(tier)+'">'+Array.from({length:4},(_,i)=>'<b'+(i<c.tier?' class="ranked"':'')+'></b>').join('')+'</span>';
+ return '<article class="raidCard '+raidEsc(c.state)+(focused?' chosen':'')+'" data-raid="'+c.id+'"><button class="raidCardTitle" data-cmd="raidFocus:'+c.id+'" title="Center on '+raidEsc(c.name)+'">'+icon(secured?'keep':'flag')+'<span><strong>'+raidEsc(c.name)+'</strong><small>'+raidEsc(districts[c.region]||'Frontier')+' · '+raidEsc(tier)+'</small></span><b>↗</b></button>'+
+ '<div class="raidReadout"><span class="raidStatus">'+campState(c)+'</span>'+badges+'</div>'+
+ '<div class="raidNumbers"><span data-raid-strength>'+raidEsc(strength)+'</span><span data-raid-distance>'+d.toLocaleString()+' paces</span></div>'+
+ '<div class="raidStatusLine" data-raid-status>'+raidEsc(campRaidStatus(s,c))+'</div>'+
+ '<div class="raidRewards">'+(secured?'✓ Captured · Local construction unlocked':Object.entries(c.reward||{}).map(([k,v])=>'<span title="'+raidEsc(resources[k]||k)+'">'+icon(k)+' '+v+'</span>').join(''))+'</div>'+
+ '<div class="actions raidActions">'+(secured?btn('Visit camp','raidFocus:'+c.id):btn('Scout','raidFocus:'+c.id)+(own?btn('Recall','raidRecall:'+u.id,false,'raidRecall'):u?btn((c.state==='siege'||c.state==='march'?'Reinforce':'March')+(cost?' · '+cost+' food':''),'raidGo:'+c.id,false,'raidGo'):''))+'</div></article>'
+}
+function raidChart(){
+ const chart=el('raidChart');
+ if(chart&&typeof cartography==='function')cartography(chart)
+}
+function updateRaidHUD(force=false){
+ if(panel!=='raids'||s.battle)return;
+ const stamp=performance.now();
+ if(!force&&stamp-lastRaidHUD<640)return;
+ lastRaidHUD=stamp;raidChart();
+ const unit=s.army.find(a=>a.id===unitID);
+ for(const card of el('panel').querySelectorAll('[data-raid]')){
+  const c=raidCamps(s).find(o=>o.id===Number(card.dataset.raid));if(!c)continue;
+  // Structural changes, including rewards and recall buttons, rebuild the panel.
+  if(!card.classList.contains(c.state)){drawPanel();return}
+  const strength=c.state==='captured'?'Garrison defeated':(c.scouted||c.state==='siege'?'':'~')+campRaidStrength(s,c)+(c.scouted||c.state==='siege'?' defenders':' reported defenders');
+  const d=Math.round(dist(unit||keep,c)).toLocaleString()+' paces';
+  const status=String(campRaidStatus(s,c));
+  const set=(selector,value)=>{const t=card.querySelector(selector);if(t&&t.textContent!==value)t.textContent=value};
+  set('[data-raid-strength]',strength);set('[data-raid-distance]',d);set('[data-raid-status]',status)
+ }
 }
