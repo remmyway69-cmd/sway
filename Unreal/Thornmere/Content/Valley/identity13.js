@@ -76,11 +76,17 @@ function mountCreator13(){
  updateCreator13()
 }
 function mainMenuHTML13(){
- return '<div class="mainMenu13"><small>Thornmere · V15</small><h2>Forge your dynasty</h2><p>Raise a settlement, command your guard and explore the Hundred Shires.</p>'+btn('Continue current game','resume',true,'primary')+btn('Create lord & army','character13',false,'primary')+btn('New campaign / Bell Siege','new',false,'primary')+btn('Play with friends','multiplayer',false,'primary')+btn('Rival Estates · PvP','duelLobby12',false,'primary')+btn('Settings & saves','menu',false,'primary')+'</div>'
+ return '<div class="mainMenu13"><small>Thornmere · V16</small><h2>Forge your dynasty</h2><p>Raise a settlement, command your guard and explore the Hundred Shires.</p>'+btn('Continue current game','resume',true,'primary')+btn('Create lord & army','character13',false,'primary')+btn('New campaign / Bell Siege','new',false,'primary')+btn('Play with friends','multiplayer',false,'primary')+btn('Rival Estates · PvP','duelLobby12',false,'primary')+btn('Settings & saves','menu',false,'primary')+'</div>'
 }
 function identityIssue13(cmd,arg){
  if(cmd==='heraldry'&&!(typeof netGuest==='function'&&netGuest())){openModal('character13');return true}
- if(cmd==='main13'||cmd==='character13'){openModal(cmd);return true}
+ if(cmd==='main13'){
+  if(typeof netSession==='function'&&netSession()&&!confirm('Leave the current multiplayer session and return to the main menu?'))return true;
+  if(typeof duelActive12==='function'&&duelActive12()&&!confirm('Leave the current rival match?'))return true;
+  if(!(typeof duelActive12==='function'&&duelActive12())&&typeof save==='function')save('auto');
+  location.href='menu.html?v=16';return true
+ }
+ if(cmd==='character13'){openModal(cmd);return true}
  if(cmd==='palette13'&&modal==='character13'){
   const c=['#484f62','#8c463d','#476758','#725b6f','#786747','#343b42'][Number(arg)];
   if(c){el('primary13').value=c;updateCreator13()}return true
@@ -89,7 +95,7 @@ function identityIssue13(cmd,arg){
   if(typeof netGuest==='function'&&netGuest()){note('The host defines the shared army identity.');return true}
   const p=readCreator13();localIdentity13=p;s.identity13={...p};s.hero.style=p.outfit;
   try{localStorage.setItem('thornmere.identity13',JSON.stringify(p))}catch(_){}
-  identityHeader13();note('House identity saved');openModal('main13');return true
+  identityHeader13();note('House identity saved');openModal('menu');return true
  }
  return false
 }

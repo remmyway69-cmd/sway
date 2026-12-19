@@ -1,6 +1,13 @@
 # Thornmere · The Bell Siege
 
-[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15&menu=1) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=15) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=15) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15)
+[**Main menu**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/menu.html?v=16) · [**Play the 3D siege**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=battle&v=16) · [Start a short charter](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=charter&v=16) · [Continue the Hundred Shires](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=16)
+
+## V16 · The Living Landscape
+- Aerial view distance extended to 4,800 world units on GPU; actual 3D camera-frustum tests preserve visible terrain and geometry when tilting.
+- Keep all visible physical trees; projected-size foliage LOD, multi-tier conifers, clustered broadleaf crowns and additional peripheral woodland.
+- Distant terrain has richer low-frequency variation and baked woodland undergrowth; roofs and walls retain detail based on on-screen size.
+- Standalone main menu with saved house crest, campaign difficulty, separate co-op/PvP entry points and audio settings. The world initializes behind a separate, stage-based loading screen; the title button returns to the menu.
+- V16 multiplayer invites require both friends on V16 because the physical woodland layout changed. Browser graphics remain procedural; this is not a finished native Unreal release.
 
 ## V15 · The Crown and the Reliquary
 
@@ -10,10 +17,10 @@
 - **Growth:** upgrade each of four town centres to a borough (Tier II) and citadel (Tier III). Final regional seats each support 15 companies of 36 soldiers (540 each; 2,160 across four) plus the high hall's companies. Each fully upgraded centre provides 108 beds and 180 additional storage per resource when staffed. Housing and food are still required. Muster allows atomic batches of 1, 3 or 5 companies. Existing 24-soldier companies and saves remain valid.
 - **Original 3D models:** fitted helmet and human proportions, rounded anatomical meshes, articulated garment hems, layered armour, shutters, individual masonry/roof details, timber joinery and modeled trade goods. Detailed meshes are restricted to close camera distances while far armies use animated simplified 3D rigs. These procedural assets are not scan-quality or a finished AAA art library.
 - **Performance:** crowd LOD, cached meshes, adaptive render resolution, vegetation LOD and budgeted worker pathfinding. Desktop starts at 1080p or better where supported; adaptive mode may lower internal resolution to avoid severe lag. Hardware FPS and mobile-device validation remain pending.
-- **Multiplayer:** updated versioned invitations TM15C- and TM15P- require both peers on V15. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
+- **Multiplayer:** updated versioned invitations TM16C- and TM16P- require both peers on V16. Co-op treasure, relic equipment, treasury, and commissions are host-owned. Separate PvP uses its existing independent strategy rules. Direct peer connectivity can require a TURN relay.
 - **Platform direction:** see [Steam and mobile release readiness](PLATFORM.md) for what is implemented and the remaining device testing, packaging and store work.
 
-[**Co-op V15**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15&online=coop) · [**PvP V15**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=15&online=pvp)
+[**Co-op V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=16&online=coop) · [**PvP V16**](https://remmyway69-cmd.github.io/sway/Unreal/Thornmere/Content/Valley/?mode=realm&v=16&online=pvp)
 
 ## V14 · Foundations and Frontiers
 

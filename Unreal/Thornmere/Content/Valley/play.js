@@ -305,14 +305,40 @@ function frame(ms){
  mixSound(dt);
  paint(dt,elapsed);if(typeof platformFrame15==='function')platformFrame15();requestAnimationFrame(frame)
 }
-atlas.onload=()=>{layout();initRenderer();initUI();if(typeof platformInit15==='function')platformInit15();loadPreferences();loadArt();
- if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
- else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
- else {enter(foundEstate14(newGame()));if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
- if(!realmLink||new URLSearchParams(location.search).get('menu')==='1')openModal('main13');
- if(typeof netReady==='function')netReady();
- requestAnimationFrame(frame)};
-atlas.onerror=()=>note('Missing valley.webp. Open the fully extracted game folder.');
+// Separate launch screen. Each label corresponds to a completed startup
+// stage, not a simulated timer; paint once before revealing the world.
+function loadStage16(n,label){
+ el('loadProgress16').value=n;el('loadText16').textContent=label;
+ return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+}
+function loadFail16(err){
+ console.error(err);el('loadText16').textContent='Unable to open the world. Check the game files and reload, or return to the main menu.';
+}
+atlas.onload=async()=>{
+ try{
+  drawCrest13(el('loadCrest16'),localIdentity13||identityDefault13);
+  await loadStage16(24,'Initializing the 3D renderer…');
+  layout();initRenderer();initUI();if(typeof platformInit15==='function')platformInit15();loadPreferences();loadArt();
+  await loadStage16(45,'Preparing terrain, settlements and villagers…');
+  const launch=new URLSearchParams(location.search),start=launch.get('start');
+  if(battleLink){enter(pitchedBattle((Math.random()*4294967296)>>>0));note('Battle paused · Space starts the advance')}
+  else if(realmLink==='realm'&&['0','1','2'].includes(start)){
+   beginShire(Number(start));launch.delete('start');history.replaceState(null,'',location.pathname+'?'+launch+location.hash);
+  }else if(realmLink==='realm'||(!realmLink&&!has('auto')&&!has('manual')))restoreRealm();
+  else {enter(foundEstate14(newGame()));if(has('auto')||has('manual')){restore(has('auto')?'auto':'manual');openModal('menu')}}
+  // A house edited on the standalone menu can also update the resumed save.
+  try{const pending=JSON.parse(localStorage.getItem('thornmere.identityPending16'));
+   if(pending){s.identity13=identityClean13(pending);s.hero.style=s.identity13.outfit;identityHeader13();localStorage.removeItem('thornmere.identityPending16')}
+  }catch(_){}
+  await loadStage16(76,'Building the landscape and lighting…');
+  makeLayer();refreshLand();paint(0,0);
+  await loadStage16(100,'Ready to enter the realm');
+  el('loading16').hidden=true;
+  if(typeof netReady==='function')netReady();
+  requestAnimationFrame(frame)
+ }catch(err){loadFail16(err)}
+};
+atlas.onerror=()=>loadFail16('Missing valley.webp. Open the fully extracted game folder.');
 function prefix(g){return g.realm?'thornmere.5.realm.':g.battle?'thornmere.3.skirmish.':'thornmere.3.'}
 function restoreRealm(){
  try{

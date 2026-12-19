@@ -43,7 +43,7 @@ function vistaMode13(){
 }
 function skyDome13(){
  if(!perspective13()||view3.software)return;
- const [x,y,z]=view3.eye,R=view3.vista?4200:2160;
+ const [x,y,z]=view3.eye,R=view3.vista?6200:2160;
  const point=(a,b)=>[x+R*Math.cos(b)*Math.cos(a),y+R*Math.cos(b)*Math.sin(a),z+R*Math.sin(b)];
  M.base();
  for(let i=0;i<32;i++)for(let j=0;j<9;j++){
@@ -270,11 +270,19 @@ function hero3(){
  actor3D(m?'charger':'sovereign',h.x,h.y,z+h.z,h.heading??0,19,clip,phase,2,h.style||0,'',(typeof wildPose12==='function'&&h.wildAction?wildPose12(h)?.weapon:null)||h.weapon||'sword');
  if(typeof drawWildAction12==='function'&&h.wildAction)drawWildAction12(h,2);
 }
+// Preserve medium-detail roofs and walls when their actual projected
+// footprint is large enough to read, even on the strategic overview.
+function structureDetail16(o,defaultDetail){
+ const size=o.k==='hall'||o.k==='towncentre'?160:o.k?100:70;
+ const d=perspective13()?Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],groundZ(o.x,o.y)-view3.eye[2]):1;
+ const pixels=size*(perspective13()?view3.focal/Math.max(20,d):zoom);
+ return pixels>130&&!view3.software?2:pixels>38?1:0
+}
 function works3D(detail){
  for(let b of s.sites){
   if(!onScene(b.x,b.y,177))continue;
   let z=groundZ(b.x,b.y),p=b.build?1-b.build/(b.k==='home'?3.2:b.k==='towncentre'?10:5.5):b.breaking?clamp((b.breaking-.19)/1.02,0,1):1;
-  if(b.k!=='hall'||s.hall)building3D(b,z,p,nearDetail13(b,detail),animClock);
+  if(b.k!=='hall'||s.hall)building3D(b,z,p,structureDetail16(b,detail),animClock);
   if(b.build||b.breaking){
    if(b.staff||b.breaking)for(let side of [-1,1]){
     let pos=plotOffset13(b,side*45,22),x=pos.x,y=pos.y;
@@ -287,7 +295,7 @@ function works3D(detail){
  for(let b of s.forts||[]){
   if(!onScene(b.x,b.y,95))continue;
   let z=groundZ(b.x,b.y),p=1-b.build/works[b.kind].time;
-  fort3D(b,z,p,nearDetail13(b,detail),animClock);
+  fort3D(b,z,p,structureDetail16(b,detail),animClock);
   if(b.build){
    let a=b.cross?Math.PI:Math.PI*1.5;
    let x=b.x-15*Math.cos(a),y=b.y-15*Math.sin(a);

@@ -31,7 +31,7 @@ const woodland3=(()=>{
   }
   const colors=baseColors.map((c,i)=>tone(c,.93+.14*w,birch?7:(u-.5)*10,fir?1:(v-.5)*8,pine?5:(w-.5)*10));
   const hscale=tall?1.14:fir?1.11:.96+.095*w;
-  const height=o.s*.67,spread=(pine?.214:tall?.223:.291)*(.81+.37*v)*(fir?.85:1),high=detail===2,far=detail<0||typeof zoom==="number"&&(zoom<.74||(typeof view3!=="undefined"&&view3.software&&zoom<1.55));
+  const height=o.s*.67,spread=(pine?.214:tall?.223:.291)*(.81+.37*v)*(fir?.85:1),high=detail===2,ultra=detail===-2,far=detail<0;
   if(detail<0)detail=0;
   // Local X is aligned with the fall vector only when the tree is cut.
   M.base(o.x,o.y,z,fall?dir:0,height);
@@ -161,15 +161,28 @@ const woodland3=(()=>{
   if(!detail){
    if(pine){
     if(far){
-     tier(0,0,.31,spread,.491,.071,1,6,phase,false);
-     tier(0,0,.577,spread*.77,.423,.076,2,5,phase+.3,true)
+     if(ultra){
+      tier(0,0,.36,spread,.42,.09,1,5,phase,false);
+      tier(0,0,.66,spread*.65,.34,.065,2,4,phase+.31,true)
+     }else{
+      tier(0,0,.29,spread,.32,.084,1,7,phase,false);
+      tier(0,0,.49,spread*.87,.34,.082,1,6,phase+.6,false);
+      tier(0,0,.69,spread*.58,.31,.067,2,5,phase+.2,true)
+     }
     }else for(let i=0;i<4;i++){
      const f=i/3;
      tier(.011*Math.sin(phase+i),0,.27+.51*f,spread*(1-f*.49),.35-f*.13,.065,1+(i>1),7,phase+i*.60,i===3)
     }
    }else if(far){
-    shell(0,0,.68,spread,spread*.91,.305,5,phase,1);
-    tier(spread*.62,0,.603,spread*.57,.21,.10,1,4,phase,false)
+    if(ultra){
+     shell(0,0,.69,spread,spread*.92,.31,4,phase,1)
+    }else{
+     shell(0,0,.74,spread*.83,spread*.85,.30,6,phase,2);
+     for(let i=0;i<2;i++){
+      const a=phase+i*2.45;
+      shell(Math.cos(a)*spread*.54,Math.sin(a)*spread*.54,.61,spread*.67,spread*.65,.224,4,a,1)
+     }
+    }
    }else{
     for(let i=0;i<3;i++){
      const d=phase+i*tau/3,x=Math.cos(d)*spread*.49,y=Math.sin(d)*spread*.49;
@@ -234,7 +247,7 @@ const woodland3=(()=>{
 const treeMeshes15=new Map();let treeMeshBytes15=0;
 function tree3D(o,z,detail,t,fall=0,dir=0){
  if(detail>1||fall||typeof view3==='undefined'||!view3.directLighting15)return woodland3(o,z,detail,t,fall,dir);
- const clock=typeof sky!=='undefined'?sky.t:t,rate=detail<0?4:detail===0?8:12,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
+ const clock=typeof sky!=='undefined'?sky.t:t,rate=detail===-2?.65:detail<0?2:detail===0?8:12,phase=Math.floor(clock*rate+(Math.imul(o.x|0,12582917)&15)/16);
  let entry=treeMeshes15.get(o);
  if(!entry||entry.q!==season(s)||entry.clock!==phase||entry.z!==z||entry.detail!==detail){
   const mesh=M.template15(()=>woodland3(o,z,detail,t,0,dir));

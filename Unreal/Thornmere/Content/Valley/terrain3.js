@@ -73,11 +73,20 @@ function createBaseEarth(){
   let x=borderland.left+(i+.5)/tw*borderland.width,y=borderland.top+(j+.5)/th*borderland.height;
   let z=regionalZ(x,y),grit=Math.sin(.017*x+Math.sin(y*.021))*Math.sin(.013*y-.026*x);
   let patches=Math.sin(.0039*x+1.5*Math.sin(.009*y))*Math.sin(.0061*y-.001*x);
-  let coarse=(patches*.50+grit*.18+Math.sin(.0013*x+.0016*y)*.45)*27+(R()-.5)*8;
+  // Varied woodland/grassland tones remain distinct at very low zoom.
+  const swale=Math.sin(.0103*x+2.1*Math.sin(.0054*y))*Math.sin(.0086*y+1.8*Math.cos(.0051*x));
+  const tussocks=Math.sin(x*.037+Math.cos(y*.043)*2)*Math.sin(y*.028+Math.cos(x*.031)*2);
+  let coarse=(patches*.62+grit*.27+Math.sin(.0013*x+.0016*y)*.38)*36+swale*10+tussocks*4+(R()-.5)*8;
   let stone=terrainSmooth((z-73)/95)*terrainSmooth((grit+.2)*.8+patches*.48);
   let wetlands=terrainSmooth((240-Math.abs(x-river(y)))/130);
   let color=[regionBlend(x,y,climateChannels[0]),regionBlend(x,y,climateChannels[1]),regionBlend(x,y,climateChannels[2])];
   let gray=[141,137,126];
+  if(q!==3){
+   // Cool moist hollows, olive slopes and drier exposed crests.
+   const lush=terrainSmooth((patches+swale*.55+.4)*.73);
+   color[0]-=lush*18; color[1]-=lush*6; color[2]-=lush*5;
+   color[0]+=Math.max(0,-swale)*10; color[2]-=Math.max(0,-swale)*6;
+  }
   if(q===1){color[0]+=9;color[1]-=6;color[2]-=7}
   else if(q===2){color[0]+=17;color[1]-=15;color[2]-=8;gray=[149,140,119]}
   else if(q===3){color=[213,217,202];gray=[170,179,176]}
@@ -136,6 +145,14 @@ function refreshLand(){
  c.drawImage(baseEarth,0,0);
  c.setTransform(scale,0,0,earth3.height/borderland.height,-borderland.left*scale,-borderland.top*earth3.height/borderland.height);
  c.lineJoin='round';c.lineCap='round';
+ // Paint forest-floor pigment beneath actual, collision-indexed trees.
+ // This is baked on land changes, not redrawn every render frame.
+ const forest=treeQuery(borderland.left+borderland.width*.5,borderland.top+borderland.height*.5,borderland.width*.5,borderland.height*.5);
+ for(const o of forest){
+  const rr=o.s*.32;
+  oval(c,o.x,o.y,rr*1.34,rr*1.12,terrain===3?'#696f6340':'#34482a31');
+  oval(c,o.x,o.y,rr*.70,rr*.63,terrain===3?'#5c655640':'#34422639');
+ }
  const bank=[];for(let y=borderland.top-22;y<=borderland.bottom+24;y+=8)bank.push([river(y),y]);
  for(let [w,color] of [[183,'#425d3940'],[162,'#656f416e'],[148,'#ae9b70'],[136,'#b5a580'],[119,'#927c56'],[105,'#557d79']])path(c,bank,color,w);
  const cleared=[],lanes=lotLanes();
@@ -229,7 +246,7 @@ function landChunks15(d,R,height,tint){
  }
 }
 function landMesh(){
- const v=view3,d=v.vista?64:v.street?30:zoom<.42?112:zoom<.8?64:zoom<1.5?42:zoom<2.5?24:18;
+ const v=view3,d=v.vista?(v.software?64:48):v.street?30:zoom<.42?80:zoom<.8?48:zoom<1.5?42:zoom<2.5?24:18;
  const R=v.vista?streetRange13()+550:v.street?streetRange13()+110:Math.min(10600,.55*Math.hypot(sx,sy/v.up)/zoom+360);
  const startX=Math.max(borderland.left,Math.floor((cam.x-R)/d)*d),endX=Math.min(borderland.right,cam.x+R);
  const startY=Math.max(borderland.top,Math.floor((cam.y-R)/d)*d),endY=Math.min(borderland.bottom,cam.y+R);
@@ -374,10 +391,10 @@ function flora3D(){
   if(s.forts?.some(f=>wallGap(o,f)<16)||s.scars?.some(p=>dist(p,o)<79))continue;
   let [px,py]=project(o.x,o.y,z);
   if(!view3.street&&(exploring||follow)&&Math.abs(px-sx*.5)<o.s*zoom*.41&&py>sy*.5&&py<sy*.5+o.s*zoom)continue;
-  // Conserve triangle budget while the entire province is on screen.
-  if(zoom<.54&&Math.abs(Math.imul(Math.floor(o.x/23)+217,31)+Math.floor(o.y/19))%3===0)continue;
+  // Keep every visible tree. Reduce mesh complexity instead of removing trees.
   const d=perspective13()?Math.hypot(o.x-view3.eye[0],o.y-view3.eye[1],z-view3.eye[2]):Math.hypot(o.x-cam.x,o.y-cam.y);
-  const level=view3.vista?(d<450?1:d<810?0:-1):view3.street?(d<180?2:d<390?1:d<690?0:-1):zoom<.82||d>900?-1:quality===2&&d>230?1:quality;
+  const pixels=o.s*.67*(perspective13()?view3.focal/Math.max(20,d):zoom);
+  const level=pixels<12?-2:pixels<29?-1:pixels<66?0:pixels<140||view3.software?1:2;
   tree3D(o,z,level,animClock)
  }
  if(typeof terrainScatter12==='function')terrainScatter12(R,quality,clear);

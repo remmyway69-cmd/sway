@@ -97,7 +97,7 @@ function verify(){
 // missing symbols and script-order regressions even without a browser binary.
 const index=fs.readFileSync(__dirname+'/../Content/Valley/index.html','utf8');
 const pageSrc=[...index.matchAll(/<script src="([^"?]+)\?[^"]*"><\/script>/g)].map(m=>fs.readFileSync(__dirname+'/../Content/Valley/'+m[1],'utf8')).join('\n');
-function pageHarness(mode){
+async function pageHarness(mode){
  const elems=new Map(),storage=new Map(),noop=()=>{};
  function element(){
   const e=surface(1280,720),classes=new Set();
@@ -113,18 +113,18 @@ function pageHarness(mode){
   return e
  }
  const ctx={assert,console,performance,URLSearchParams,innerWidth:1280,innerHeight:720,devicePixelRatio:1,Path2D:class{},Image:class{},
-  location:{search:'?mode='+mode,protocol:'http:'},window:{addEventListener:noop},
+  location:{search:'?mode='+mode,protocol:'http:',href:'',hash:''},window:{addEventListener:noop},
   document:{hidden:false,body:element(),createElement:()=>element(),querySelectorAll:()=>[],addEventListener:noop,getElementById(id){if(!elems.has(id))elems.set(id,element());return elems.get(id)}},
-  requestAnimationFrame:noop,setTimeout:()=>0,clearTimeout:noop,
-  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}
+  requestAnimationFrame:f=>{if(f.name!=='frame')queueMicrotask(()=>f(0))},setTimeout:()=>0,clearTimeout:noop,
+  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
  };
- vm.runInNewContext(pageSrc+`
- atlas.onload();
+ await vm.runInNewContext(pageSrc+`
+ (async()=>{const actualPaint=paint;paint=()=>{};await atlas.onload();paint=actualPaint;assert(el('loading16').hidden&&el('loadProgress16').value===100);
  // Material rasterization has its own test above. Keep boot smoke focused on
  // script wiring and actual scene assembly; skip expensive 2D base texture.
  terrain=season(s);render3=()=>{};
  frame(16);assert(s.hero&&M.count()>1000);const before=heroWeaponLabel(s.hero);issue('weapon');assert.notEqual(heroWeaponLabel(s.hero),before);assert((s.battle||raidCamps(s).length===40)&&farPosts.length===38);const live=liveSky;issue('skyToggle');assert.notEqual(liveSky,live);
- issue('main13');assert.equal(modal,'main13');assert(el('modal').innerHTML.includes('Create lord & army'));
+ issue('main13');assert.equal(location.href,'menu.html?v=16');
  issue('character13');assert.equal(modal,'character13');el('army13').value='Vale Wardens';el('crest13').value='2';issue('identitySave13');
  assert(s.identity13.army==='Vale Wardens'&&s.identity13.crest===2);assert(el('armyName13').textContent==='Vale Wardens');assert(!has('manual'));
  issue('resume');assert(!modal);
@@ -149,7 +149,8 @@ function pageHarness(mode){
  assert(layoutInput14({x:1000,y:1250},false,false));assert(layoutDraft14.a&&!layoutDraft14.b);
  assert(layoutInput14({x:1170,y:1410},false,false));assert(layoutDraft14.b);assert.equal(roadArray12(s).length,oldRoads);
  layoutInput14({x:1000,y:1250},true,false);assert(!layoutDraft14);
- console.log('PASS · '+realmLink+' index.html script-order boot, scene frame and command wiring');
+ console.log('PASS · '+realmLink+' index.html script-order boot, separate loading screen, scene frame and command wiring');
+ })()
  `,ctx)
 }
-pageHarness('battle');pageHarness('realm');
+pageHarness('battle').then(()=>pageHarness('realm')).catch(e=>{console.error(e);process.exitCode=1});

@@ -35,7 +35,7 @@ function streetCoords13(x,y,z){
  const fy=dx*v.sin+dy*v.cos;
  return [dx*v.cos-dy*v.sin,fy*v.up-dz*v.back,-fy*v.back-dz*v.up]
 }
-function streetRange13(){return view3.vista?(view3.software?2100:3200):view3.software?1000:1450}
+function streetRange13(){return view3.vista?(view3.software?2600:4800):view3.software?1000:1450}
 function project(x,y,z=groundZ(x,y)){
  if(perspective13()){const [a,b,d]=streetCoords13(x,y,z);if(d<2)return [a<0?-1e4:1e4,b<0?-1e4:1e4];return [sx*.5+a*view3.focal/d,sy*.5+b*view3.focal/d]}
  const v=view3,dx=x-cam.x,dy=y-cam.y;
@@ -88,14 +88,12 @@ function onScene(x,y,r=100,z=undefined){
  if(perspective13()){
   const v=view3,dx=x-v.eye[0],dy=y-v.eye[1];
   if(Math.hypot(dx,dy)>streetRange13()+r)return false;
-  const depth=-(dx*v.sin+dy*v.cos),lat=dx*v.cos-dy*v.sin;
-  if(depth< -r-100||Math.abs(lat)>Math.max(0,depth)*sx/(2*v.focal)+r*1.6+100)return false;
-  if(z!==undefined){
-   // A conservative bounding sphere in camera space. Cull expensive meshes
-   // fully above/below the frustum (most notably sky-side terrain at street level).
-   const dz=z-v.eye[2],d=depth*v.back-dz*v.up,vertical=-depth*v.up-dz*v.back;
-   if(d< -r-70||Math.abs(vertical)>Math.max(0,d)*sy/(2*v.focal)+r*1.7+90)return false
-  }
+  // Cull in true camera space, including height and pitch. Horizontal
+  // distance alone clips visible roofs and forest at steep aerial angles.
+  const [lat,vertical,depth]=streetCoords13(x,y,z===undefined?groundZ(x,y)+r*.35:z);
+  const hx=sx/(2*v.focal),hy=sy/(2*v.focal),radius=r+28;
+  if(depth< -radius||Math.abs(lat)>depth*hx+radius*Math.hypot(1,hx)||
+     Math.abs(vertical)>depth*hy+radius*Math.hypot(1,hy))return false;
   return true
  }
  const v=view3,dx=x-cam.x,dy=y-cam.y;
@@ -217,7 +215,7 @@ function gpuRenderer(surface){
    vec3 e=p-street.xyz;
    float a=dot(e.xy,camera.xy),b=dot(e.xy,vec2(-camera.y,camera.x));
    float dist=-(b*camera.w+e.z*camera.z);
-   gl_Position=vec4(a*lens.x,(e.z*camera.w-b*camera.z)*lens.y,dist*1.00080-4.00160,dist);
+   gl_Position=vec4(a*lens.x,(e.z*camera.w-b*camera.z)*lens.y,dist*1.00040008-4.00080016,dist);
   }
   vec3 sc=vec3((d.xy+sunLean*d.z)/extent,-d.z/2048.);
   tint=col;pos=p;sun=.5+.5*sc;distanceY=fy*scale.y;
@@ -293,7 +291,10 @@ function gpuRenderer(surface){
    float coarse=(noise2(pos.xy*.13)-.5)*.16;
    float turf=(noise2(pos.xy*.72)-.5)*.13*(1.-smoothstep(.7,2.3,span));
    float fine=(noise2(pos.xy*2.2)-.5)*.105*(1.-smoothstep(.24,.68,span));
-   rgb*=1.+coarse+turf+fine;
+   // Visible at landscape scale instead of vanishing with grass microdetail.
+   float vegetation=smoothstep(-.018,.062,rgb.g-rgb.r);
+   float macro=(noise2(pos.xy*.021)-.5)*.16+(noise2(pos.xy*.007)-.5)*.20;
+   rgb*=1.+coarse+turf+fine+macro*(.38+.62*vegetation);
    // Pebbles and worn mineral grains at street scale, in world coordinates.
    float dirt=1.-smoothstep(-.025,.07,rgb.g-rgb.r);
    vec2 groundUV=pos.xy*1.9;float grit=noise2(groundUV);

@@ -107,6 +107,20 @@ function seedWilds(){
  function clear(x,y,d=50){
   return Math.abs(x-river(y))>92&&x>borderland.left+20&&x<borderland.right-20&&y>borderland.top+20&&y<borderland.bottom-20&&!roadNear(x,y,d*.53)&&!farPosts.some(o=>Math.hypot(o.x-x,o.y-y)<d+78)&&!campQuery(x,y,d+130,d+130).some(o=>Math.hypot(o.x-x,o.y-y)<d+120)
  }
+ // Peripheral shelterbelts and woodland clusters belong to the same
+ // physical tree index as existing forests. Leave the settlement and
+ // approach corridors clear; built plots and roads clear them as usual.
+ const groveR=rng((s.realm?province(s.realm.i).seed:8821)+1616);
+ for(let k=0;k<34;k++){
+  const cx=170+groveR()*(W-340),cy=160+groveR()*(H-320);
+  if(Math.hypot(cx-keep.x,cy-keep.y)<735)continue;
+  for(let n=0;n<17;n++){
+   const a=groveR()*Math.PI*2,r=Math.sqrt(groveR())*192;
+   const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r*.73;
+   if(x<45||x>W-45||y<45||y>H-45||Math.hypot(x-keep.x,y-keep.y)<650||!clear(x,y,58))continue;
+   grove.push({x,y,s:70+groveR()*90,tree:groveR()<.35?14:groveR()<.6?15:16})
+  }
+ }
  const minX=Math.floor(borderland.left/W),maxX=Math.ceil(borderland.right/W)-1,minY=Math.floor(borderland.top/H),maxY=Math.ceil(borderland.bottom/H)-1;
  for(let j=minY;j<=maxY;j++)for(let i=minX;i<=maxX;i++){
   const core=!i&&!j,n=district(i*W+300,j*H+300),front=Math.abs(i)>1||Math.abs(j)>1;

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thornmere | Main menu</title><link rel="stylesheet" href="front16.css?v=16"></head>
+<body class="front16">
+<main class="frontShell16">
+ <section class="frontBrand16" aria-label="Thornmere">
+  <canvas id="menuCrest" width="144" height="172" aria-label="House crest"></canvas>
+  <p class="frontSmall16">THE HUNDRED SHIRES</p>
+  <h1>Thornmere</h1>
+  <p class="frontSub16">Forge a house. Raise a kingdom.</p>
+ </section>
+ <section class="frontPanel16" id="homeMenu" aria-label="Main menu">
+  <a class="frontPrimary16" id="continueLink" href="./?mode=realm&v=16">Enter the realm <span>→</span></a>
+  <button id="newButton">New campaign <span>→</span></button>
+  <a href="./?mode=battle&v=16">The Bell Siege <span>→</span></a>
+  <div class="frontDivider16">MULTIPLAYER</div>
+  <a href="./?mode=realm&v=16&online=coop">Co-op campaign <span>→</span></a>
+  <a href="./?mode=realm&v=16&online=pvp">Rival estates · PvP <span>→</span></a>
+  <div class="frontDivider16">YOUR HOUSE</div>
+  <button id="identityButton">Create lord &amp; army <span>→</span></button>
+  <button id="settingsButton">Settings <span>→</span></button>
+ </section>
+ <section class="frontPanel16" id="newMenu" hidden>
+  <h2>Begin a dynasty</h2><p>Build from a handful of settlers. Select a difficulty.</p>
+  <button data-start="0">Peaceful <small>No scheduled raids</small></button>
+  <button data-start="1">Steward <small>Measured progression and raids</small></button>
+  <button data-start="2">Iron oath <small>Harsher survival and raids</small></button>
+  <p>Your campaign autosave will be replaced. Manual saves are retained.</p>
+  <button class="back16" data-back>← Back</button>
+ </section>
+ <section class="frontPanel16" id="identityMenu" hidden>
+  <h2>House identity</h2><form id="identityForm">
+  <label>Lord's name<input name="lord" maxlength="24" required></label>
+  <label>Army name<input name="army" maxlength="30" required></label>
+  <label>Motto<input name="motto" maxlength="42"></label>
+  <div class="frontPair16"><label>Coat color<input name="primary" type="color"></label><label>Accent<input name="accent" type="color"></label></div>
+  <div class="frontPair16"><label>Heraldic emblem<select name="crest"></select></label><label>Outfit<select name="outfit"></select></label></div>
+  <div class="frontPair16"><label>Complexion<select name="skin"></select></label><label>Hair<select name="hair"></select></label></div>
+  <button class="frontPrimary16" type="submit">Save house identity</button></form>
+  <button class="back16" data-back>← Back</button>
+ </section>
+ <section class="frontPanel16" id="settingsMenu" hidden>
+  <h2>Settings</h2><form id="settingsForm">
+  <label>Master volume<input type="range" name="volume" min="0" max="100"></label>
+  <label class="check16"><input type="checkbox" name="music"> Ambient music</label>
+  <label class="check16"><input type="checkbox" name="nature"> Environmental sounds</label>
+  <label class="check16"><input type="checkbox" name="muted"> Mute all sound</label>
+  <button class="frontPrimary16" type="submit">Save settings</button></form>
+  <button class="back16" data-back>← Back</button>
+ </section>
+ <footer class="frontFooter16"><span>V16 · THE LIVING LANDSCAPE</span><span>Browser edition</span></footer>
+</main>
+<script src="identity13.js?v=16"></script>
+<script src="front16.js?v=16"></script>
+</body></html>
