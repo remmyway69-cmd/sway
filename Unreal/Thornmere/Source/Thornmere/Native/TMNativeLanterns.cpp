@@ -69,7 +69,7 @@ void AThornmereNativeMode::UpdateLanterns(float Strength)
     TArray<FNearbyLamp, TInlineAllocator<32>> Nearby;
     for (ATMNativeBuilding* Site : Buildings)
     {
-        if (!IsValid(Site) || Site->Progress < 1.f) continue;
+        if (!IsValid(Site) || Site->Progress < 1.f || Site->Kind == TEXT("Well")) continue;
         UPointLightComponent* Glow = Site->FindComponentByClass<UPointLightComponent>();
         if (!Glow) Glow = TMLanterns::Attach(*Site, LanternMesh.Get(), LanternDye.Get());
         const double DistanceSq = FVector::DistSquared2D(Focus, Glow->GetComponentLocation());

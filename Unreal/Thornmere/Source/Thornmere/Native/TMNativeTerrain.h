@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TMFieldRules.h"
 #include "TMNativeTerrain.generated.h"
 
 class UProceduralMeshComponent;
@@ -48,6 +49,9 @@ public:
     /** The shallow river is walkable, but this mask keeps structures/trees dry. */
     UFUNCTION(BlueprintPure, Category="Thornmere|Terrain")
     static bool IsWater(float X, float Y, int32 Seed);
+
+    // Continuous subsoil at a plot centre, independent of construction and weather.
+    static TMFields::FGround Survey(float X, float Y, int32 Seed);
 
     static float WaterLevel() { return -45.0f; }
 

@@ -1,6 +1,7 @@
 #include "TMNativeSave.h"
 #include "ThornmereNativeMode.h"
 #include "TMCharterRules.h"
+#include "TMFieldRules.h"
 #include "TMNativeBuilding.h"
 #include "TMNativeCitizen.h"
 #include "TMNativeFauna.h"
@@ -11,9 +12,24 @@
 
 namespace ThornmereCheckpoint
 {
-    constexpr int32 CurrentFormat = 2601;
-    const FString SlotA(TEXT("ThornmereRealm26_A"));
-    const FString SlotB(TEXT("ThornmereRealm26_B"));
+    constexpr int32 ClassicFormat = 2601;
+    constexpr int32 FieldFormat = 27161;
+    // A classic continuation cannot rotate out a field realm, or vice versa.
+    // The original V27 / First Watch A/B pair is strictly an import source.
+    const FString FieldA(TEXT("ThornmereFieldsWatch1_A")), FieldB(TEXT("ThornmereFieldsWatch1_B"));
+    const FString ClassicA(TEXT("ThornmereClassicWatch1_A")), ClassicB(TEXT("ThornmereClassicWatch1_B"));
+    const FString OriginalA(TEXT("ThornmereRealm26_A")), OriginalB(TEXT("ThornmereRealm26_B"));
+
+    bool HasPair(const FString& A, const FString& B)
+    {
+        return UGameplayStatics::DoesSaveGameExist(A, 0) || UGameplayStatics::DoesSaveGameExist(B, 0);
+    }
+
+    bool AcceptsFormat(const FString& Slot, int32 Format)
+    {
+        if (Slot == FieldA || Slot == FieldB) return Format == FieldFormat;
+        return Format == ClassicFormat && (Slot == ClassicA || Slot == ClassicB || Slot == OriginalA || Slot == OriginalB);
+    }
 
     bool OnMap(const FVector& Point)
     {
@@ -25,7 +41,7 @@ namespace ThornmereCheckpoint
     {
         if (!UGameplayStatics::DoesSaveGameExist(Slot, 0)) return nullptr;
         UTMNativeSave* Data = Cast<UTMNativeSave>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
-        return Data && Data->IsPlayable() ? Data : nullptr;
+        return Data && AcceptsFormat(Slot, Data->Format) && Data->IsPlayable() ? Data : nullptr;
     }
 
     // New actors are built in a single game-thread call before any live
@@ -56,7 +72,8 @@ namespace ThornmereCheckpoint
 bool UTMNativeSave::IsPlayable() const
 {
     using ThornmereCheckpoint::OnMap;
-    if (Format != ThornmereCheckpoint::CurrentFormat || Revision < 1 || Revision >= MAX_int64 - 1 ||
+    const bool bFields = Format == ThornmereCheckpoint::FieldFormat;
+    if ((!bFields && Format != ThornmereCheckpoint::ClassicFormat) || Revision < 1 || Revision >= MAX_int64 - 1 ||
         Day < 1 || Day > 1000000 || RaidNumber < 0 || RaidNumber > Day ||
         CharterStage < 0 || CharterStage > TMCharter::FinalStage || bWon != (CharterStage == TMCharter::FinalStage) ||
         RaidsDefended < 0 || RaidsDefended > RaidNumber ||
@@ -64,19 +81,28 @@ bool UTMNativeSave::IsPlayable() const
         !(Approval >= 0.f && Approval <= 100.f) || !(HallIntegrity >= 0.f && HallIntegrity <= 100.f) ||
         Buildings.IsEmpty() || Buildings.Num() > 8192 || Units.Num() > 8192 || Animals.Num() > 1024 ||
         TreeDays.Num() > 2500 || Season.IsEmpty() || Weather.IsEmpty()) return false;
+    if (bFields && (Season != TMFields::Season(Day) || Weather != TMFields::Name(TMFields::Sky(WorldSeed,Day)) ||
+        !(LastRunningSpeed > 0.f && LastRunningSpeed <= 4.f))) return false;
     for (int32 Value : {Timber, Stone, Food, Gold})
         if (Value < 0 || Value > 1000000000) return false;
     for (float Value : {SimTime, NextArrival, HarvestCooldown, DecisionAccumulator, LightAccumulator})
         if (!FMath::IsFinite(Value) || Value < 0.f) return false;
     for (int32 Regrowth : TreeDays)
         if (Regrowth != INDEX_NONE && Regrowth != -2 && (Regrowth <= 0 || Regrowth > Day + 10)) return false;
-    int32 Halls = 0;
+    int32 Halls = 0, Wells = 0;
     for (const FTMStoredBuilding& Site : Buildings)
     {
         if (!OnMap(Site.Position) || !FMath::IsFinite(Site.Yaw) || Site.Tier < 1 || Site.Tier > 3 ||
             !(Site.Progress >= 0.f && Site.Progress <= 1.f) || !(Site.Integrity > 0.f && Site.Integrity < 100000.f))
             return false;
         if (Site.Kind == TEXT("Hall")) ++Halls;
+        else if (Site.Kind == TEXT("Well"))
+        {
+            const FVector& P = Site.Position;
+            if (!bFields || ++Wells > TMFields::WellLimit || FMath::Abs(P.X) > 22980. || FMath::Abs(P.Y) > 22980. ||
+                ATMNativeTerrain::IsWater(P.X,P.Y,WorldSeed) || !ATMNativeTerrain::Survey(P.X,P.Y,WorldSeed).Supply())
+                return false;
+        }
         else if (Site.Kind != TEXT("House") && Site.Kind != TEXT("Farm") && Site.Kind != TEXT("Wood") &&
             Site.Kind != TEXT("Store") && Site.Kind != TEXT("Tower")) return false;
     }
@@ -104,8 +130,10 @@ bool UTMNativeSave::IsPlayable() const
 
 bool AThornmereNativeMode::HasSavedRealm() const
 {
-    return UGameplayStatics::DoesSaveGameExist(ThornmereCheckpoint::SlotA, 0) ||
-           UGameplayStatics::DoesSaveGameExist(ThornmereCheckpoint::SlotB, 0);
+    using namespace ThornmereCheckpoint;
+    const bool bTitleOrDrill = Menu == 1 || bSparring;
+    if ((bTitleOrDrill || bFieldClimate) && HasPair(FieldA, FieldB)) return true;
+    return (bTitleOrDrill || !bFieldClimate) && (HasPair(ClassicA, ClassicB) || HasPair(OriginalA, OriginalB));
 }
 
 bool AThornmereNativeMode::SaveRealm()
@@ -120,18 +148,24 @@ bool AThornmereNativeMode::SaveRealm()
     UTMNativeSave* Data = Cast<UTMNativeSave>(UGameplayStatics::CreateSaveGameObject(UTMNativeSave::StaticClass()));
     if (!Data) { Status = TEXT("Could not prepare a save."); return false; }
     // Alternate slots. The previous valid revision is never the write target.
+    const FString& SlotA = bFieldClimate ? FieldA : ClassicA;
+    const FString& SlotB = bFieldClimate ? FieldB : ClassicB;
+    FString& ProtectedSlot = bFieldClimate ? ProtectedFieldSlot : ProtectedClassicSlot;
     const UTMNativeSave* A = ReadChecked(SlotA);
     const UTMNativeSave* B = ReadChecked(SlotB);
     const bool bNewerA = A && (!B || A->Revision >= B->Revision);
     const UTMNativeSave* Previous = bNewerA ? A : B;
-    const FString& Destination = bNewerA ? SlotB : SlotA;
-    Data->Format = CurrentFormat;
+    // A newer file can pass record checks but fail actor staging. Protect the recovered partner.
+    const FString& Destination = ProtectedSlot == SlotA ? SlotB : ProtectedSlot == SlotB ? SlotA :
+        bNewerA ? SlotB : SlotA;
+    Data->Format = bFieldClimate ? FieldFormat : ClassicFormat;
     Data->Revision = Previous ? Previous->Revision + 1 : 1;
     Data->WorldSeed = WorldSeed;
     Data->StreamSeed = Random.GetCurrentSeed();
     Data->Day = Day;
     Data->Clock = Clock;
     Data->Speed = Menu != 0 ? ReturnSpeed : Speed;
+    Data->LastRunningSpeed = Data->Speed > 0.f ? Data->Speed : LastRunningSpeed;
     Data->Season = Season;
     Data->Weather = Weather;
     Data->SimTime = SimTime;
@@ -213,23 +247,36 @@ bool AThornmereNativeMode::SaveRealm()
         return false;
     }
     const UTMNativeSave* Checked = ReadChecked(Destination);
-    if (!Checked || Checked->Revision != Data->Revision)
+    if (!Checked || Checked->Revision != Data->Revision || Checked->Format != Data->Format ||
+        Checked->WorldSeed != WorldSeed || Checked->Day != Day || Checked->Buildings.Num() != Data->Buildings.Num())
     {
         Status = TEXT("Could not verify the save. Your previous checkpoint is intact.");
         return false;
     }
+    ProtectedSlot.Reset();
+    bReadingOriginal = false;
     bHasSave = true;
-    Status = FString::Printf(TEXT("Realm saved  /  Day %d  /  Seed %d"), Day, WorldSeed);
+    Status = FString::Printf(TEXT("Realm saved  /  Day %d  /  Seed %d  /  %s"), Day, WorldSeed,
+        bFieldClimate ? TEXT("Fields") : TEXT("Classic"));
     return true;
 }
 
-bool AThornmereNativeMode::LoadRealm()
+bool AThornmereNativeMode::LoadRealm(bool bClassic, bool bOriginal)
 {
     using namespace ThornmereCheckpoint;
     if (!GetWorld()) return false;
+    // Choose once. Failure cannot redirect a running campaign into a different profile.
+    const bool bTitleOrDrill = Menu == 1 || bSparring;
+    const bool bUseFields = bTitleOrDrill ? !bClassic && !bOriginal && HasPair(FieldA, FieldB) : bFieldClimate;
+    const bool bImport = !bUseFields && ((Menu == 1 && bOriginal) ||
+        (!bTitleOrDrill && bReadingOriginal) || !HasPair(ClassicA, ClassicB));
+    const FString& SlotA = bUseFields ? FieldA : bImport ? OriginalA : ClassicA;
+    const FString& SlotB = bUseFields ? FieldB : bImport ? OriginalB : ClassicB;
+    FString& ProtectedSlot = bUseFields ? ProtectedFieldSlot : ProtectedClassicSlot;
     const UTMNativeSave* First = ReadChecked(SlotA);
     const UTMNativeSave* Second = ReadChecked(SlotB);
-    if (Second && (!First || Second->Revision > First->Revision)) Swap(First, Second);
+    const bool bFirstIsB = Second && (!First || Second->Revision > First->Revision);
+    if (bFirstIsB) Swap(First, Second);
     if (!First)
     {
         Status = TEXT("No valid checkpoint found. The current realm is unchanged.");
@@ -341,6 +388,8 @@ bool AThornmereNativeMode::LoadRealm()
                 Selected.Add(Unit);
             }
         }
+        bFieldClimate = Data.Format == FieldFormat;
+        if (!bFieldClimate && BuildKind == TEXT("Well")) BuildKind = TEXT("House");
         WorldSeed = Data.WorldSeed;
         Random.Initialize(Data.StreamSeed);
         Timber = Data.Timber;
@@ -353,6 +402,8 @@ bool AThornmereNativeMode::LoadRealm()
         Clock = Data.Clock;
         Speed = Data.Speed;
         ReturnSpeed = Data.Speed;
+        LastRunningSpeed = Speed > 0.f ? Speed :
+            (Data.LastRunningSpeed > 0.f && Data.LastRunningSpeed <= 4.f ? Data.LastRunningSpeed : 1.f);
         Season = Data.Season;
         Weather = Data.Weather;
         RainBlend = Weather == TEXT("Rain") ? 1.f : 0.f;
@@ -369,9 +420,14 @@ bool AThornmereNativeMode::LoadRealm()
         RaidsDefended = Data.RaidsDefended;
         bRaidActive = Data.bRaidActive;
         bWon = Data.bWon;
+        // Discard the previous world's banner only on a successful restore.
+        WatchReport = {};
+        WatchEvents.Reset();
+        WatchReport.bSinceLoad = bRaidActive && RaidsDefended == 0;
         bDefeated = false;
         bSparring = false;
         bBuildMode = bPinnedSite = bHasPreview = bPreviewAllowed = false;
+        InspectedPlot.Reset();
         PlacementHint.Reset();
         bSunCaptured = false;
         CombatSoundCooldown = 0.f;
@@ -385,12 +441,17 @@ bool AThornmereNativeMode::LoadRealm()
 
     if (Restore(*First))
     {
-        Status = FString::Printf(TEXT("Realm restored  /  Day %d  /  Seed %d%s"), Day, WorldSeed,
+        bReadingOriginal = bImport;
+        if (!bImport) ProtectedSlot.Reset();
+        Status = FString::Printf(TEXT("Realm restored  /  Day %d  /  Seed %d  /  %s%s"), Day, WorldSeed,
+            bFieldClimate ? TEXT("Fields") : bImport ? TEXT("Classic import") : TEXT("Classic"),
             Speed <= 0.f ? TEXT("  /  Space to resume") : TEXT(""));
         return true;
     }
     if (Second && Restore(*Second))
     {
+        bReadingOriginal = bImport;
+        if (!bImport) ProtectedSlot = bFirstIsB ? SlotA : SlotB;
         Status = TEXT("Recovered the previous checkpoint.");
         return true;
     }
@@ -410,7 +471,13 @@ bool FTMCheckpointRoundTrip::RunTest(const FString& Parameters)
     // Exercise Unreal serialization without touching either player slot.
     UTMNativeSave* Source = Cast<UTMNativeSave>(UGameplayStatics::CreateSaveGameObject(UTMNativeSave::StaticClass()));
     if (!TestNotNull(TEXT("Create checkpoint"), Source)) return false;
-    Source->Format = ThornmereCheckpoint::CurrentFormat;
+    Source->Format = ThornmereCheckpoint::ClassicFormat;
+    using namespace ThornmereCheckpoint;
+    TestTrue(TEXT("Classic and Fields are isolated"),
+        AcceptsFormat(FieldA, FieldFormat) && AcceptsFormat(FieldB, FieldFormat) &&
+        !AcceptsFormat(FieldA, ClassicFormat) && !AcceptsFormat(FieldB, ClassicFormat) &&
+        AcceptsFormat(ClassicA, ClassicFormat) && AcceptsFormat(OriginalB, ClassicFormat) &&
+        !AcceptsFormat(ClassicB, FieldFormat) && !AcceptsFormat(OriginalA, FieldFormat));
     Source->Revision = 12;
     Source->WorldSeed = -57261;
     Source->Day = 6;
@@ -441,6 +508,92 @@ bool FTMCheckpointRoundTrip::RunTest(const FString& Parameters)
     TestTrue(TEXT("Damage restored"), Copy->Buildings.Num() == 1 && Copy->Buildings[0].Integrity == 412.f);
     TestTrue(TEXT("Unit order restored"), Copy->Units.Num() == 1 && Copy->Units[0].bEscort);
     TestTrue(TEXT("Wander target restored"), Copy->Animals.Num() == 1 && Copy->Animals[0].Goal == Deer.Goal);
+    FTMStoredBuilding& Well = Copy->Buildings.AddDefaulted_GetRef();
+    Well.Kind = TEXT("Well");
+    Well.Integrity = 175.f;
+    Well.Progress = .998f;
+    Well.bWaiting = true;
+    Well.Position = FVector(600.,1200.,0.);
+    TestFalse(TEXT("No well on classic saves"), Copy->IsPlayable());
+    Copy->Format = ThornmereCheckpoint::FieldFormat;
+    Copy->WorldSeed = 96143;
+    Copy->Season = TMFields::Season(Copy->Day);
+    Copy->Weather = TMFields::Name(TMFields::Sky(Copy->WorldSeed, Copy->Day));
+    Copy->Speed = 0.f;
+    Copy->LastRunningSpeed = 4.f;
+    TestTrue(TEXT("New climate and unfinished well"), Copy->IsPlayable());
+    Bytes.Reset();
+    if (!TestTrue(TEXT("Write field profile"), UGameplayStatics::SaveGameToMemory(Copy, Bytes))) return false;
+    Copy = Cast<UTMNativeSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
+    if (!TestTrue(TEXT("Read field profile"), Copy && Copy->IsPlayable() && Copy->Buildings.Num() == 2)) return false;
+    TestTrue(TEXT("Well waiting and pause restored"), Copy->Buildings[1].bWaiting && Copy->Speed == 0.f &&
+             Copy->LastRunningSpeed == 4.f && Copy->Format == ThornmereCheckpoint::FieldFormat);
+    Copy->Weather = TEXT("Mist");
+    TestFalse(TEXT("Reject a forecast mismatch"), Copy->IsPlayable());
+    Copy->Weather = TMFields::Name(TMFields::Sky(Copy->WorldSeed, Copy->Day));
+    Copy->Format = -1;
+    TestFalse(TEXT("Reject unknown profile"), Copy->IsPlayable());
+    Copy->Format = ThornmereCheckpoint::FieldFormat;
+    // Synthetic snapshots in memory only. Leave the original FirstWatch2601 test intact.
+    Copy->WorldSeed = 438125;
+    Copy->StreamSeed = 1234567;
+    Copy->Buildings[0].Position = FVector(0.,-750.,0.);
+    Copy->Buildings[1].Position = FVector(1470.,1733.,0.);
+    Copy->Buildings[1].bWaiting = false;
+    Copy->Buildings[1].Progress = 1.f;
+    FTMStoredBuilding& Plot = Copy->Buildings.AddDefaulted_GetRef();
+    Plot.Kind = TEXT("Farm");
+    Plot.Position = FVector(600.,1200.,0.);
+    Plot.Progress = 1.f;
+    Plot.Integrity = 175.f;
+    Copy->Day = 3;
+    Copy->Season = TEXT("Spring");
+    Copy->Weather = TEXT("Rain");
+    Copy->Clock = .8f;
+    Copy->RaidNumber = Copy->RaidsDefended = 0;
+    Copy->CharterStage = 2;
+    Copy->Food = 18;
+    auto PreservesWatch = [Copy](TMFirstWatch::EPhase Expected)
+    {
+        TArray<uint8> Snapshot;
+        if (!UGameplayStatics::SaveGameToMemory(Copy, Snapshot)) return false;
+        const auto* Read = Cast<UTMNativeSave>(UGameplayStatics::LoadGameFromMemory(Snapshot));
+        return Read && Read->IsPlayable() && Read->Format == 27161 && Read->WorldSeed == 438125 &&
+            Read->StreamSeed == 1234567 && Read->Clock == Copy->Clock && Read->Day == Copy->Day &&
+            Read->Speed == 0.f && Read->LastRunningSpeed == 4.f && Read->Weather == Copy->Weather &&
+            Read->Buildings.Num() == 3 && Read->Buildings[1].Kind == TEXT("Well") &&
+            Read->Buildings[2].Kind == TEXT("Farm") && Read->Food == Copy->Food && Read->Gold == Copy->Gold &&
+            Read->RaidNumber == Copy->RaidNumber && Read->RaidsDefended == Copy->RaidsDefended &&
+            Read->CharterStage == Copy->CharterStage && Read->bWon == Copy->bWon &&
+            Read->bRaidActive == Copy->bRaidActive && Read->Units.Num() == Copy->Units.Num() &&
+            (!Read->bRaidActive || (Read->Units.Last().bHostile && Read->Units.Last().Health == 63.f)) &&
+            TMFirstWatch::Phase(Read->bWon,Read->RaidsDefended,Read->bRaidActive,Read->Day,Read->Clock,0.f) == Expected;
+    };
+    TestTrue(TEXT("Fields warning survives a paused round trip"), PreservesWatch(TMFirstWatch::EPhase::Warning));
+    Copy->Day = 4;
+    Copy->Clock = .01f;
+    Copy->Weather = TEXT("Clear");
+    Copy->RaidNumber = 1;
+    Copy->Food = 27; // Arbitrary stock for serialization. No day tick in this test.
+    Copy->Gold = 41;
+    Copy->bRaidActive = true;
+    FTMStoredUnit& Enemy = Copy->Units.AddDefaulted_GetRef();
+    Enemy.Kind = TEXT("Guard");
+    Enemy.bHostile = true;
+    Enemy.Health = 63.f;
+    TestTrue(TEXT("Fields battle and survivor"), PreservesWatch(TMFirstWatch::EPhase::Battle));
+    Copy->Units.RemoveAt(1);
+    Copy->bRaidActive = false;
+    Copy->CharterStage = 3;
+    Copy->RaidsDefended = 1;
+    TestTrue(TEXT("Fields post-wave without recap replay"), PreservesWatch(TMFirstWatch::EPhase::Hidden));
+    Copy->bWon = true;
+    TestFalse(TEXT("First defence is not victory"), Copy->IsPlayable());
+    Copy->Day = 7;
+    Copy->Season = TEXT("Summer");
+    Copy->RaidNumber = Copy->RaidsDefended = 2;
+    Copy->CharterStage = TMCharter::FinalStage;
+    TestTrue(TEXT("Fields full victory survives"), PreservesWatch(TMFirstWatch::EPhase::Hidden));
     Copy->Buildings.Reset();
     TestFalse(TEXT("Reject a realm without a hall"), Copy->IsPlayable());
     return true;

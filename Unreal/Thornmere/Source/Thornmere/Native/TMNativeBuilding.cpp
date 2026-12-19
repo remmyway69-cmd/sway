@@ -61,6 +61,7 @@ FVector ATMNativeBuilding::NearestExit(const FVector& Point) const
 FString ATMNativeBuilding::ResolveAssetName(FName InKind)
 {
     const FString K = InKind.ToString().ToLower();
+    if (K == TEXT("well")) return TEXT("Building_Well");
     if (K == TEXT("farm") || K == TEXT("crops") || K == TEXT("mill")) return TEXT("Building_Farm");
     if (K == TEXT("wood") || K == TEXT("woodcutter") || K == TEXT("lumber") || K == TEXT("workshop")) return TEXT("Building_Wood");
     if (K == TEXT("store") || K == TEXT("storage") || K == TEXT("granary") || K == TEXT("market") || K == TEXT("pit"))
@@ -147,7 +148,7 @@ void ATMNativeBuilding::Initialize(FName BuildingKind, int32 Level, float Comple
     UStaticMesh* Imported = nullptr;
     // Asset import is part of the supplied bootstrap. Absence is supported:
     // no repeated warning spam, invisible buildings, or missing collision.
-    if (FPackageName::DoesPackageExist(PackageName))
+    if (Kind != TEXT("Well") && FPackageName::DoesPackageExist(PackageName))
     {
         const FString FullName = PackageName + TEXT(".") + Name;
         Imported = LoadObject<UStaticMesh>(nullptr, *FullName);
@@ -178,6 +179,7 @@ void ATMNativeBuilding::Initialize(FName BuildingKind, int32 Level, float Comple
     else if (Name == TEXT("Building_Wood")) Footprint = FVector(365.,227.,ArtExtent.Z);
     else if (Name == TEXT("Building_Hall")) Footprint = FVector(670.,392.,ArtExtent.Z);
     else if (Name == TEXT("Building_Tower")) Footprint = FVector(186.,186.,ArtExtent.Z);
+    else if (Name == TEXT("Building_Well")) Footprint = FVector(100.,100.,ArtExtent.Z);
     if (Name != TEXT("Building_Wagon") && Name != TEXT("Building_Wall") && Name != TEXT("Building_Gate"))
     {
         CollisionCenter.X=0.;
@@ -224,6 +226,25 @@ void ATMNativeBuilding::MakeFallback(const FString& AssetName)
 {
     const FLinearColor Oak(.23f,.115f,.043f), Deep(.085f,.047f,.024f), Lime(.63f,.54f,.40f);
     const FLinearColor Stone(.27f,.26f,.23f), Roof(.14f,.10f,.065f), Straw(.48f,.35f,.12f), Iron(.085f,.093f,.092f);
+    if (AssetName == TEXT("Building_Well"))
+    {
+        // Built from V27's engine primitives. This tag is never an imported package.
+        ArtExtent = FVector(100.,100.,118.);
+        ArtCenter = FVector(0.,0.,118.);
+        UStaticMesh* Round = CylinderShape ? CylinderShape.Get() : CubeShape.Get();
+        AddPart(VisualRoot,Round,FVector(0,0,40),FVector(170,170,94),Stone);
+        AddPart(VisualRoot,Round,FVector(0,0,89),FVector(192,192,15),Lime);
+        AddPart(VisualRoot,Round,FVector(0,0,97),FVector(144,144,2),FLinearColor(.025f,.13f,.16f));
+        for (double Side : {-1.,1.})
+        {
+            AddPart(VisualRoot,CubeShape,FVector(82.*Side,0,153),FVector(13,15,137),Oak);
+            AddPart(VisualRoot,CubeShape,FVector(0,Side*45.,216),FVector(220,106,10),Roof,FRotator(0,0,Side*20.));
+        }
+        AddPart(VisualRoot,CubeShape,FVector(0,0,165),FVector(193,13,13),Deep);
+        AddPart(VisualRoot,CubeShape,FVector(0,0,146),FVector(3,3,38),Straw);
+        AddPart(VisualRoot,Round,FVector(0,0,119),FVector(27,27,24),Oak);
+        return;
+    }
     const bool bWall = AssetName == TEXT("Building_Wall"), bGate = AssetName == TEXT("Building_Gate");
     const bool bTower = AssetName == TEXT("Building_Tower"), bHall = AssetName == TEXT("Building_Hall");
     const bool bFarm = AssetName == TEXT("Building_Farm"), bStore = AssetName == TEXT("Building_Store");

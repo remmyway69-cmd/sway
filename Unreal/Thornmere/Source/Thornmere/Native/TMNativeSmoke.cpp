@@ -199,6 +199,54 @@ void AThornmereNativeMode::RunSmokeTest()
         OrderSelected(FVector::ZeroVector);
         Verify(WorkersAt(Farm) == 0, TEXT("A move order releases the work post"));
 
+        // Use the throwaway realm after the original farm and worker checks.
+        BuildKind = TEXT("Well");
+        FVector WaterPoint = FVector::ZeroVector;
+        const int32 StreamBefore = Random.GetCurrentSeed();
+        const int32 StockBefore = Food;
+        const int32 DryHarvest = HarvestFields(1);
+        const int32 WoodBefore = Timber, RockBefore = Stone;
+        if (!Verify(SuggestSite(Site, WaterPoint) && CanBuildAt(BuildKind, WaterPoint) &&
+                    FVector::Dist2D(Site, WaterPoint) <= TMFields::ReachCm,
+                    TEXT("Starter farm has an eligible nearby well"))) return;
+        const auto Deposit = ATMNativeTerrain::Survey(WaterPoint.X, WaterPoint.Y, WorldSeed);
+        Verify(Deposit.Supply() > 0 && !FieldReport(BuildKind,WaterPoint).IsEmpty() &&
+               StreamBefore == Random.GetCurrentSeed(), TEXT("Probing is deterministic and does not spend a roll"));
+        if (!Verify(TryBuild(WaterPoint, 0), TEXT("Well foundation placed"))) return;
+        ATMNativeBuilding* Well = Buildings.Last().Get();
+        if (!Verify(IsValid(Well) && Well->Kind==TEXT("Well"), TEXT("Well actor exists"))) return;
+        Verify(HarvestFields(1)==DryHarvest && !TryBuild(WaterPoint,1) &&
+               Timber==WoodBefore-6 && Stone==RockBefore-2, TEXT("No unfinished irrigation or duplicate charge"));
+        for (ATMNativeCitizen* Unit : Citizens)
+            if (IsValid(Unit) && Well->ContainsPawn(Unit->GetActorLocation()))
+                MoveToGround(Unit, Well->NearestExit(Unit->GetActorLocation()));
+        for (int32 Step = 0; Step < 110; ++Step) StepConstruction(.1f);
+        const auto Soil = ATMNativeTerrain::Survey(Site.X,Site.Y,WorldSeed);
+        Verify(Well->Progress>=1.f && Well->Kind==TEXT("Well") && HarvestFields(0)==0 &&
+               HarvestFields(1)==TMFields::Harvest(Soil,Deposit.Supply(),WorldSeed,Day).Food &&
+               Food==StockBefore && Gold==BeforeTradeGold && CharterStage==1,
+               TEXT("Completed well affects only eligible crop estimates, without grants"));
+        // Cross midnight through the real clock. Eight civilians eat the two passive
+        // provisions, no worker is assigned, and the first arrival costs three.
+        const int32 ExpectedFood = StockBefore + TMFields::Harvest(Soil,Deposit.Supply(),WorldSeed,2).Food - 3;
+        Clock = .9999f;
+        SetSimulationSpeed(0.f);
+        Tick(.05f);
+        Verify(Day==1 && Food==StockBefore, TEXT("Pause holds the pending payout"));
+        SetSimulationSpeed(1.f);
+        Tick(.05f);
+        Tick(.05f);
+        Verify(Day==2 && Population==9 && Food==ExpectedFood &&
+               Weather==TMFields::Name(TMFields::Sky(WorldSeed,2)) && Season==TMFields::Season(2),
+               TEXT("Single real midnight payout including irrigation and arrival"));
+        // Avoid changing the original duel spawn and clearance test.
+        Progresses.Remove(Well);
+        BuildingHealth.Remove(Well);
+        Buildings.Remove(Well);
+        Well->Destroy();
+        Verify(HarvestFields(1)==TMFields::Harvest(Soil,0,WorldSeed,Day).Food && Food==ExpectedFood,
+               TEXT("Removed well stops irrigating without clawing back food"));
+
         // This is a throwaway world. Don't open a menu or read a save slot.
         Menu = 1;
         StartSparring();

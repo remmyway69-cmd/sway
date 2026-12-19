@@ -12,7 +12,8 @@ siting = dict((key,float(size)) for key,size in re.findall(
     r'\{TEXT\("(\w+)"\),\d+,\d+,(\d+)\.f,\d+\.f\}',mode))
 boxes = {key:(float(w),float(d)) for key,w,d in re.findall(
     r'Name == TEXT\("Building_(\w+)"\)\) Footprint = FVector\((\d+)\.,(\d+)\.,',cpp)}
-assert boxes.keys() == siting.keys() and len(boxes)==6
+assert boxes.keys() == siting.keys() and len(boxes)==7
+assert boxes["Well"] == (100.,100.) and siting["Well"] == 220.
 assert boxes["Farm"] == (440.,282.)
 
 # Conservative outside corners of the temporary staging, including the
@@ -59,5 +60,5 @@ assert 'Site.At(' in farm and 'Game->Ground(P.X,P.Y)' in cpp
 assert all('TEXT("'+s+'")' in farm for s in ('Summer','Autumn','Winter'))
 assert len(re.findall(r'\.Submit\(Field,',farm))==3
 assert len(re.findall(r'\.Submit\(Scaffold,',cpp))==5
-print(f'PASS: 6 staged structures, 6 crop beds, {4*rows+2*edge_rows} furrows, 4 rotations. '
+print(f'PASS: 7 staged structures, 6 crop beds, {4*rows+2*edge_rows} furrows, 4 rotations. '
       f'Bank and rail bound {max_radius:.1f} cm inside {siting["Farm"]:.0f} cm parcel.')

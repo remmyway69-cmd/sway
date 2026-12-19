@@ -105,17 +105,26 @@ void AThornmereNativeMode::ApplyWorkBonus()
         const TMWork::EKind Facility = Workplace(Site);
         if (Facility == TMWork::EKind::None) continue;
         const TMWork::FContract Contract = TMWork::Contract(Facility);
-        TMWork::FSeats Present;
-        const FTransform Frame = Site->GetActorTransform();
-        for (const ATMNativeCitizen* Person : Citizens)
-        {
-            if (!CanStaff(Person) || Person->AssignedSite.Get() != Site) continue;
-            const FVector Local = Frame.InverseTransformPosition(Person->JobHome);
-            Present.Attend(Contract, Local.X, Local.Y, FVector::Dist2D(Person->GetActorLocation(), Person->JobHome));
-            if (Present.Count() == TMWork::Capacity) break;
-        }
-        Food += Present.Count() * Contract.Food;
-        Timber += Present.Count() * Contract.Timber;
-        Gold += Present.Count() * Contract.Crowns;
+        const int32 Attending = PresentAt(Site);
+        Food += Attending * Contract.Food;
+        Timber += Attending * Contract.Timber;
+        Gold += Attending * Contract.Crowns;
     }
+}
+
+int32 AThornmereNativeMode::PresentAt(const ATMNativeBuilding* Site) const
+{
+    const TMWork::EKind Facility = Workplace(Site);
+    if (Facility == TMWork::EKind::None) return 0;
+    const TMWork::FContract Contract = TMWork::Contract(Facility);
+    TMWork::FSeats Present;
+    const FTransform Frame = Site->GetActorTransform();
+    for (const ATMNativeCitizen* Person : Citizens)
+    {
+        if (!CanStaff(Person) || Person->AssignedSite.Get() != Site) continue;
+        const FVector Local = Frame.InverseTransformPosition(Person->JobHome);
+        Present.Attend(Contract, Local.X, Local.Y, FVector::Dist2D(Person->GetActorLocation(), Person->JobHome));
+        if (Present.Count() == TMWork::Capacity) break;
+    }
+    return Present.Count();
 }

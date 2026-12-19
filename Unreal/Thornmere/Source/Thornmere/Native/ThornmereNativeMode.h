@@ -3,6 +3,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "TMFirstWatch.h"
 #include "ThornmereNativeMode.generated.h"
 
 class ATMNativeTerrain;
@@ -12,6 +13,7 @@ class ATMNativeMeadow;
 class ATMNativeBuilding;
 class ATMNativeCitizen;
 class ATMNativeFauna;
+struct FTMWatchRun;
 class UCameraComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
@@ -57,9 +59,11 @@ private:
     bool bThirdPerson = false;
     float StrategyPitch = -52.f;
     float LordPitch = -13.f, LordDistance = 495.f;
+    float ObstructionHold = 0.f;
+    float ClearLordPitch(const AThornmereNativeMode& Game, float DeltaSeconds);
     int32 RotationQuarter = 0;
     void ResetView(AThornmereNativeMode* Game);
-    bool ProcessMenu(AThornmereNativeMode* Game);
+    bool ProcessMenu(AThornmereNativeMode* Game, bool bGameKeys);
     FVector PinnedSite = FVector::ZeroVector;
     FVector CursorGround(bool& bValid) const;
     void ToggleThirdPerson();
@@ -91,17 +95,37 @@ public:
     float HallIntegrity = 100.f;
     int32 WorldSeed = 438125;
     bool bDefeated = false;
+    bool bFieldClimate = true;
+    TWeakObjectPtr<ATMNativeBuilding> InspectedPlot;
+    float LastRunningSpeed = 1.f;
+    FString FieldReport(FName KindName, const FVector& Point, const ATMNativeBuilding* Existing = nullptr) const;
     bool bSparring = false;
     void StartSparring();
+    bool IsWatchTest() const { return WatchRun.IsValid(); }
     bool AssignSelectedWorkers(ATMNativeBuilding* Site);
     void ApplyWorkBonus();
     int32 WorkersAt(const ATMNativeBuilding* Site) const;
+    int32 PresentAt(const ATMNativeBuilding* Site) const;
     bool bWon = false;
     int32 CharterStage = 0;
     int32 RaidsDefended = 0;
     bool bRaidActive = false;
+    TMFirstWatch::FReport WatchReport;
+    struct FWatchEvent
+    {
+        FString Line;
+        float Seconds = 0.f;
+        bool bEnemyHit = false;
+    };
+    TArray<FWatchEvent> WatchEvents;
+    bool WindingUp(const ATMNativeCitizen* Person) const;
+    TMFirstWatch::EPhase WatchPhase() const
+    {
+        return TMFirstWatch::Phase(bSparring || bDefeated || bWon, RaidsDefended,
+            bRaidActive, Day, Clock, WatchReport.SecondsLeft);
+    }
     bool SaveRealm();
-    bool LoadRealm();
+    bool LoadRealm(bool bClassic = false, bool bOriginal = false);
     bool HasSavedRealm() const;
     // Menu values: 0 gameplay, 1 introduction, 2 pause, 4 loss, 5 market, 6 restart confirmation.
     int32 Menu = 1;
@@ -153,6 +177,10 @@ private:
     bool bSunCaptured = false;
     int32 RaidNumber = 0;
     void RunSmokeTest();
+    // Allocated only by the opt-in standalone development check.
+    TSharedPtr<FTMWatchRun> WatchRun;
+    void BeginWatchTest();
+    void StepWatchTest();
     void SpawnLighting();
     void UpdateLighting();
     void SpawnInitialSettlement();
@@ -161,6 +189,9 @@ private:
     int32 CountBuilding(FName KindName, bool bComplete = true) const;
     int32 Housing() const;
     void DailyEconomy();
+    int32 HarvestFields(int32 BaseSlots) const;
+    FString ProtectedFieldSlot, ProtectedClassicSlot;
+    bool bReadingOriginal = false;
     void SpawnRaid();
     void StepDecisions(float StepTime);
     void AdvanceCharter();
@@ -176,6 +207,7 @@ private:
     TArray<FPendingStrike> Strikes;
     void QueueStrike(ATMNativeCitizen* Attacker, ATMNativeCitizen* Target, float Power, bool bRanged, float Duration);
     void ApplyStrikes();
+    void ReportImpact(const ATMNativeCitizen* Attacker, const ATMNativeCitizen* Victim);
     void StepConstruction(float SimDelta);
     void Recount();
     void RemoveDead();

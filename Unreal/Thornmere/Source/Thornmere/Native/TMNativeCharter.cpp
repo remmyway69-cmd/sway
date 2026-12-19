@@ -58,8 +58,18 @@ void AThornmereNativeMode::ResolveWave()
     ++RaidsDefended;
     const int32 Bounty = 6 + FMath::Min(RaidsDefended, 10);
     Gold += Bounty;
+    const float PreviousApproval = Approval;
     Approval = FMath::Min(100.f, Approval + 4.f);
-    Status = FString::Printf(TEXT("Raid repelled. +%d crowns   /   +4 approval"), Bounty);
+    const float Gained = Approval - PreviousApproval;
+    if (RaidsDefended == 1)
+    {
+        // AdvanceCharter can update Status in this very tick. Retain the
+        // actual wave payout independently, without a second payment path.
+        WatchReport.Bounty = Bounty;
+        WatchReport.ApprovalGained = Gained;
+        WatchReport.SecondsLeft = 20.f;
+    }
+    Status = FString::Printf(TEXT("Raid repelled. +%d crowns   /   +%.0f approval"), Bounty, Gained);
     TMPlaySound(GetWorld(), TEXT("Win"));
 }
 
@@ -70,7 +80,7 @@ void AThornmereNativeMode::OpenRealmMenu(int32 PanelIndex)
     Menu = PanelIndex;
     bHasPreview = false;
     if (PanelIndex != 7) bBuildMode = bPinnedSite = false;
-    bHasSave = HasSavedRealm();
+    bHasSave = !IsWatchTest() && HasSavedRealm();
 }
 
 void AThornmereNativeMode::CloseRealmMenu()
@@ -143,6 +153,7 @@ void AThornmereNativeController::ResetView(AThornmereNativeMode* Game)
     StrategyPitch = -52.f;
     LordPitch = -13.f;
     LordDistance = 495.f;
+    ObstructionHold = 0.f;
     RotationQuarter = 0;
     if (AThornmereNativeCamera* ViewPawn = Cast<AThornmereNativeCamera>(GetPawn()))
     {
@@ -151,14 +162,14 @@ void AThornmereNativeController::ResetView(AThornmereNativeMode* Game)
     }
 }
 
-bool AThornmereNativeController::ProcessMenu(AThornmereNativeMode* Game)
+bool AThornmereNativeController::ProcessMenu(AThornmereNativeMode* Game, bool bGameKeys)
 {
-    auto Press = [this](const FKey& Key) { return WasInputKeyJustPressed(Key); };
+    auto Press = [this,bGameKeys](const FKey& Key) { return bGameKeys && WasInputKeyJustPressed(Key); };
     AThornmereNativeHUD* Interface = Cast<AThornmereNativeHUD>(GetHUD());
     const bool bClick = Press(EKeys::LeftMouseButton);
     const bool bBack = Press(EKeys::Escape);
-    if (Press(EKeys::F8)) TMPlaySound(GetWorld(), TEXT("ToggleAudio"));
-    if ((Game->Menu == 1 || (Game->bSparring && Game->Menu == 0)) && Press(EKeys::F6))
+    if (Press(EKeys::N)) TMPlaySound(GetWorld(), TEXT("ToggleAudio"));
+    if ((Game->Menu == 1 || (Game->bSparring && Game->Menu == 0)) && Press(EKeys::J))
     {
         Game->StartSparring();
         if (Game->bSparring && IsValid(Game->Lord.Get()))
@@ -210,16 +221,21 @@ bool AThornmereNativeController::ProcessMenu(AThornmereNativeMode* Game)
         else if (Row == 1) UGameplayStatics::OpenLevel(this,FName(TEXT("/Engine/Maps/Entry")));
         return true;
     }
-    if (Press(EKeys::F9) || (Page > 0 && Row == 1))
+    // A fresh key press on a visible menu is required. Walking backwards
+    // or holding S while opening pause must never write a save.
+    const bool bCanLoadHere = Page == 1 || Page == 2 || Page == 4;
+    if (bCanLoadHere && (Press(EKeys::L) || Row == 1))
     {
-        if (Game->LoadRealm())
+        // Only title actions may explicitly select a different save family.
+        const bool bClassic = Page == 1 && (IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift));
+        if (Game->bHasSave && Game->LoadRealm(bClassic, bClassic && Row == 1))
         {
             ResetView(Game);
             Game->RefreshMeadow();
         }
         return true;
     }
-    if ((Page == 0 || Page == 2) && (Press(EKeys::F5) || (Page == 2 && Row == 2)))
+    if (Page == 2 && (Press(EKeys::S) || Row == 2))
     {
         if (!Game->bSparring && Game->SaveRealm()) Game->bHasSave = true;
         return true;

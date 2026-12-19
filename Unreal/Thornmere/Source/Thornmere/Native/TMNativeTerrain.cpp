@@ -277,6 +277,20 @@ bool ATMNativeTerrain::IsWater(float X, float Y, int32 Seed)
         SurfaceAt(X, Y, Seed) < WaterLevel();
 }
 
+TMFields::FGround ATMNativeTerrain::Survey(float X, float Y, int32 Seed)
+{
+    using namespace ThornmereTerrain;
+    const float Bank = 1.f - Smooth(0.f, 3000.f, FMath::Abs(X - RiverX(Y, Seed)) - RiverWidth(Y, Seed));
+    const float Hill = Smooth(150.f, 1800.f, SurfaceAt(X, Y, Seed));
+    const auto PhaseAt = [Seed](uint32 Salt) { return 2.f * UE_PI * SeedUnit(Seed, Salt); };
+    // Two seeded strata vary even on the level starting plain. Alluvium helps both.
+    const float Water = 50.f + 25.f * FMath::Sin(.0012f*X + .0008f*Y + PhaseAt(1u))
+        + 20.f * FMath::Cos(.0014f*Y - .0004f*X + PhaseAt(2u)) + 25.f*Bank - 30.f*Hill;
+    const float Soil = 50.f + 25.f * FMath::Sin(.0014f*Y + .0004f*X + PhaseAt(3u))
+        + 20.f * FMath::Cos(.0013f*X - .0005f*Y + PhaseAt(4u)) + 12.f*Bank - 25.f*Hill;
+    return {FMath::Clamp(FMath::RoundToInt(Soil), 0, 100), FMath::Clamp(FMath::RoundToInt(Water), 0, 100)};
+}
+
 void ATMNativeTerrain::ResolveMaterials()
 {
     // Optional authored PBR assets can replace the colored fallback without

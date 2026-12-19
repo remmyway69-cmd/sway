@@ -90,6 +90,7 @@ public:
     UPROPERTY(SaveGame) float HallIntegrity = 0.f;
     UPROPERTY(SaveGame) float Clock = 0.f;
     UPROPERTY(SaveGame) float Speed = 1.f;
+    UPROPERTY(SaveGame) float LastRunningSpeed = 1.f;
     UPROPERTY(SaveGame) float SimTime = 0.f;
     UPROPERTY(SaveGame) float NextArrival = 0.f;
     UPROPERTY(SaveGame) float HarvestCooldown = 0.f;
